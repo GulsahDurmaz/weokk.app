@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import type { Db } from './db.ts';
 import { randomToken, sha256 } from './crypto.ts';
 
@@ -7,14 +8,14 @@ export const NEW_HOME_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 export const JOIN_HOME_TTL_MS = 48 * 60 * 60 * 1000;
 
 export interface Invite {
-  id: number;
+  id: string;
   kind: InviteKind;
-  home_id: number | null;
+  home_id: string | null;
 }
 
 type NewInvite =
   | { kind: 'new_home'; ttlMs?: number; now?: Date }
-  | { kind: 'join_home'; homeId: number; createdBy: number; now?: Date };
+  | { kind: 'join_home'; homeId: string; createdBy: string; now?: Date };
 
 /** Creates an invite and returns the token. The token is not recoverable afterwards. */
 export function createInvite(db: Db, invite: NewInvite): { token: string; expiresAt: string } {
@@ -23,8 +24,9 @@ export function createInvite(db: Db, invite: NewInvite): { token: string; expire
   const token = randomToken();
   const expiresAt = new Date(now.getTime() + ttlMs).toISOString();
   db.prepare(
-    'INSERT INTO invites (token_hash, kind, home_id, created_by, expires_at) VALUES (?, ?, ?, ?, ?)',
+    'INSERT INTO invites (id, token_hash, kind, home_id, created_by, expires_at) VALUES (?, ?, ?, ?, ?, ?)',
   ).run(
+    randomUUID(),
     sha256(token),
     invite.kind,
     invite.kind === 'join_home' ? invite.homeId : null,

@@ -1,7 +1,9 @@
 // Generates the web app's brand assets from docs/design/weok-design/brand/weok-logo-flat.svg:
 //   web/public/logo.svg            the wordmark, copied as is
-//   web/public/icon.svg            the wordmark on a cream square (favicon)
-//   web/public/icon-{180,192,512}.png  the same, rasterised here without any dependency
+//   web/public/icon-{180,192,512}.png  the wordmark on a cream square (app icons),
+//                                      rasterised here without any dependency
+// and the PNG fallbacks of the favicon (a single ink circle on a transparent background):
+//   web/public/favicon-{16,32,48}.png  from web/public/favicon.svg
 // The rasteriser only understands what that logo uses: absolute M/L/H/V/Q/C/Z paths,
 // one knock-out circle (the mask), one clip rectangle and the red dot.
 import { deflateSync, crc32 } from 'node:zlib';
@@ -71,6 +73,49 @@ function chunk(type, data) {
   return Buffer.concat([length, body, crc]);
 }
 
+/** colorType 2 = RGB, 6 = RGBA; raw rows each start with a filter byte. */
+function png(size, raw, colorType) {
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(size, 0);
+  header.writeUInt32BE(size, 4);
+  header[8] = 8; // bit depth
+  header[9] = colorType;
+  return Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    chunk('IHDR', header),
+    chunk('IDAT', deflateSync(raw)),
+    chunk('IEND', Buffer.alloc(0)),
+  ]);
+}
+
+/** The favicon: one circle, transparent around it. */
+function favicon(size) {
+  const file = readFileSync(path.join(out, 'favicon.svg'), 'utf8');
+  const [box] = numbers(file.match(/viewBox="0 0 (\S+) \S+"/));
+  const [cx, cy, r] = numbers(file.match(/<circle cx="([\d.]+)" cy="([\d.]+)" r="([\d.]+)"/));
+  const fill = file.match(/fill="#(..)(..)(..)"/).slice(1).map((hex) => parseInt(hex, 16));
+  const n = size * SUPERSAMPLE;
+  const raw = Buffer.alloc(size * (1 + size * 4));
+  for (let py = 0; py < size; py++) {
+    for (let px = 0; px < size; px++) {
+      let inside = 0;
+      for (let sy = 0; sy < SUPERSAMPLE; sy++) {
+        for (let sx = 0; sx < SUPERSAMPLE; sx++) {
+          const x = ((px * SUPERSAMPLE + sx + 0.5) / n) * box;
+          const y = ((py * SUPERSAMPLE + sy + 0.5) / n) * box;
+          if (Math.hypot(x - cx, y - cy) < r) inside++;
+        }
+      }
+      const at = py * (1 + size * 4) + 1 + px * 4;
+      raw[at] = fill[0];
+      raw[at + 1] = fill[1];
+      raw[at + 2] = fill[2];
+      raw[at + 3] = Math.round((255 * inside) / (SUPERSAMPLE * SUPERSAMPLE));
+    }
+  }
+  return png(size, raw, 6);
+}
+
 function icon(size) {
   const n = size * SUPERSAMPLE;
   const scale = (n * (1 - 2 * PADDING)) / vbW; // logo units -> samples
@@ -124,33 +169,10 @@ function icon(size) {
       }
     }
   }
-  const header = Buffer.alloc(13);
-  header.writeUInt32BE(size, 0);
-  header.writeUInt32BE(size, 4);
-  header[8] = 8; // bit depth
-  header[9] = 2; // RGB
-  return Buffer.concat([
-    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
-    chunk('IHDR', header),
-    chunk('IDAT', deflateSync(raw)),
-    chunk('IEND', Buffer.alloc(0)),
-  ]);
+  return png(size, raw, 2);
 }
 
+for (const size of [16, 32, 48]) writeFileSync(path.join(out, `favicon-${size}.png`), favicon(size));
 for (const size of [180, 192, 512]) writeFileSync(path.join(out, `icon-${size}.png`), icon(size));
 
 copyFileSync(source, path.join(out, 'logo.svg'));
-
-const width = 512 * (1 - 2 * PADDING);
-const height = (width * vbH) / vbW;
-const inner = svg.replace(/^<svg[^>]*>/, '').replace(/<\/svg>\s*$/, '').trim();
-writeFileSync(
-  path.join(out, 'icon.svg'),
-  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-<rect width="512" height="512" fill="#EEEBE4"/>
-<svg x="${512 * PADDING}" y="${(512 - height) / 2}" width="${width}" height="${height}" viewBox="${vbX} ${vbY} ${vbW} ${vbH}">
-${inner}
-</svg>
-</svg>
-`,
-);

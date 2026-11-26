@@ -11,13 +11,13 @@ type Params = Record<string, unknown>;
  * that does not mention `:home_id` is rejected before it runs.
  */
 export interface HomeScope {
-  readonly homeId: number;
+  readonly homeId: string;
   all<T>(sql: string, params?: Params): T[];
   get<T>(sql: string, params?: Params): T | undefined;
   run(sql: string, params?: Params): RunResult;
 }
 
-export function homeScope(db: Db, homeId: number): HomeScope {
+export function homeScope(db: Db, homeId: string): HomeScope {
   const prepare = (sql: string) => {
     if (!/:home_id\b/.test(sql)) {
       throw new Error(`Scoped query must filter on :home_id: ${sql}`);

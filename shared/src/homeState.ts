@@ -97,8 +97,8 @@ function exercise(input: HomeInput): Circle {
     const extra = data.members.reduce((sum, member) => sum + (member.done - member.target), 0);
     return { section: 'exercise', size: 1, state: 'jumping', lift: JUMP_BASE_LIFT + JUMP_LIFT_PER_EXTRA * extra };
   }
-  // The tracked week switches to the coming one on Sunday; until Sunday evening it may
-  // still be unplanned. After that, and for the rest of the week, unplanned is red.
+  // Red whenever the tracked week is not fully planned (done + booked < target). The one
+  // exception: on Sunday the week has only just switched, so it has until the evening.
   const stillPlanning = input.now.weekday === SUNDAY && input.now.minutes < EXERCISE_PLAN_BY_MINUTES;
   return settle('exercise', planned / target, planned < target && !stillPlanning);
 }

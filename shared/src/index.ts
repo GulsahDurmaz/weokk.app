@@ -8,7 +8,7 @@ export type InviteKind = 'new_home' | 'join_home';
 /** Response of GET /api/me: the signed-in member, their home and everyone in it. */
 export interface Me {
   member: {
-    id: number;
+    id: string;
     initial: string;
     role: Role;
     /** May create new_home invites and see system totals. Independent of `role`. */
@@ -17,5 +17,5 @@ export interface Me {
     weeklyTarget: number | null;
   };
   home: { name: string; metOn: string | null };
-  members: { id: number; initial: string; weeklyTarget: number | null }[];
+  members: { id: string; initial: string; weeklyTarget: number | null }[];
 }

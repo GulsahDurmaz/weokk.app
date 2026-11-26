@@ -24,7 +24,8 @@ Sections: Meals (weekly meal plan, food collection, optional recipes), Shopping 
 - Typeface: system UI (SF on iPhone). No web fonts are loaded.
 - Wordmark: an SVG file with outlined paths (Outfit 800), provided by the owner later. Until then `web/src/Wordmark.tsx` renders a placeholder text wordmark.
 - Minimal, almost no text, perfect circles only.
-- The owner's design reference (system design, screen mock-ups, logo SVGs) is in `docs/design/weok-design/`. Read its README before building or changing a screen.
+- The design reference (system design, screen mock-ups, logo SVGs) is in `docs/design/weok-design/`. Read its README and the relevant screens before building or changing a screen.
+- **`docs/design/weok-design/system-design.md` is the source of truth** for architecture, data model, API and rules. Whenever a decision changes, update that file in the same commit.
 
 ## Milestones
 
@@ -77,6 +78,6 @@ Work on one milestone at a time, only when asked. Commit to git at the end of ev
 - **Server:** `GET /api/home` returns `homeState(homeInput(scope))`. `server/src/home.ts` builds the input in the home's time zone (`homes.timezone`). A section's field stays `null` (drawn as an empty ring) until its milestone fills it in there: shopping (4), meals (5), exercise (6), events (7).
 - **Drawing:** the client only draws. `web/src/scene.ts` (geometry, dips, bounce; ported from design screen 08) and `web/src/Home.tsx` (SVG, easing loop, Reduce Motion). Pixel radii per section live in `scene.ts`, not in `homeState`.
 - **Dev panel:** `web/src/DevPanel.tsx` fakes the sections' data and is loaded only when `import.meta.env.DEV`; it must never appear in a production build.
-- **Decided readings of the design:** exercise is red whenever the tracked week is not fully planned, except on Sunday before 18:00 (screen 01 shows it red on a weekday). The API is under `/api/…` although the design doc writes paths without the prefix. IDs are integers, not the UUIDs the design doc mentions.
-- **Open:** the designs show no way into settings; for now the top-right initial badge opens it. Per the design that badge should mean "unread updates from the partner" and open the updates card.
-- **Brand assets:** `npm run icons` regenerates `web/public/logo.svg`, `icon.svg` and the PNG icons from `docs/design/weok-design/brand/weok-logo-flat.svg`. Do not edit them by hand.
+- **Header:** the date (top left) will open the calendar; holding it for half a second opens settings — the only way in until the calendar page (milestone 7) gets its gear icon. The partner-initial badge (top right) is only for unread partner updates and does not exist until updates do.
+- **IDs** are UUIDs in every table: TEXT primary keys from `crypto.randomUUID()`. Never rely on id order; use `rowid` or `created_at` for "oldest first".
+- **Brand assets:** `npm run icons` regenerates `web/public/logo.svg` and the app icons (`icon-*.png`) from `docs/design/weok-design/brand/weok-logo-flat.svg`, and the `favicon-*.png` fallbacks from `web/public/favicon.svg` (a single ink circle, transparent background — the browser tab icon). The logo is for the header and the app icon only.

@@ -27,5 +27,5 @@ export function App() {
     return path === '/recover' ? <Recover onDone={enter} /> : <SignIn onDone={enter} />;
   }
   if (path === '/settings') return <Settings me={me} onChanged={refresh} onSignedOut={enter} />;
-  return <Home me={me} />;
+  return <Home />;
 }

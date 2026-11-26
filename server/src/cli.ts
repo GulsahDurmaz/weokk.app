@@ -17,10 +17,10 @@ if (command === 'invite') {
   console.log('Single-use invite for a new home:\n');
   console.log(`  ${inviteUrl(config.origin, token)}\n`);
   console.log(`Expires ${expiresAt}. The link cannot be shown again.`);
-} else if (command === 'make-admin' && /^\d+$/.test(process.argv[3] ?? '')) {
+} else if (command === 'make-admin' && process.argv[3]) {
   const db = openDb(config.dbFile);
   migrate(db, config.migrationsDir);
-  const memberId = Number(process.argv[3]);
+  const memberId = process.argv[3];
   const found = makeSystemAdmin(db, memberId);
   db.close();
   if (found) {

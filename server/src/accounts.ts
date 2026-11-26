@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import type { Db } from './db.ts';
 import { sha256 } from './crypto.ts';
 import { findValidInvite } from './invites.ts';
@@ -17,10 +18,11 @@ export interface Profile {
 
 export class InviteError extends Error {}
 
-function insertPasskey(db: Db, memberId: number, passkey: NewPasskey): void {
+function insertPasskey(db: Db, memberId: string, passkey: NewPasskey): void {
   db.prepare(
-    'INSERT INTO passkeys (member_id, credential_id, public_key, counter, transports) VALUES (?, ?, ?, ?, ?)',
+    'INSERT INTO passkeys (id, member_id, credential_id, public_key, counter, transports) VALUES (?, ?, ?, ?, ?, ?)',
   ).run(
+    randomUUID(),
     memberId,
     passkey.id,
     Buffer.from(passkey.publicKey),
@@ -47,7 +49,7 @@ export function registerFromInvite(
     passkey: NewPasskey;
     now?: Date;
   },
-): { memberId: number; recoveryCode: string } {
+): { memberId: string; recoveryCode: string } {
   const now = input.now ?? new Date();
   return db.transaction(() => {
     const invite = findValidInvite(db, input.token, now);
@@ -56,27 +58,26 @@ export function registerFromInvite(
 
     const isFirstHome =
       invite.kind === 'new_home' && db.prepare('SELECT 1 FROM homes LIMIT 1').get() === undefined;
-    const homeId =
-      invite.kind === 'new_home'
-        ? Number(db.prepare('INSERT INTO homes (name) VALUES (?)').run(input.homeName ?? '').lastInsertRowid)
-        : invite.home_id;
+    let homeId = invite.home_id;
+    if (invite.kind === 'new_home') {
+      homeId = randomUUID();
+      db.prepare('INSERT INTO homes (id, name) VALUES (?, ?)').run(homeId, input.homeName ?? '');
+    }
 
     const recoveryCode = newRecoveryCode();
-    const memberId = Number(
-      db
-        .prepare(
-          `INSERT INTO members (home_id, role, is_system_admin, initial, birthday, user_handle, recovery_hash)
-           VALUES (?, ?, ?, ?, ?, ?, ?)`,
-        )
-        .run(
-          homeId,
-          invite.kind === 'new_home' ? 'owner' : 'member',
-          isFirstHome ? 1 : 0,
-          input.profile.initial,
-          input.profile.birthday,
-          input.userHandle,
-          sha256(recoveryCode),
-        ).lastInsertRowid,
+    const memberId = randomUUID();
+    db.prepare(
+      `INSERT INTO members (id, home_id, role, is_system_admin, initial, birthday, user_handle, recovery_hash)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    ).run(
+      memberId,
+      homeId,
+      invite.kind === 'new_home' ? 'owner' : 'member',
+      isFirstHome ? 1 : 0,
+      input.profile.initial,
+      input.profile.birthday,
+      input.userHandle,
+      sha256(recoveryCode),
     );
     insertPasskey(db, memberId, input.passkey);
     return { memberId, recoveryCode };
@@ -84,18 +85,18 @@ export function registerFromInvite(
 }
 
 /** Grants system admin rights. Only the CLI calls this. Returns false if there is no such member. */
-export function makeSystemAdmin(db: Db, memberId: number): boolean {
+export function makeSystemAdmin(db: Db, memberId: string): boolean {
   return db.prepare('UPDATE members SET is_system_admin = 1 WHERE id = ?').run(memberId).changes === 1;
 }
 
 export function findMemberByRecoveryCode(
   db: Db,
   code: string,
-): { id: number; initial: string; user_handle: string } | undefined {
+): { id: string; initial: string; user_handle: string } | undefined {
   return db
     .prepare('SELECT id, initial, user_handle FROM members WHERE recovery_hash = ?')
     .get(sha256(normalizeRecoveryCode(code))) as
-    | { id: number; initial: string; user_handle: string }
+    | { id: string; initial: string; user_handle: string }
     | undefined;
 }
 
@@ -103,7 +104,7 @@ export function findMemberByRecoveryCode(
  * Finishes a recovery: the new passkey replaces all old ones, every session is signed
  * out and the recovery code is rotated (the used one stops working).
  */
-export function recoverMember(db: Db, memberId: number, passkey: NewPasskey): { recoveryCode: string } {
+export function recoverMember(db: Db, memberId: string, passkey: NewPasskey): { recoveryCode: string } {
   return db.transaction(() => {
     db.prepare('DELETE FROM passkeys WHERE member_id = ?').run(memberId);
     db.prepare('DELETE FROM sessions WHERE member_id = ?').run(memberId);

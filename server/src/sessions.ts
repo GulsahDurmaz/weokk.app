@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import type { Db } from './db.ts';
 import { randomToken, sha256 } from './crypto.ts';
 
@@ -5,15 +6,16 @@ export const SESSION_COOKIE = 'weok_session';
 export const SESSION_TTL_S = 30 * 24 * 60 * 60;
 
 export interface Session {
-  memberId: number;
-  homeId: number;
+  memberId: string;
+  homeId: string;
   isSystemAdmin: boolean;
 }
 
-export function createSession(db: Db, memberId: number, now = new Date()): string {
+export function createSession(db: Db, memberId: string, now = new Date()): string {
   db.prepare('DELETE FROM sessions WHERE expires_at <= ?').run(now.toISOString());
   const token = randomToken();
-  db.prepare('INSERT INTO sessions (token_hash, member_id, expires_at) VALUES (?, ?, ?)').run(
+  db.prepare('INSERT INTO sessions (id, token_hash, member_id, expires_at) VALUES (?, ?, ?, ?)').run(
+    randomUUID(),
     sha256(token),
     memberId,
     new Date(now.getTime() + SESSION_TTL_S * 1000).toISOString(),
@@ -29,7 +31,7 @@ export function findSession(db: Db, token: string, now = new Date()): Session | 
        WHERE s.token_hash = ? AND s.expires_at > ?`,
     )
     .get(sha256(token), now.toISOString()) as
-    | { memberId: number; homeId: number; isSystemAdmin: number }
+    | { memberId: string; homeId: string; isSystemAdmin: number }
     | undefined;
   return row && { ...row, isSystemAdmin: row.isSystemAdmin === 1 };
 }

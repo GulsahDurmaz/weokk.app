@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
-import type { Circle, Me } from '@weok/shared';
+import type { Circle } from '@weok/shared';
 import { api } from './api.ts';
 import { SECTION_ICON } from './icons.tsx';
 import { navigate } from './nav.ts';
@@ -174,26 +174,40 @@ function Horizon({ circles }: { circles: Circle[] | undefined }) {
   );
 }
 
-export function Home({ me }: { me: Me }) {
+/** How long the date must be held to open settings. */
+const LONG_PRESS_MS = 500;
+
+export function Home() {
   const [live, setLive] = useState<Circle[] | undefined>(undefined);
   const [faked, setFaked] = useState<Circle[] | null>(null);
   useEffect(() => {
     api.home().then((home) => setLive(home.circles), () => {});
   }, []);
 
-  const partner = me.members.find((member) => member.id !== me.member.id);
+  // Settings opens from the calendar page (milestone 7) and, as a shortcut, by holding the date.
+  const hold = useRef(0);
+  const release = () => clearTimeout(hold.current);
+  const press = () => {
+    release();
+    hold.current = window.setTimeout(() => navigate('/settings'), LONG_PRESS_MS);
+  };
+  useEffect(() => release, []);
 
   return (
     <main className="home">
       <Horizon circles={faked ?? live} />
-      {/* Opens the calendar once it exists (milestone 7). */}
-      <button className="today" aria-label="Open calendar">
+      {/* A tap opens the calendar once it exists (milestone 7); holding it opens settings.
+          The partner's initial badge (top right, unread updates only) arrives with updates. */}
+      <button
+        className="today"
+        aria-label="Open calendar. Hold for settings"
+        onPointerDown={press}
+        onPointerUp={release}
+        onPointerLeave={release}
+        onPointerCancel={release}
+        onContextMenu={(event) => event.preventDefault()}
+      >
         {new Date().getDate()}
-      </button>
-      {/* Design: the partner's initial marks unread updates and opens the updates card.
-          Until updates exist it is the way into settings. */}
-      <button className="dot badge" aria-label="Settings" onClick={() => navigate('/settings')}>
-        {(partner ?? me.member).initial}
       </button>
       {DevPanel && (
         <Suspense fallback={null}>

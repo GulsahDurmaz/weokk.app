@@ -1,7 +1,7 @@
 // App-shell service worker: pages are network-first (falling back to the cached shell
 // when offline), other same-origin GETs are cache-first. API calls are never cached.
-const CACHE = 'weok-v2';
-const SHELL = ['/', '/manifest.webmanifest', '/icon.svg', '/logo.svg', '/icon-180.png', '/icon-192.png'];
+const CACHE = 'weok-v3';
+const SHELL = ['/', '/manifest.webmanifest', '/favicon.svg', '/logo.svg', '/icon-180.png', '/icon-192.png'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(SHELL)));

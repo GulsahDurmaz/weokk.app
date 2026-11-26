@@ -43,7 +43,7 @@ export class HttpError extends Error {
 
 type RegistrationFlow =
   | { kind: 'invite'; challenge: string; token: string; profile: Profile; homeName?: string; userHandle: string }
-  | { kind: 'recover'; challenge: string; memberId: number };
+  | { kind: 'recover'; challenge: string; memberId: string };
 
 const dateSchema = z
     .string()
@@ -84,7 +84,7 @@ export function registerRoutes(app: FastifyInstance, db: Db, origin: string): vo
     return session;
   }
 
-  function signIn(reply: FastifyReply, memberId: number): void {
+  function signIn(reply: FastifyReply, memberId: string): void {
     reply.header('set-cookie', sessionCookie(createSession(db, memberId), secure));
   }
 
@@ -191,7 +191,7 @@ export function registerRoutes(app: FastifyInstance, db: Db, origin: string): vo
     const passkey = db
       .prepare('SELECT id, member_id, credential_id, public_key, counter, transports FROM passkeys WHERE credential_id = ?')
       .get(String(response.id)) as
-      | { id: number; member_id: number; credential_id: string; public_key: Buffer; counter: number; transports: string | null }
+      | { id: string; member_id: string; credential_id: string; public_key: Buffer; counter: number; transports: string | null }
       | undefined;
     if (!passkey) throw new HttpError(401, 'Passkey not recognised');
 
@@ -236,7 +236,7 @@ export function registerRoutes(app: FastifyInstance, db: Db, origin: string): vo
     if (!member) throw new HttpError(401, 'Not signed in');
     const home = scope.get<Me['home']>('SELECT name, met_on AS metOn FROM homes WHERE id = :home_id');
     const members = scope.all<Me['members'][number]>(
-      'SELECT id, initial, weekly_target AS weeklyTarget FROM members WHERE home_id = :home_id ORDER BY id',
+      'SELECT id, initial, weekly_target AS weeklyTarget FROM members WHERE home_id = :home_id ORDER BY rowid',
     );
     if (!home) throw new HttpError(401, 'Not signed in');
     return { member: { ...member, isSystemAdmin: session.isSystemAdmin }, home, members };

@@ -71,7 +71,7 @@ test('exercise: size is (done + booked) / target across everyone', () => {
   assert.equal(c.state, 'normal');
 });
 
-test('exercise: unplanned is red from Sunday 18:00 and for the rest of that week', () => {
+test('exercise: red whenever the week is not fully planned, except Sunday before 18:00', () => {
   const members = [{ target: 4, done: 0, booked: 3 }, { target: 4, done: 0, booked: 4 }];
   const state = (weekday: number, minutes: number) =>
     circle({ exercise: { members }, now: { weekday, minutes } }, EXERCISE).state;

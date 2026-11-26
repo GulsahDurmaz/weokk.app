@@ -149,8 +149,8 @@ test('one home cannot read another home\'s data', async () => {
 
   // Through the scope helper: B's rows are invisible and untouchable from A's scope.
   const scopeA = homeScope(db, a.homeId);
-  const members = 'SELECT id FROM members WHERE home_id = :home_id ORDER BY id';
-  assert.deepEqual(scopeA.all<{ id: number }>(members).map((m) => m.id), [a.memberId, partner.memberId]);
+  const members = 'SELECT id FROM members WHERE home_id = :home_id ORDER BY rowid';
+  assert.deepEqual(scopeA.all<{ id: string }>(members).map((m) => m.id), [a.memberId, partner.memberId]);
   assert.equal(
     scopeA.get('SELECT id FROM members WHERE home_id = :home_id AND id = :id', { id: b.memberId }),
     undefined,
@@ -161,7 +161,7 @@ test('one home cannot read another home\'s data', async () => {
   );
   // A caller cannot point the scope at another home...
   assert.deepEqual(
-    scopeA.all<{ id: number }>(members, { home_id: b.homeId }).map((m) => m.id),
+    scopeA.all<{ id: string }>(members, { home_id: b.homeId }).map((m) => m.id),
     [a.memberId, partner.memberId],
   );
   // ...and cannot run a query that is not scoped at all.
@@ -169,7 +169,7 @@ test('one home cannot read another home\'s data', async () => {
 
   // Through the API: each session only ever sees its own home.
   const app = buildApp(db, { origin: ORIGIN, logger: false });
-  const as = (memberId: number) => ({ cookie: `${SESSION_COOKIE}=${createSession(db, memberId)}` });
+  const as = (memberId: string) => ({ cookie: `${SESSION_COOKIE}=${createSession(db, memberId)}` });
   const meA = (await app.inject({ url: '/api/me', headers: as(a.memberId) })).json<Me>();
   const meB = (await app.inject({ url: '/api/me', headers: as(b.memberId) })).json<Me>();
   assert.deepEqual(meA.members.map((m) => [m.id, m.initial]), [
@@ -179,16 +179,16 @@ test('one home cannot read another home\'s data', async () => {
   assert.deepEqual(meB.members.map((m) => [m.id, m.initial]), [[b.memberId, 'B']]);
 
   // Settings changed in one home never touch another home or another member.
-  const patch = (url: string, memberId: number, payload: object) =>
+  const patch = (url: string, memberId: string, payload: object) =>
     app.inject({ method: 'PATCH', url, headers: as(memberId), payload });
   assert.equal((await patch('/api/home', a.memberId, { name: 'Ours', metOn: '2020-06-01' })).statusCode, 200);
   assert.equal((await patch('/api/me', a.memberId, { weeklyTarget: 4, birthday: '1991-02-03' })).statusCode, 200);
   assert.equal((await patch('/api/me', a.memberId, { weeklyTarget: 99 })).statusCode, 400);
-  assert.deepEqual(db.prepare('SELECT name, met_on FROM homes ORDER BY id').all(), [
+  assert.deepEqual(db.prepare('SELECT name, met_on FROM homes ORDER BY rowid').all(), [
     { name: 'Ours', met_on: '2020-06-01' },
     { name: '', met_on: null },
   ]);
-  assert.deepEqual(db.prepare('SELECT weekly_target FROM members ORDER BY id').pluck().all(), [4, null, null]);
+  assert.deepEqual(db.prepare('SELECT weekly_target FROM members ORDER BY rowid').pluck().all(), [4, null, null]);
 
   // An invite made by B leads into B's home, never A's.
   const made = await app.inject({ method: 'POST', url: '/api/invites', headers: as(b.memberId) });
@@ -214,7 +214,7 @@ test('owning a home does not make someone a system admin', async () => {
     'P',
   );
 
-  const flags = db.prepare('SELECT id, role, is_system_admin AS admin FROM members ORDER BY id').all();
+  const flags = db.prepare('SELECT id, role, is_system_admin AS admin FROM members ORDER BY rowid').all();
   assert.deepEqual(flags, [
     { id: first.memberId, role: 'owner', admin: 1 },
     { id: friend.memberId, role: 'owner', admin: 0 },
@@ -222,10 +222,10 @@ test('owning a home does not make someone a system admin', async () => {
   ]);
 
   const app = buildApp(db, { origin: ORIGIN, logger: false });
-  const as = (memberId: number) => ({ cookie: `${SESSION_COOKIE}=${createSession(db, memberId)}` });
-  const newHomeInvite = (memberId?: number) =>
+  const as = (memberId: string) => ({ cookie: `${SESSION_COOKIE}=${createSession(db, memberId)}` });
+  const newHomeInvite = (memberId?: string) =>
     app.inject({ method: 'POST', url: '/api/admin/invites', headers: memberId ? as(memberId) : {} });
-  const stats = (memberId: number) => app.inject({ url: '/api/admin/stats', headers: as(memberId) });
+  const stats = (memberId: string) => app.inject({ url: '/api/admin/stats', headers: as(memberId) });
   const invites = () => db.prepare('SELECT count(*) FROM invites').pluck().get();
 
   // Neither the friend home's owner nor its member can create a new_home invite or see totals.
@@ -246,7 +246,7 @@ test('owning a home does not make someone a system admin', async () => {
   assert.deepEqual((await stats(first.memberId)).json(), { homes: 2 });
 
   // The flag is granted only explicitly (the CLI's make-admin).
-  assert.equal(makeSystemAdmin(db, 9999), false);
+  assert.equal(makeSystemAdmin(db, 'no-such-member'), false);
   assert.equal(makeSystemAdmin(db, friend.memberId), true);
   assert.equal((await newHomeInvite(friend.memberId)).statusCode, 200);
   assert.equal((await newHomeInvite(friendPartner.memberId)).statusCode, 403);
@@ -297,4 +297,64 @@ test('local time is computed in the home\'s time zone, Monday = 1', () => {
   const date = new Date('2026-11-29T23:30:00Z');
   assert.deepEqual(localNow('UTC', date), { weekday: 7, minutes: 23 * 60 + 30 });
   assert.deepEqual(localNow('Europe/Berlin', date), { weekday: 1, minutes: 30 });
+});
+
+test('migration 005 gives every row a UUID and keeps all relations', () => {
+  const db = openDb(':memory:');
+  const dir = path.resolve(import.meta.dirname, '..', 'migrations');
+  const apply = (name: string) => db.exec(fs.readFileSync(path.join(dir, name), 'utf8'));
+  // A database from before 005, with integer ids.
+  for (const name of ['001_init.sql', '002_accounts.sql', '003_system_admin.sql', '004_home_settings.sql']) apply(name);
+  db.exec(`
+    INSERT INTO homes (name, met_on) VALUES ('First', '2020-06-01'), ('Second', NULL);
+    INSERT INTO members (home_id, role, is_system_admin, initial, user_handle, recovery_hash) VALUES
+      (1, 'owner', 1, 'A', 'ha', 'ra'), (1, 'member', 0, 'B', 'hb', 'rb'), (2, 'owner', 0, 'C', 'hc', 'rc');
+    INSERT INTO passkeys (member_id, credential_id, public_key, counter) VALUES (1, 'cred-a', x'0102', 7), (3, 'cred-c', x'03', 0);
+    INSERT INTO invites (token_hash, kind, home_id, created_by, expires_at) VALUES
+      ('t1', 'new_home', NULL, NULL, '2999-01-01'), ('t2', 'join_home', 2, 3, '2999-01-01');
+    INSERT INTO sessions (token_hash, member_id, expires_at) VALUES ('s1', 2, '2999-01-01');
+  `);
+  apply('005_uuid_ids.sql');
+
+  const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+  const ids = ['homes', 'members', 'passkeys', 'invites', 'sessions'].flatMap(
+    (table) => db.prepare(`SELECT id FROM ${table}`).pluck().all() as string[],
+  );
+  assert.equal(ids.length, 10);
+  assert.ok(ids.every((id) => uuid.test(id)), ids.join(' '));
+  assert.equal(new Set(ids).size, ids.length);
+
+  assert.deepEqual(
+    db.prepare(`SELECT m.initial, m.role, m.is_system_admin AS admin, h.name AS home
+                FROM members m JOIN homes h ON h.id = m.home_id ORDER BY m.rowid`).all(),
+    [
+      { initial: 'A', role: 'owner', admin: 1, home: 'First' },
+      { initial: 'B', role: 'member', admin: 0, home: 'First' },
+      { initial: 'C', role: 'owner', admin: 0, home: 'Second' },
+    ],
+  );
+  assert.deepEqual(
+    db.prepare(`SELECT p.credential_id, p.counter, m.initial FROM passkeys p JOIN members m ON m.id = p.member_id ORDER BY p.rowid`).all(),
+    [
+      { credential_id: 'cred-a', counter: 7, initial: 'A' },
+      { credential_id: 'cred-c', counter: 0, initial: 'C' },
+    ],
+  );
+  assert.deepEqual(
+    db.prepare(`SELECT i.token_hash, h.name AS home, m.initial AS by FROM invites i
+                LEFT JOIN homes h ON h.id = i.home_id LEFT JOIN members m ON m.id = i.created_by ORDER BY i.rowid`).all(),
+    [
+      { token_hash: 't1', home: null, by: null },
+      { token_hash: 't2', home: 'Second', by: 'C' },
+    ],
+  );
+  assert.equal(
+    db.prepare(`SELECT m.initial FROM sessions s JOIN members m ON m.id = s.member_id`).pluck().get(),
+    'B',
+  );
+  assert.equal(db.prepare("SELECT met_on FROM homes WHERE name = 'First'").pluck().get(), '2020-06-01');
+  // Deleting a home still deletes everything that belongs to it.
+  db.exec("DELETE FROM homes WHERE name = 'First'");
+  assert.deepEqual(db.prepare('SELECT initial FROM members').pluck().all(), ['C']);
+  assert.equal(db.prepare('SELECT count(*) FROM sessions').pluck().get(), 0);
 });
