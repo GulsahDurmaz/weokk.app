@@ -30,7 +30,7 @@ Sections: Meals (weekly meal plan, food collection, optional recipes), Shopping 
 
 1. Skeleton (done)
 2. Accounts (passkeys, homes, invites) (done)
-3. Home screen + homeState
+3. Home screen + homeState (done)
 4. Shopping
 5. Meals
 6. Exercise
@@ -44,11 +44,11 @@ Work on one milestone at a time, only when asked. Commit to git at the end of ev
 
 - `npm run dev` — server on http://127.0.0.1:3100 (reloads on change) + Vite on http://localhost:5173 (proxies `/health` and `/api` to the server)
 - `npm run typecheck` — type-check all three workspaces
-- `npm test` — server tests (`node --test`, files in `server/test/*.test.ts`; no test library)
+- `npm test` — all tests (`node --test`, files in `shared/test` and `server/test`; no test library)
 - `npm run invite` — CLI: creates a single-use new_home invite (valid 7 days) and prints the link
 - `npm run make-admin -- <member id>` — CLI: makes a member a system admin
 - `npm run build` — production build of `web/` into `web/dist`
-- `npm run icons` — regenerate the PNG app icons in `web/public`
+- `npm run icons` — regenerate the logo and app icons in `web/public` from the brand SVG
 
 ## Conventions
 
@@ -70,3 +70,13 @@ Work on one milestone at a time, only when asked. Commit to git at the end of ev
 - **Sessions:** cookie `weok_session`, 30 days, HttpOnly, SameSite=Lax. Non-GET requests with a foreign `Origin` header are refused.
 - **Recovery code:** 12 words from the 256-word list in `server/src/words.ts`, shown once. Using it replaces the member's passkeys, signs out their sessions and issues a new code.
 - Members have no name, only an `initial` (one letter) and a `birthday`.
+
+## Home screen
+
+- **Rules:** `shared/src/homeState.ts` is the only place that decides a circle's `size` (0–1), `state` (`empty`/`sinking`/`normal`/`pressing`/`jumping`) and `lift`. It is pure: no clock, no I/O. Every threshold is in `shared/src/constants.ts`. `shared/src/scenarios.ts` holds the inputs for design screens 01–07; the tests and the dev panel both use them.
+- **Server:** `GET /api/home` returns `homeState(homeInput(scope))`. `server/src/home.ts` builds the input in the home's time zone (`homes.timezone`). A section's field stays `null` (drawn as an empty ring) until its milestone fills it in there: shopping (4), meals (5), exercise (6), events (7).
+- **Drawing:** the client only draws. `web/src/scene.ts` (geometry, dips, bounce; ported from design screen 08) and `web/src/Home.tsx` (SVG, easing loop, Reduce Motion). Pixel radii per section live in `scene.ts`, not in `homeState`.
+- **Dev panel:** `web/src/DevPanel.tsx` fakes the sections' data and is loaded only when `import.meta.env.DEV`; it must never appear in a production build.
+- **Decided readings of the design:** exercise is red whenever the tracked week is not fully planned, except on Sunday before 18:00 (screen 01 shows it red on a weekday). The API is under `/api/…` although the design doc writes paths without the prefix. IDs are integers, not the UUIDs the design doc mentions.
+- **Open:** the designs show no way into settings; for now the top-right initial badge opens it. Per the design that badge should mean "unread updates from the partner" and open the updates card.
+- **Brand assets:** `npm run icons` regenerates `web/public/logo.svg`, `icon.svg` and the PNG icons from `docs/design/weok-design/brand/weok-logo-flat.svg`. Do not edit them by hand.

@@ -21,15 +21,15 @@ export function SignIn({ onDone }: { onDone: () => void }) {
   }
 
   return (
-    <main className="screen">
+    <main className="screen centered">
       <Wordmark />
-      <button className="action" onClick={signIn} disabled={busy}>
+      <button className="pill" onClick={signIn} disabled={busy}>
         Sign in
       </button>
       <button className="quiet" onClick={() => navigate('/recover')}>
         Lost passkey
       </button>
-      {error && <p className="note">{error}</p>}
+      {error && <p className="hint">{error}</p>}
     </main>
   );
 }

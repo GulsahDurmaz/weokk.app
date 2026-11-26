@@ -13,6 +13,7 @@ import {
 import { buildApp } from '../src/app.ts';
 import { openDb } from '../src/db.ts';
 import type { Db } from '../src/db.ts';
+import { localNow } from '../src/home.ts';
 import { createInvite, findValidInvite, JOIN_HOME_TTL_MS } from '../src/invites.ts';
 import { migrate } from '../src/migrate.ts';
 import { homeScope } from '../src/scope.ts';
@@ -171,11 +172,23 @@ test('one home cannot read another home\'s data', async () => {
   const as = (memberId: number) => ({ cookie: `${SESSION_COOKIE}=${createSession(db, memberId)}` });
   const meA = (await app.inject({ url: '/api/me', headers: as(a.memberId) })).json<Me>();
   const meB = (await app.inject({ url: '/api/me', headers: as(b.memberId) })).json<Me>();
-  assert.deepEqual(meA.members, [
-    { id: a.memberId, initial: 'A' },
-    { id: partner.memberId, initial: 'P' },
+  assert.deepEqual(meA.members.map((m) => [m.id, m.initial]), [
+    [a.memberId, 'A'],
+    [partner.memberId, 'P'],
   ]);
-  assert.deepEqual(meB.members, [{ id: b.memberId, initial: 'B' }]);
+  assert.deepEqual(meB.members.map((m) => [m.id, m.initial]), [[b.memberId, 'B']]);
+
+  // Settings changed in one home never touch another home or another member.
+  const patch = (url: string, memberId: number, payload: object) =>
+    app.inject({ method: 'PATCH', url, headers: as(memberId), payload });
+  assert.equal((await patch('/api/home', a.memberId, { name: 'Ours', metOn: '2020-06-01' })).statusCode, 200);
+  assert.equal((await patch('/api/me', a.memberId, { weeklyTarget: 4, birthday: '1991-02-03' })).statusCode, 200);
+  assert.equal((await patch('/api/me', a.memberId, { weeklyTarget: 99 })).statusCode, 400);
+  assert.deepEqual(db.prepare('SELECT name, met_on FROM homes ORDER BY id').all(), [
+    { name: 'Ours', met_on: '2020-06-01' },
+    { name: '', met_on: null },
+  ]);
+  assert.deepEqual(db.prepare('SELECT weekly_target FROM members ORDER BY id').pluck().all(), [4, null, null]);
 
   // An invite made by B leads into B's home, never A's.
   const made = await app.inject({ method: 'POST', url: '/api/invites', headers: as(b.memberId) });
@@ -257,4 +270,31 @@ test('migration 003 turns home admins into owners and flags only the first home'
     { initial: 'C', role: 'owner', admin: 0 },
   ]);
   assert.throws(() => db.exec("UPDATE members SET role = 'admin'"), /CHECK/);
+});
+
+test('GET /api/home returns the four circles, empty on day one', async () => {
+  const db = freshDb();
+  const { memberId } = newHome(db, 'G');
+  const app = buildApp(db, { origin: ORIGIN, logger: false });
+  assert.equal((await app.inject({ url: '/api/home' })).statusCode, 401);
+  const response = await app.inject({
+    url: '/api/home',
+    headers: { cookie: `${SESSION_COOKIE}=${createSession(db, memberId)}` },
+  });
+  assert.deepEqual(response.json(), {
+    circles: ['meals', 'shopping', 'exercise', 'events'].map((section) => ({
+      section,
+      size: 0,
+      state: 'empty',
+      lift: 0,
+    })),
+  });
+  await app.close();
+});
+
+test('local time is computed in the home\'s time zone, Monday = 1', () => {
+  // Sunday 23:30 UTC is already Monday 00:30 in Berlin (winter time).
+  const date = new Date('2026-11-29T23:30:00Z');
+  assert.deepEqual(localNow('UTC', date), { weekday: 7, minutes: 23 * 60 + 30 });
+  assert.deepEqual(localNow('Europe/Berlin', date), { weekday: 1, minutes: 30 });
 });

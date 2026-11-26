@@ -1,0 +1,139 @@
+// Geometry of the home screen: turns the four circles into positions, the dips they
+// press into the horizon line, the bounce and the reflections. Ported from the reference
+// prototype (docs/design/weok-design/screens/08-home-live-physics-prototype.html).
+import { JUMP_BASE_LIFT, JUMP_LIFT_PER_EXTRA } from '@weok/shared';
+import type { Circle, SectionId } from '@weok/shared';
+
+/** Smallest and largest radius of a resting circle, per section (size 0 → 1). */
+const RADIUS: Record<SectionId, [number, number]> = {
+  meals: [30, 50],
+  shopping: [24, 80],
+  exercise: [32, 56],
+  events: [34, 52],
+};
+const EMPTY_RADIUS = 38;
+const SINKING_RADIUS = 30;
+/** A jumping circle grows this much per workout above target, up to a limit. */
+const RADIUS_PER_EXTRA = 4;
+const MAX_EXTRA_RADIUS = 16;
+
+const GAP = 14;
+/** A sunk circle's centre sits this far below the line. */
+const SINK_DROP = 6;
+/** The line starts to dip under circles larger than this, by this much per pixel of radius. */
+const PRESS_FROM_RADIUS = 28;
+const PRESS_PER_RADIUS = 0.38;
+/** The dip reaches this far beyond the circle on each side. */
+const DIP_REACH = 18;
+/** Share of each bounce spent on the ground, squashing the line. */
+const CONTACT = 0.24;
+const LANDING_EXTRA = 4;
+const LANDING_PER_LIFT = 0.32;
+
+/** What a circle is easing towards. Each number animates on its own. */
+export interface Pose {
+  r: number;
+  /** 0 on the line … 1 sunk and red */
+  sink: number;
+  /** jump height in px */
+  lift: number;
+  /** 0 filled … 1 empty ring */
+  empty: number;
+}
+export const POSE_KEYS = ['r', 'sink', 'lift', 'empty'] as const;
+
+export function targetPose(circle: Circle): Pose {
+  if (circle.state === 'empty') return { r: EMPTY_RADIUS, sink: 0, lift: 0, empty: 1 };
+  if (circle.state === 'sinking') return { r: SINKING_RADIUS, sink: 1, lift: 0, empty: 0 };
+  const [min, max] = RADIUS[circle.section];
+  const jumping = circle.state === 'jumping';
+  const extra = jumping ? Math.max(0, (circle.lift - JUMP_BASE_LIFT) / JUMP_LIFT_PER_EXTRA) : 0;
+  return {
+    r: min + (max - min) * circle.size + Math.min(MAX_EXTRA_RADIUS, RADIUS_PER_EXTRA * extra),
+    sink: 0,
+    lift: jumping ? circle.lift : 0,
+    empty: 0,
+  };
+}
+
+export interface Ball {
+  cx: number;
+  cy: number;
+  r: number;
+  sink: number;
+  empty: number;
+  /** Centre of the icon: the circle's centre, or the middle of the visible cap when sunk. */
+  iconY: number;
+  iconSize: number;
+  /** Ground shadow under a jumping ball; null otherwise. */
+  shadow: { rx: number; opacity: number } | null;
+}
+
+const pressDepth = (r: number) => Math.max(0, (r - PRESS_FROM_RADIUS) * PRESS_PER_RADIUS);
+
+/**
+ * Lays the circles out on the horizon at `lineY`, centred in `width` with a fixed gap.
+ * A growing circle pushes the others aside (off the edges if need be), never shrinks them.
+ * `calm` is Reduce Motion: no bouncing, a jumping ball just rests in the air.
+ */
+export function layout(poses: Pose[], time: number, width: number, lineY: number, calm: boolean) {
+  const total = poses.reduce((sum, pose) => sum + 2 * pose.r, 0) + GAP * (poses.length - 1);
+  let x = (width - total) / 2;
+  const dips: { cx: number; r: number; depth: number }[] = [];
+
+  const balls = poses.map((pose): Ball => {
+    const { r } = pose;
+    const cx = x + r;
+    const rest = pressDepth(r) * (1 - pose.empty);
+    let depth = rest * (1 - pose.sink);
+    let height = 0;
+    if (pose.lift > 0.5) {
+      const period = 900 + pose.lift * 6;
+      const phase = (time % period) / period;
+      if (calm) {
+        height = pose.lift * 0.5;
+        depth = 0;
+      } else if (phase < CONTACT) {
+        // On the ground: the line gives way and springs back.
+        depth = rest + (LANDING_EXTRA + LANDING_PER_LIFT * pose.lift) * Math.sin((Math.PI * phase) / CONTACT);
+      } else {
+        const flight = (phase - CONTACT) / (1 - CONTACT);
+        height = pose.lift * 4 * flight * (1 - flight);
+        depth = rest * Math.max(0, 1 - height / 12);
+      }
+    }
+    const bottom = lineY + depth + pose.sink * (r + SINK_DROP) - height;
+    const cy = bottom - r;
+    if (depth > 0.3) dips.push({ cx, r, depth });
+
+    const airborne = Math.min(1, height / (pose.lift + 1));
+    x += 2 * r + GAP;
+    return {
+      cx,
+      cy,
+      r,
+      sink: pose.sink,
+      empty: pose.empty,
+      iconY: cy + ((cy - r + lineY) / 2 - cy) * pose.sink,
+      iconSize: Math.max(14, Math.min(32, r * 0.45)),
+      shadow: pose.lift > 0.5 ? { rx: r * (0.75 - 0.35 * airborne), opacity: 0.14 * (1 - airborne * 0.7) } : null,
+    };
+  });
+
+  // The horizon: straight, with a smooth dip under every pressing circle.
+  let line = `M-10 ${lineY}`;
+  let last = -10;
+  for (const { cx, r, depth } of dips) {
+    const a = Math.max(cx - (r + DIP_REACH), last);
+    const b = cx + r + DIP_REACH;
+    const y = lineY + depth;
+    const n = (value: number) => value.toFixed(1);
+    line +=
+      `H${n(a)}C${n(a + (cx - a) * 0.45)} ${lineY} ${n(cx - (cx - a) * 0.35)} ${n(y)} ${n(cx)} ${n(y)}` +
+      `C${n(cx + (b - cx) * 0.35)} ${n(y)} ${n(b - (b - cx) * 0.45)} ${lineY} ${n(b)} ${lineY}`;
+    last = b;
+  }
+  line += `H${Math.max(last, width + 10)}`;
+
+  return { balls, line };
+}

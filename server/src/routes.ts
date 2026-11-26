@@ -8,7 +8,8 @@ import {
 } from '@simplewebauthn/server';
 import type { AuthenticationResponseJSON, RegistrationResponseJSON } from '@simplewebauthn/server';
 import { z } from 'zod';
-import type { Me } from '@weok/shared';
+import { homeState } from '@weok/shared';
+import type { Circle, Me } from '@weok/shared';
 import {
   findMemberByRecoveryCode,
   InviteError,
@@ -18,6 +19,7 @@ import {
 import type { NewPasskey, Profile } from './accounts.ts';
 import type { Db } from './db.ts';
 import { createFlowStore } from './flows.ts';
+import { homeInput } from './home.ts';
 import { createInvite, findValidInvite, inviteUrl } from './invites.ts';
 import { homeScope } from './scope.ts';
 import {
@@ -40,19 +42,18 @@ export class HttpError extends Error {
 }
 
 type RegistrationFlow =
-  | { kind: 'invite'; challenge: string; token: string; profile: Profile; userHandle: string }
+  | { kind: 'invite'; challenge: string; token: string; profile: Profile; homeName?: string; userHandle: string }
   | { kind: 'recover'; challenge: string; memberId: number };
 
-const profileSchema = z.object({
-  initial: z.string().regex(/^\p{L}$/u),
-  birthday: z
+const dateSchema = z
     .string()
     .regex(/^\d{4}-\d{2}-\d{2}$/)
     .refine((value) => {
       const date = new Date(`${value}T00:00:00Z`);
       return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(value) && date <= new Date();
-    }),
-});
+    });
+const homeNameSchema = z.string().trim().max(40);
+const profileSchema = z.object({ initial: z.string().regex(/^\p{L}$/u), birthday: dateSchema });
 const tokenSchema = z.object({ token: z.string().min(1).max(200) });
 const ceremonySchema = z.object({
   flowId: z.string().min(1).max(200),
@@ -114,7 +115,10 @@ export function registerRoutes(app: FastifyInstance, db: Db, origin: string): vo
   });
 
   app.post('/api/register/options', async (req) => {
-    const { token, ...profile } = tokenSchema.extend(profileSchema.shape).parse(req.body);
+    const { token, homeName, ...profile } = tokenSchema
+      .extend(profileSchema.shape)
+      .extend({ homeName: homeNameSchema.optional() })
+      .parse(req.body);
     if (!findValidInvite(db, token)) {
       throw new HttpError(404, 'Invite is invalid, expired or already used');
     }
@@ -125,6 +129,7 @@ export function registerRoutes(app: FastifyInstance, db: Db, origin: string): vo
       challenge: options.challenge,
       token,
       profile,
+      homeName,
       userHandle: Buffer.from(userHandle).toString('base64url'),
     });
     return { flowId, options };
@@ -229,10 +234,55 @@ export function registerRoutes(app: FastifyInstance, db: Db, origin: string): vo
       { id: session.memberId },
     );
     if (!member) throw new HttpError(401, 'Not signed in');
+    const home = scope.get<Me['home']>('SELECT name, met_on AS metOn FROM homes WHERE id = :home_id');
     const members = scope.all<Me['members'][number]>(
-      'SELECT id, initial FROM members WHERE home_id = :home_id ORDER BY id',
+      'SELECT id, initial, weekly_target AS weeklyTarget FROM members WHERE home_id = :home_id ORDER BY id',
     );
-    return { member: { ...member, isSystemAdmin: session.isSystemAdmin }, members };
+    if (!home) throw new HttpError(401, 'Not signed in');
+    return { member: { ...member, isSystemAdmin: session.isSystemAdmin }, home, members };
+  });
+
+  // A member edits only their own profile.
+  app.patch('/api/me', (req) => {
+    const session = auth(req);
+    const changes = z
+      .object({ birthday: dateSchema, weeklyTarget: z.number().int().min(0).max(14) })
+      .partial()
+      .parse(req.body);
+    const scope = homeScope(db, session.homeId);
+    if (changes.birthday !== undefined) {
+      scope.run('UPDATE members SET birthday = :value WHERE home_id = :home_id AND id = :id', {
+        value: changes.birthday,
+        id: session.memberId,
+      });
+    }
+    if (changes.weeklyTarget !== undefined) {
+      scope.run('UPDATE members SET weekly_target = :value WHERE home_id = :home_id AND id = :id', {
+        value: changes.weeklyTarget,
+        id: session.memberId,
+      });
+    }
+    return { ok: true };
+  });
+
+  // The four home-screen circles. The client only draws and animates them.
+  app.get('/api/home', (req): { circles: Circle[] } => {
+    const session = auth(req);
+    return { circles: homeState(homeInput(homeScope(db, session.homeId))) };
+  });
+
+  // Home settings belong to everyone in the home.
+  app.patch('/api/home', (req) => {
+    const session = auth(req);
+    const changes = z.object({ name: homeNameSchema, metOn: dateSchema.nullable() }).partial().parse(req.body);
+    const scope = homeScope(db, session.homeId);
+    if (changes.name !== undefined) {
+      scope.run('UPDATE homes SET name = :value WHERE id = :home_id', { value: changes.name });
+    }
+    if (changes.metOn !== undefined) {
+      scope.run('UPDATE homes SET met_on = :value WHERE id = :home_id', { value: changes.metOn });
+    }
+    return { ok: true };
   });
 
   // Any member can invite someone into their own home.

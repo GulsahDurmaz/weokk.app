@@ -1,20 +1,205 @@
-import { homeState } from '@weok/shared';
-import type { Me } from '@weok/shared';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import type { Circle, Me } from '@weok/shared';
+import { api } from './api.ts';
+import { SECTION_ICON } from './icons.tsx';
 import { navigate } from './nav.ts';
+import { layout, POSE_KEYS, targetPose } from './scene.ts';
+import type { Pose } from './scene.ts';
+
+const INK = '#1A1A1A';
+const CREAM = '#EEEBE4';
+const RED = '#D7261E';
+/** The horizon sits at 460 of 844 px in the designs. */
+const LINE_AT = 460 / 844;
+/** Share of the remaining distance covered per 60 Hz frame. */
+const EASE = 0.12;
+
+const LABEL = { meals: 'Meals', shopping: 'Shopping', exercise: 'Exercise', events: 'Events and our time' };
+const STATE_LABEL = {
+  empty: ' – start here',
+  sinking: ' – needs attention',
+  normal: '',
+  pressing: ' – full',
+  jumping: ' – weekly target reached',
+};
+
+// Dev-only: a panel that fakes the sections' data. The condition is a build-time
+// constant, so production builds contain neither the panel nor its import.
+const DevPanel = import.meta.env.DEV ? lazy(() => import('./DevPanel.tsx')) : null;
+
+function useReducedMotion(): boolean {
+  const [reduced, setReduced] = useState(() => matchMedia('(prefers-reduced-motion: reduce)').matches);
+  useEffect(() => {
+    const query = matchMedia('(prefers-reduced-motion: reduce)');
+    const update = () => setReduced(query.matches);
+    query.addEventListener('change', update);
+    return () => query.removeEventListener('change', update);
+  }, []);
+  return reduced;
+}
+
+function useViewport() {
+  const [size, setSize] = useState({ width: innerWidth, height: innerHeight });
+  useEffect(() => {
+    const update = () => setSize({ width: innerWidth, height: innerHeight });
+    addEventListener('resize', update);
+    return () => removeEventListener('resize', update);
+  }, []);
+  return size;
+}
+
+/**
+ * Eases every circle towards its target pose, frame by frame. Re-renders only while
+ * something is moving or bouncing. The first frame starts at the target (no intro).
+ */
+function usePoses(circles: Circle[] | undefined, calm: boolean) {
+  const targets = useRef<Pose[] | undefined>(undefined);
+  targets.current = circles?.map(targetPose);
+  const still = useRef(calm);
+  still.current = calm;
+  const [frame, setFrame] = useState<{ poses: Pose[]; time: number } | null>(null);
+
+  useEffect(() => {
+    let raf = 0;
+    let last = performance.now();
+    let current: Pose[] | null = null;
+    const tick = (time: number) => {
+      const goal = targets.current;
+      if (goal) {
+        const k = 1 - Math.pow(1 - EASE, Math.min(100, time - last) / (1000 / 60));
+        let moved = current === null;
+        const from: Pose[] = current ?? goal;
+        current = goal.map((target, index) => {
+          const pose = { ...from[index]! };
+          for (const key of POSE_KEYS) {
+            let value = pose[key] + (target[key] - pose[key]) * k;
+            if (Math.abs(target[key] - value) < 0.01) value = target[key];
+            if (value !== pose[key]) moved = true;
+            pose[key] = value;
+          }
+          return pose;
+        });
+        const bouncing = !still.current && current.some((pose) => pose.lift > 0.5);
+        if (moved || bouncing) setFrame({ poses: current, time });
+      }
+      last = time;
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, []);
+
+  return frame;
+}
+
+function Horizon({ circles }: { circles: Circle[] | undefined }) {
+  const { width, height } = useViewport();
+  const calm = useReducedMotion();
+  const frame = usePoses(circles, calm);
+  const lineY = Math.round(height * LINE_AT);
+  if (!frame || !circles) return null;
+  const { balls, line } = layout(frame.poses, frame.time, width, lineY, calm);
+
+  return (
+    <svg className="horizon" width={width} height={height} viewBox={`0 0 ${width} ${height}`}>
+      <defs>
+        <filter id="reflection-blur" x="-50%" y="-50%" width="200%" height="200%">
+          <feGaussianBlur stdDeviation="6" />
+        </filter>
+        <clipPath id="above-line">
+          <rect x={-200} y={-200} width={width + 400} height={lineY + 200} />
+        </clipPath>
+        <clipPath id="below-line">
+          <rect x={-200} y={lineY} width={width + 400} height={160} />
+        </clipPath>
+      </defs>
+      <path d={line} fill="none" stroke={INK} strokeOpacity="0.2" strokeWidth="1" />
+      {balls.map((ball, index) => {
+        const circle = circles[index]!;
+        const sunk = ball.sink > 0.02;
+        const scale = ball.iconSize / 24;
+        return (
+          <g key={circle.section} role="img" aria-label={LABEL[circle.section] + STATE_LABEL[circle.state]}>
+            {ball.shadow && (
+              <ellipse cx={ball.cx} cy={lineY} rx={ball.shadow.rx} ry="4" fill={INK} opacity={ball.shadow.opacity} />
+            )}
+            {sunk && (
+              <circle
+                cx={ball.cx}
+                cy={ball.cy}
+                r={ball.r}
+                fill={RED}
+                opacity={0.45 * ball.sink}
+                filter="url(#reflection-blur)"
+                clipPath="url(#below-line)"
+              />
+            )}
+            <g clipPath={sunk ? 'url(#above-line)' : undefined}>
+              <circle
+                cx={ball.cx}
+                cy={ball.cy}
+                r={ball.r}
+                fill={ball.sink > 0.5 ? RED : INK}
+                fillOpacity={1 - ball.empty}
+                style={{ transition: 'fill 0.5s ease' }}
+              />
+              {ball.empty > 0.01 && (
+                <circle
+                  cx={ball.cx}
+                  cy={ball.cy}
+                  r={ball.r - 0.75}
+                  fill="none"
+                  stroke={INK}
+                  strokeOpacity={0.3 * ball.empty}
+                  strokeWidth="1.5"
+                />
+              )}
+              <g
+                transform={`translate(${ball.cx - ball.iconSize / 2} ${ball.iconY - ball.iconSize / 2}) scale(${scale})`}
+                fill="none"
+                stroke={ball.empty > 0.5 ? 'rgba(26,26,26,0.45)' : CREAM}
+                strokeWidth={1.6 / scale}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                {SECTION_ICON[circle.section].map((d) => (
+                  <path key={d} d={d} />
+                ))}
+              </g>
+            </g>
+          </g>
+        );
+      })}
+    </svg>
+  );
+}
 
 export function Home({ me }: { me: Me }) {
-  const circles = homeState();
+  const [live, setLive] = useState<Circle[] | undefined>(undefined);
+  const [faked, setFaked] = useState<Circle[] | null>(null);
+  useEffect(() => {
+    api.home().then((home) => setLive(home.circles), () => {});
+  }, []);
+
+  const partner = me.members.find((member) => member.id !== me.member.id);
 
   return (
     <main className="home">
-      <button className="dot corner" aria-label="Settings" onClick={() => navigate('/settings')}>
-        {me.member.initial}
+      <Horizon circles={faked ?? live} />
+      {/* Opens the calendar once it exists (milestone 7). */}
+      <button className="today" aria-label="Open calendar">
+        {new Date().getDate()}
       </button>
-      <div className="horizon">
-        {circles.map((circle) => (
-          <div key={circle.section} className="circle" role="img" aria-label={circle.section} />
-        ))}
-      </div>
+      {/* Design: the partner's initial marks unread updates and opens the updates card.
+          Until updates exist it is the way into settings. */}
+      <button className="dot badge" aria-label="Settings" onClick={() => navigate('/settings')}>
+        {(partner ?? me.member).initial}
+      </button>
+      {DevPanel && (
+        <Suspense fallback={null}>
+          <DevPanel onChange={setFaked} />
+        </Suspense>
+      )}
     </main>
   );
 }

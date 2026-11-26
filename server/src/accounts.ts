@@ -38,7 +38,15 @@ function insertPasskey(db: Db, memberId: number, passkey: NewPasskey): void {
  */
 export function registerFromInvite(
   db: Db,
-  input: { token: string; profile: Profile; userHandle: string; passkey: NewPasskey; now?: Date },
+  input: {
+    token: string;
+    profile: Profile;
+    /** Only used by a new_home invite. */
+    homeName?: string;
+    userHandle: string;
+    passkey: NewPasskey;
+    now?: Date;
+  },
 ): { memberId: number; recoveryCode: string } {
   const now = input.now ?? new Date();
   return db.transaction(() => {
@@ -50,7 +58,7 @@ export function registerFromInvite(
       invite.kind === 'new_home' && db.prepare('SELECT 1 FROM homes LIMIT 1').get() === undefined;
     const homeId =
       invite.kind === 'new_home'
-        ? Number(db.prepare("INSERT INTO homes (name) VALUES ('')").run().lastInsertRowid)
+        ? Number(db.prepare('INSERT INTO homes (name) VALUES (?)').run(input.homeName ?? '').lastInsertRowid)
         : invite.home_id;
 
     const recoveryCode = newRecoveryCode();

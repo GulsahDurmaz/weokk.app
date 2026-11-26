@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { api, errorMessage } from './api.ts';
+import { Icon } from './icons.tsx';
 import { navigate } from './nav.ts';
 import { RecoveryWords } from './RecoveryWords.tsx';
 
@@ -28,9 +29,12 @@ export function Recover({ onDone }: { onDone: () => void }) {
 
   return (
     <main className="screen">
+      <button className="back" aria-label="Back" onClick={() => navigate('/')}>
+        <Icon name="back" size={22} />
+      </button>
       <form onSubmit={submit}>
         <label>
-          Recovery code
+          <span className="label">Recovery code</span>
           <textarea
             rows={4}
             value={code}
@@ -41,14 +45,11 @@ export function Recover({ onDone }: { onDone: () => void }) {
             required
           />
         </label>
-        <button className="action" disabled={busy}>
-          Create new passkey
+        {error && <p className="hint">{error}</p>}
+        <button className="next" aria-label="Create a new passkey" disabled={busy}>
+          <Icon name="forward" size={22} />
         </button>
-        {error && <p className="note">{error}</p>}
       </form>
-      <button className="quiet" onClick={() => navigate('/')}>
-        Back
-      </button>
     </main>
   );
 }

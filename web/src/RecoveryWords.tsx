@@ -1,15 +1,18 @@
+import { Icon } from './icons.tsx';
+
 /** Shows the 12-word recovery code. It cannot be shown again after this screen. */
 export function RecoveryWords({ code, onDone }: { code: string; onDone: () => void }) {
   return (
     <main className="screen">
-      <p className="note">Your recovery code. Write it down — it is shown only once.</p>
+      <span className="label">Recovery code</span>
       <ol className="words">
         {code.split(' ').map((word, index) => (
           <li key={index}>{word}</li>
         ))}
       </ol>
-      <button className="action" onClick={onDone}>
-        I wrote it down
+      <p className="hint">Write it down. It is shown only once and replaces a lost passkey.</p>
+      <button className="next" aria-label="I wrote it down" onClick={onDone}>
+        <Icon name="forward" size={22} />
       </button>
     </main>
   );

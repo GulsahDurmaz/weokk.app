@@ -1,0 +1,120 @@
+import {
+  EVENTS_HORIZON_DAYS,
+  EXERCISE_PLAN_BY_MINUTES,
+  JUMP_BASE_LIFT,
+  JUMP_LIFT_PER_EXTRA,
+  MEALS_FULL_WEEK,
+  MEALS_PLAN_BY_WEEKDAY,
+  MEALS_PORTION_SHRINK,
+  PRESSING_FROM_SIZE,
+  SHOPPING_BURST_ITEMS,
+  SHOPPING_FULL_ITEMS,
+  SHOPPING_FULL_SIZE,
+  SHOPPING_WARN_MINUTES,
+  SUNDAY,
+} from './constants.ts';
+
+export const SECTIONS = ['meals', 'shopping', 'exercise', 'events'] as const;
+export type SectionId = (typeof SECTIONS)[number];
+
+/**
+ * empty    – the section has no data at all yet (day one): an empty ring
+ * sinking  – needs attention: small, red, half below the line
+ * normal   – resting on the line
+ * pressing – big enough to press the line into a visible dip
+ * jumping  – bouncing; `lift` is the jump height
+ */
+export type CircleState = 'empty' | 'sinking' | 'normal' | 'pressing' | 'jumping';
+
+export interface Circle {
+  section: SectionId;
+  /** 0–1. Reflects only this section's own data. */
+  size: number;
+  state: CircleState;
+  /** Jump height in pixels; 0 unless jumping. */
+  lift: number;
+}
+
+/**
+ * Everything homeState needs, already reduced to numbers. A section that has no data
+ * at all is `null`. The caller owns the clock and decides which week the numbers are for.
+ */
+export interface HomeInput {
+  /** Local time in the home's time zone. weekday: 1 = Monday … 7 = Sunday. */
+  now: { weekday: number; minutes: number };
+  /** The week being planned or eaten: the coming week from Saturday on. */
+  meals: { chosen: number; portionsLeft: number; portionsTotal: number } | null;
+  /** minutesToShopping: time until the home's next shopping time, null if none is set. */
+  shopping: { needed: number; minutesToShopping: number | null } | null;
+  /** One entry per person, for the tracked week (it switches to the coming week on Sunday). */
+  exercise: { members: { target: number; done: number; booked: number }[] } | null;
+  /** Days until the next thing planned together, null if nothing is planned. */
+  events: { daysToNextTogether: number | null } | null;
+}
+
+const clamp01 = (value: number) => Math.min(1, Math.max(0, value));
+
+function settle(section: SectionId, size: number, sinking: boolean): Circle {
+  if (sinking) return { section, size: clamp01(size), state: 'sinking', lift: 0 };
+  const clamped = clamp01(size);
+  return { section, size: clamped, state: clamped >= PRESSING_FROM_SIZE ? 'pressing' : 'normal', lift: 0 };
+}
+
+const empty = (section: SectionId): Circle => ({ section, size: 0, state: 'empty', lift: 0 });
+
+function meals(input: HomeInput): Circle {
+  const data = input.meals;
+  if (!data) return empty('meals');
+  const planning = input.now.weekday >= MEALS_PLAN_BY_WEEKDAY;
+  // On the weekend the week must be fully planned; on a weekday there must be food left.
+  const sinking = planning ? data.chosen < MEALS_FULL_WEEK : data.portionsLeft <= 0;
+  const portions = data.portionsTotal > 0 ? clamp01(data.portionsLeft / data.portionsTotal) : 1;
+  const size = (data.chosen / MEALS_FULL_WEEK) * (1 - MEALS_PORTION_SHRINK * (1 - portions));
+  return settle('meals', size, sinking);
+}
+
+function shopping(input: HomeInput): Circle {
+  const data = input.shopping;
+  if (!data) return empty('shopping');
+  const soon = data.minutesToShopping !== null && data.minutesToShopping < SHOPPING_WARN_MINUTES;
+  const size =
+    data.needed <= SHOPPING_FULL_ITEMS
+      ? (data.needed / SHOPPING_FULL_ITEMS) * SHOPPING_FULL_SIZE
+      : SHOPPING_FULL_SIZE +
+        ((data.needed - SHOPPING_FULL_ITEMS) / (SHOPPING_BURST_ITEMS - SHOPPING_FULL_ITEMS)) *
+          (1 - SHOPPING_FULL_SIZE);
+  return settle('shopping', size, soon && data.needed > 0);
+}
+
+function exercise(input: HomeInput): Circle {
+  const data = input.exercise;
+  if (!data) return empty('exercise');
+  const target = data.members.reduce((sum, member) => sum + member.target, 0);
+  if (target <= 0) return settle('exercise', 0, false);
+  const planned = data.members.reduce((sum, member) => sum + member.done + member.booked, 0);
+
+  if (data.members.every((member) => member.done >= member.target)) {
+    const extra = data.members.reduce((sum, member) => sum + (member.done - member.target), 0);
+    return { section: 'exercise', size: 1, state: 'jumping', lift: JUMP_BASE_LIFT + JUMP_LIFT_PER_EXTRA * extra };
+  }
+  // The tracked week switches to the coming one on Sunday; until Sunday evening it may
+  // still be unplanned. After that, and for the rest of the week, unplanned is red.
+  const stillPlanning = input.now.weekday === SUNDAY && input.now.minutes < EXERCISE_PLAN_BY_MINUTES;
+  return settle('exercise', planned / target, planned < target && !stillPlanning);
+}
+
+function events(input: HomeInput): Circle {
+  const data = input.events;
+  if (!data) return empty('events');
+  const days = data.daysToNextTogether;
+  if (days === null || days > EVENTS_HORIZON_DAYS) return settle('events', 0, true);
+  return settle('events', 1 - days / EVENTS_HORIZON_DAYS, false);
+}
+
+/**
+ * Computes the four home-screen circles. Pure: no I/O, no clock. Each circle looks only
+ * at its own data. Order: meals, shopping, exercise, events.
+ */
+export function homeState(input: HomeInput): Circle[] {
+  return [meals(input), shopping(input), exercise(input), events(input)];
+}

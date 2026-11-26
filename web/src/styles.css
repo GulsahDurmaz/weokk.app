@@ -1,9 +1,13 @@
+/* Values follow docs/design/weok-design (frames are 390 × 844). */
 :root {
   --cream: #eeebe4;
   --ink: #1a1a1a;
   --red: #d7261e; /* only for "needs attention" */
+  --hairline: rgba(26, 26, 26, 0.08);
+  --line: rgba(26, 26, 26, 0.25);
+  --top: calc(env(safe-area-inset-top) + 12px);
 
-  font-family: system-ui, -apple-system, 'SF Pro Text', sans-serif;
+  font-family: -apple-system, system-ui, sans-serif;
   color: var(--ink);
   background: var(--cream);
   -webkit-tap-highlight-color: transparent;
@@ -25,32 +29,6 @@ body {
   overscroll-behavior: none;
 }
 
-.home {
-  height: 100dvh;
-  display: flex;
-  flex-direction: column;
-  padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
-}
-
-/* The circles sit on the bottom edge of this box, which is the horizon line. */
-.horizon {
-  height: 58%;
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-evenly;
-  padding: 0 max(16px, 6vw);
-  border-bottom: 1px solid var(--ink);
-}
-
-.circle {
-  width: min(15vw, 72px);
-  aspect-ratio: 1;
-  border-radius: 50%;
-  background: var(--ink);
-}
-
-/* --- Account screens --- */
-
 button,
 input,
 textarea {
@@ -69,110 +47,241 @@ button:disabled {
   opacity: 0.4;
 }
 
+/* --- Home --- */
+
 .home {
   position: relative;
+  height: 100dvh;
+  overflow: hidden;
 }
+
+.horizon {
+  position: absolute;
+  inset: 0;
+  display: block;
+}
+
+.today {
+  position: absolute;
+  left: 16px;
+  top: var(--top);
+  height: 44px;
+  min-width: 44px;
+  padding: 0 12px;
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.badge {
+  position: absolute;
+  right: 18px;
+  top: calc(var(--top) + 6px);
+}
+
+/* --- Shared pieces --- */
+
+/* A person: their initial in a black circle. */
+.dot {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--ink);
+  color: var(--cream);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.dot.small {
+  width: 28px;
+  height: 28px;
+  font-size: 11px;
+}
+
+/* An outlined circle button: − / + / add. */
+.ring {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  border: 1px solid rgba(26, 26, 26, 0.2);
+  font-size: 18px;
+}
+
+.ring.small {
+  width: 28px;
+  height: 28px;
+  font-size: 14px;
+}
+
+.pill {
+  align-self: flex-start;
+  height: 44px;
+  padding: 0 18px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border-radius: 22px;
+  border: 1px solid var(--line);
+  font-size: 14px;
+}
+
+.quiet {
+  font-size: 12px;
+  opacity: 0.5;
+}
+
+.label {
+  font-size: 12px;
+  opacity: 0.5;
+}
+
+.hint {
+  margin: 0;
+  font-size: 12px;
+  line-height: 18px;
+  opacity: 0.55;
+}
+
+.grow {
+  flex: 1;
+}
+
+.wordmark {
+  width: 148px;
+  height: auto;
+}
+
+/* --- Setup, sign-in, settings --- */
 
 .screen {
   position: relative;
   min-height: 100dvh;
+  max-width: 440px;
+  margin: 0 auto;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 28px;
-  padding: calc(env(safe-area-inset-top) + 72px) 32px calc(env(safe-area-inset-bottom) + 32px);
+  gap: 24px;
+  padding: calc(var(--top) + 108px) 24px calc(env(safe-area-inset-bottom) + 140px);
+  font-size: 14px;
 }
 
-.wordmark {
-  font-size: 44px;
-  font-weight: 800;
-  letter-spacing: -0.03em;
+.screen.centered {
+  align-items: center;
+  justify-content: center;
+  padding-top: 24px;
+  padding-bottom: 24px;
+}
+
+.screen.centered .pill {
+  align-self: center;
+}
+
+.back {
+  position: absolute;
+  left: 16px;
+  top: var(--top);
+  width: 44px;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* The round "continue" button, bottom right, with the step counter bottom left. */
+.next {
+  position: absolute;
+  right: 24px;
+  bottom: calc(env(safe-area-inset-bottom) + 56px);
+  width: 56px;
+  height: 56px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--ink);
+  color: var(--cream);
+}
+
+.progress {
+  position: absolute;
+  left: 24px;
+  bottom: calc(env(safe-area-inset-bottom) + 74px);
+  font-size: 12px;
+  opacity: 0.5;
+  font-variant-numeric: tabular-nums;
 }
 
 form {
-  width: min(100%, 280px);
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 28px;
+  gap: 20px;
 }
 
 label {
-  width: 100%;
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  font-size: 13px;
+  gap: 0;
 }
 
 input,
 textarea {
   width: 100%;
-  padding: 8px 0;
-  font-size: 18px; /* 16px+ keeps iOS from zooming on focus */
+  height: 44px;
+  padding: 0;
+  font-size: 16px;
   background: none;
   border: 0;
-  border-bottom: 1px solid var(--ink);
+  border-bottom: 1px solid var(--line);
   border-radius: 0;
   outline: none;
   resize: none;
+}
+
+textarea {
+  height: auto;
+  padding: 10px 0;
 }
 
 input.initial {
   text-transform: uppercase;
 }
 
-.action {
-  padding: 6px 0;
-  font-size: 18px;
-  font-weight: 600;
-  border-bottom: 1px solid var(--ink);
-}
-
-.quiet {
-  font-size: 14px;
-  opacity: 0.6;
-}
-
-.note {
-  margin: 0;
-  max-width: 280px;
-  font-size: 14px;
-  text-align: center;
-}
-
-.link {
-  margin: 0;
-  max-width: 100%;
-  font-size: 13px;
-  overflow-wrap: anywhere;
-  text-align: center;
-  user-select: all;
-}
-
-/* A small circle holding one character: a member's initial or a back arrow. */
-.dot {
-  width: 40px;
-  height: 40px;
-  display: grid;
-  place-items: center;
+.avatar {
+  align-self: center;
+  width: 120px;
+  height: 120px;
+  margin: -17px 0 30px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   border-radius: 50%;
   background: var(--ink);
   color: var(--cream);
-  font-size: 16px;
-  font-weight: 600;
+  font-size: 48px;
+  font-weight: 300;
+  text-transform: uppercase;
 }
 
-.corner {
-  position: absolute;
-  top: calc(env(safe-area-inset-top) + 16px);
-  right: 16px;
-}
-
-.people {
+.stepper-row {
   display: flex;
-  gap: 12px;
+  align-items: center;
+  gap: 16px;
+}
+
+.number {
+  width: 32px;
+  text-align: center;
+  font-size: 24px;
+  font-weight: 300;
+  font-variant-numeric: tabular-nums;
 }
 
 .words {
@@ -181,9 +290,9 @@ input.initial {
   list-style: none;
   counter-reset: word;
   display: grid;
-  grid-template-columns: repeat(2, auto);
-  gap: 10px 36px;
-  font-size: 18px;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 14px 24px;
+  font-size: 16px;
 }
 
 .words li {
@@ -193,7 +302,85 @@ input.initial {
 .words li::before {
   content: counter(word);
   display: inline-block;
-  width: 1.8em;
+  width: 2em;
+  font-size: 12px;
+  font-weight: 300;
+  opacity: 0.5;
+  font-variant-numeric: tabular-nums;
+}
+
+.invite-link {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.link {
+  margin: 0;
+  font-size: 12px;
+  line-height: 18px;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+/* Settings rows */
+.rows {
+  display: flex;
+  flex-direction: column;
+  margin-top: -40px;
+}
+
+.row {
+  height: 52px;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 14px;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.row .spacer {
+  width: 16px;
+}
+
+.value {
   font-size: 12px;
   opacity: 0.5;
+  font-variant-numeric: tabular-nums;
+}
+
+.value.strong {
+  min-width: 10px;
+  margin: 0 -6px;
+  text-align: center;
+  opacity: 1;
+}
+
+input.value {
+  width: auto;
+  height: 44px;
+  border: 0;
+  text-align: right;
+  font-size: 16px; /* below 16 px iOS zooms the page on focus */
+}
+
+.people {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.people-add {
+  width: 32px;
+  height: 32px;
+  border: 1.5px solid rgba(26, 26, 26, 0.35);
+}
+
+.footer {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 16px;
 }

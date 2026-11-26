@@ -1,4 +1,4 @@
-/** Placeholder. To be replaced by the owner's SVG wordmark (outlined paths), see CLAUDE.md. */
+/** The flat logo (outlined paths, no font). Generated into public/ by `npm run icons`. */
 export function Wordmark() {
-  return <div className="wordmark">weok</div>;
+  return <img className="wordmark" src="/logo.svg" alt="weok" width="734" height="221" />;
 }

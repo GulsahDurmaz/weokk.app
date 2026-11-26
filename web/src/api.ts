@@ -3,7 +3,7 @@ import type {
   PublicKeyCredentialCreationOptionsJSON,
   PublicKeyCredentialRequestOptionsJSON,
 } from '@simplewebauthn/browser';
-import type { InviteKind, Me } from '@weok/shared';
+import type { Circle, InviteKind, Me } from '@weok/shared';
 
 export class ApiError extends Error {
   status: number;
@@ -13,7 +13,7 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(method: 'GET' | 'POST', path: string, body?: unknown): Promise<T> {
+async function request<T>(method: 'GET' | 'POST' | 'PATCH', path: string, body?: unknown): Promise<T> {
   const response = await fetch(path, {
     method,
     headers: body === undefined ? undefined : { 'content-type': 'application/json' },
@@ -46,9 +46,10 @@ export const api = {
 
   checkInvite: (token: string) => request<{ kind: InviteKind }>('POST', '/api/invites/check', { token }),
 
-  async register(token: string, initial: string, birthday: string): Promise<string> {
+  /** homeName only matters for an invite that creates a new home. */
+  async register(token: string, initial: string, birthday: string, homeName?: string): Promise<string> {
     return finishRegistration(
-      await request<RegistrationStart>('POST', '/api/register/options', { token, initial, birthday }),
+      await request<RegistrationStart>('POST', '/api/register/options', { token, initial, birthday, homeName }),
     );
   },
 
@@ -66,6 +67,13 @@ export const api = {
   },
 
   signOut: () => request('POST', '/api/logout'),
+
+  /** The four home-screen circles, computed on the server. */
+  home: () => request<{ circles: Circle[] }>('GET', '/api/home'),
+
+  updateMe: (changes: { birthday?: string; weeklyTarget?: number }) => request('PATCH', '/api/me', changes),
+
+  updateHome: (changes: { name?: string; metOn?: string | null }) => request('PATCH', '/api/home', changes),
 
   /** An invite into the caller's own home. */
   createInvite: () => request<{ url: string; expiresAt: string }>('POST', '/api/invites'),

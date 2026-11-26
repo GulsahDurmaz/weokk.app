@@ -1,33 +1,47 @@
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
+import type { InviteKind } from '@weok/shared';
 import { api, errorMessage } from './api.ts';
+import { Icon } from './icons.tsx';
+import { InviteLink, useInviteLink } from './InviteLink.tsx';
 import { RecoveryWords } from './RecoveryWords.tsx';
 import { Wordmark } from './Wordmark.tsx';
 
-/** Open invite, enter initial and birthday, create a passkey, then see the recovery code. */
+const DEFAULT_TARGET = 4;
+
+/**
+ * Setup, opened from an invite link (designs 27–28):
+ * 1 you and your home, then the passkey and the recovery code, 2 weekly target.
+ * Sports (rest of 28) and calendar links (29) join with milestones 6 and 7.
+ */
 export function Invite({ onDone }: { onDone: () => void }) {
-  // The token lives in the URL fragment, so it is never sent to a server by the browser itself.
+  // The token lives in the URL fragment, so the browser itself never sends it to a server.
   const [token] = useState(() => location.hash.slice(1));
-  const [valid, setValid] = useState<boolean | undefined>(undefined);
+  const [kind, setKind] = useState<InviteKind | null | undefined>(undefined);
+  const [step, setStep] = useState<'you' | 'code' | 'target'>('you');
   const [initial, setInitial] = useState('');
   const [birthday, setBirthday] = useState('');
+  const [homeName, setHomeName] = useState('Our home');
+  const [target, setTarget] = useState(DEFAULT_TARGET);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [recoveryCode, setRecoveryCode] = useState('');
+  const link = useInviteLink();
 
   useEffect(() => {
     api.checkInvite(token).then(
-      () => setValid(true),
-      () => setValid(false),
+      (invite) => setKind(invite.kind),
+      () => setKind((known) => known ?? null), // already used by this very setup: keep going
     );
   }, [token]);
 
-  async function submit(event: FormEvent) {
+  async function createAccount(event: FormEvent) {
     event.preventDefault();
     setBusy(true);
     setError('');
     try {
-      setRecoveryCode(await api.register(token, initial, birthday));
+      setRecoveryCode(await api.register(token, initial, birthday, kind === 'new_home' ? homeName : undefined));
+      setStep('code');
     } catch (caught) {
       setError(errorMessage(caught));
     } finally {
@@ -35,23 +49,65 @@ export function Invite({ onDone }: { onDone: () => void }) {
     }
   }
 
-  if (recoveryCode) return <RecoveryWords code={recoveryCode} onDone={onDone} />;
-  if (valid === undefined) return <main className="screen" />;
-  if (!valid) {
+  async function finish() {
+    setBusy(true);
+    try {
+      await api.updateMe({ weeklyTarget: target });
+      onDone();
+    } catch (caught) {
+      setError(errorMessage(caught));
+      setBusy(false);
+    }
+  }
+
+  if (kind === undefined) return <main className="screen" />;
+  if (kind === null) {
+    return (
+      <main className="screen centered">
+        <Wordmark />
+        <p className="hint">This invite is no longer valid.</p>
+      </main>
+    );
+  }
+  if (step === 'code') return <RecoveryWords code={recoveryCode} onDone={() => setStep('target')} />;
+
+  if (step === 'target') {
     return (
       <main className="screen">
-        <Wordmark />
-        <p className="note">This invite is no longer valid.</p>
+        <span className="label">Days a week</span>
+        <div className="stepper-row">
+          <span className="dot small">{initial}</span>
+          <span className="grow">Weekly target</span>
+          <button className="ring" aria-label="Fewer" onClick={() => setTarget(Math.max(1, target - 1))}>
+            −
+          </button>
+          <span className="number">{target}</span>
+          <button className="ring" aria-label="More" onClick={() => setTarget(Math.min(7, target + 1))}>
+            +
+          </button>
+        </div>
+        {kind === 'new_home' && !link.invite && (
+          <button className="pill" onClick={() => link.create('join_home')}>
+            <Icon name="share" />
+            Invite to your home
+          </button>
+        )}
+        <InviteLink link={link} />
+        {error && <p className="hint">{error}</p>}
+        <span className="progress">2 / 2</span>
+        <button className="next" aria-label="Done" onClick={finish} disabled={busy}>
+          <Icon name="forward" size={22} />
+        </button>
       </main>
     );
   }
 
   return (
     <main className="screen">
-      <Wordmark />
-      <form onSubmit={submit}>
+      <form onSubmit={createAccount}>
+        <div className="avatar">{initial}</div>
         <label>
-          Initial
+          <span className="label">Your initial</span>
           <input
             className="initial"
             value={initial}
@@ -62,18 +118,20 @@ export function Invite({ onDone }: { onDone: () => void }) {
           />
         </label>
         <label>
-          Birthday
-          <input
-            type="date"
-            value={birthday}
-            onChange={(event) => setBirthday(event.target.value)}
-            required
-          />
+          <span className="label">Your birthday</span>
+          <input type="date" value={birthday} onChange={(event) => setBirthday(event.target.value)} required />
         </label>
-        <button className="action" disabled={busy}>
-          Create passkey
+        {kind === 'new_home' && (
+          <label>
+            <span className="label">Home</span>
+            <input value={homeName} onChange={(event) => setHomeName(event.target.value)} maxLength={40} />
+          </label>
+        )}
+        {error && <p className="hint">{error}</p>}
+        <span className="progress">1 / 2</span>
+        <button className="next" aria-label="Continue: create your passkey" disabled={busy}>
+          <Icon name="forward" size={22} />
         </button>
-        {error && <p className="note">{error}</p>}
       </form>
     </main>
   );

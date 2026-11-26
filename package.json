@@ -17,7 +17,7 @@
     "typecheck": "tsc -p shared && tsc -p server && tsc -p web",
     "icons": "node scripts/make-icons.mjs",
     "invite": "node server/src/cli.ts invite",
-    "test": "npm test -w server",
+    "test": "node --test \"shared/test/*.test.ts\" \"server/test/*.test.ts\"",
     "make-admin": "node server/src/cli.ts make-admin"
   },
   "devDependencies": {
