@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
-import { DEFAULT_PORTIONS, MEAL_SLOTS, MEALS_PLAN_BY_WEEKDAY } from '@weok/shared';
+import { DEFAULT_PORTIONS, MEAL_SLOTS, MEALS_FULL_WEEK, MEALS_PLAN_BY_WEEKDAY } from '@weok/shared';
 import type { Food, HomeInput, MealPlan, PlannedMeal } from '@weok/shared';
 import type { Db } from './db.ts';
 import { HttpError } from './errors.ts';
@@ -11,6 +11,7 @@ import { homeScope } from './scope.ts';
 import type { HomeScope } from './scope.ts';
 import type { Session } from './sessions.ts';
 import { zonedTime } from './time.ts';
+import { recordActivity } from './updates.ts';
 
 /**
  * The week the meals page is about: this week on weekdays, the coming week from Saturday
@@ -244,6 +245,7 @@ export function registerMealRoutes(
     const { id } = idSchema.parse(req.params);
     const items = ingredientsToShopping(scope, session.memberId, id);
     if (!items) throw new HttpError(404, 'No such food');
+    if (items.length > 0) recordActivity(scope, session.memberId, 'shopping', 'Added ingredients for a meal');
     publish(session.homeId, 'item.created', id, { items });
     return { added: items.length };
   });
@@ -251,7 +253,13 @@ export function registerMealRoutes(
   app.post('/api/meals', (req) => {
     const { session, scope } = context(req);
     const { foodId } = z.object({ foodId: z.string().min(1).max(64) }).parse(req.body);
+    const before = listMeals(scope).meals.length;
     const id = planMeal(scope, foodId);
+    const plan = listMeals(scope);
+    // One entry when the week becomes complete, not one per meal.
+    if (before < MEALS_FULL_WEEK && plan.meals.length >= MEALS_FULL_WEEK) {
+      recordActivity(scope, session.memberId, 'meals', plan.planning ? 'Chose next week’s meals' : 'Chose this week’s meals');
+    }
     publish(session.homeId, 'meal.planned', id, { foodId });
     return { id };
   });

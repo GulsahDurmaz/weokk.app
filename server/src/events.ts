@@ -12,6 +12,7 @@ import { homeScope } from './scope.ts';
 import type { HomeScope } from './scope.ts';
 import type { Session } from './sessions.ts';
 import { addDays, daysBetween, localDate } from './time.ts';
+import { recordActivity } from './updates.ts';
 
 /** How many upcoming events the events page gets. */
 const UPCOMING = 12;
@@ -193,7 +194,9 @@ export function registerEventRoutes(
   app.post('/api/events', (req) => {
     const session = auth(req);
     const input = eventSchema.parse(req.body);
-    const id = addEvent(homeScope(db, session.homeId), session.memberId, input);
+    const scope = homeScope(db, session.homeId);
+    const id = addEvent(scope, session.memberId, input);
+    recordActivity(scope, session.memberId, 'events', `Added ${input.title}`);
     publish(session.homeId, 'event.created', id, input);
     return { id };
   });

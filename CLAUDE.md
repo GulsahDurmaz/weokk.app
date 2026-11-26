@@ -36,7 +36,7 @@ Sections: Meals (weekly meal plan, food collection, optional recipes), Shopping 
 5. Meals (done)
 6. Exercise (done)
 7. Events and calendar (done): 7a inside the app, 7b calendar bridges (iCloud ICS polling, our own ICS feed, setup step 3)
-8. Web push + Sunday reset + reminders
+8. Web push + Sunday reset + reminders (done)
 9. Deploy
 
 Work on one milestone at a time, only when asked. Commit to git at the end of every milestone.
@@ -48,6 +48,7 @@ Work on one milestone at a time, only when asked. Commit to git at the end of ev
 - `npm test` — all tests (`node --test`, files in `shared/test` and `server/test`; no test library)
 - `npm run invite` — CLI: creates a single-use new_home invite (valid 7 days) and prints the link
 - `npm run make-admin -- <member id>` — CLI: makes a member a system admin
+- `npm run vapid-key` — CLI: prints a new key for Web Push
 - `npm run build` — production build of `web/` into `web/dist`
 - `npm run icons` — regenerate the logo and app icons in `web/public` from the brand SVG
 
@@ -57,10 +58,12 @@ Work on one milestone at a time, only when asked. Commit to git at the end of ev
 - No build step for TypeScript on the server or in `shared/`: Node runs the `.ts` files directly (type stripping). Never use TypeScript features that need transformation — `enum`, `namespace`, constructor parameter properties (`erasableSyntaxOnly` enforces this). Write relative imports with the `.ts` extension and use `import type` for types.
 - Migrations live in `server/migrations/NNN_name.sql`. Never edit one that has been applied; add a new numbered file. They run on server startup, each in a transaction, tracked in `schema_migrations`.
 - Dependencies added with the owner's approval beyond the stack list: `@vitejs/plugin-react`, the `@types/*` packages, `@simplewebauthn/server`, `@simplewebauthn/browser`, `@fastify/websocket`, `ical.js` (ICS parsing; chosen over `node-ical` for having no dependencies). Cookies, routing in the web app, icons and the dev runner are hand-written on purpose.
-- `WEOK_SECRET_KEY` (32 bytes as 64 hex characters or base64; `openssl rand -hex 32`) encrypts secrets stored in the database. Required in production.
+- `WEOK_SECRET_KEY` (32 bytes as 64 hex characters or base64; `openssl rand -hex 32`) encrypts secrets stored in the database, and `WEOK_VAPID_PRIVATE_KEY` (`npm run vapid-key`) signs push messages. Both are required in production and generated into `server/data/` in development.
+- **Keep both keys in a password manager, outside the server and outside its backups.** A backup is only safe to store elsewhere because the key is not in it. Losing `WEOK_SECRET_KEY` means calendar links must be entered again and notifications turned on again; replacing the VAPID key silences every device until notifications are turned on again.
+- `WEOK_BACKUP_DIR` (default `server/data/backups`) receives the nightly database copies; `WEOK_VAPID_SUBJECT` (default `https://weok.app`) is the contact address push services see.
 - The SQLite file is `server/data/weok.db` (override with `WEOK_DB`). The server listens on port 3100; `PORT` and `HOST` override.
 - `WEOK_ORIGIN` (default `http://localhost:5173`) is the origin the browser sees: passkeys are bound to its hostname, invite links are built from it, and the session cookie is `Secure` unless it is plain http (localhost).
-- The PWA manifest, service worker (`web/public/sw.js`) and icons are hand-written — no PWA plugin. The service worker is registered in production builds only.
+- The PWA manifest, service worker (`web/public/sw.js`) and icons are hand-written — no PWA plugin. The service worker is registered everywhere but caches nothing on localhost.
 
 ## Accounts and data access
 
@@ -102,10 +105,18 @@ Work on one milestone at a time, only when asked. Commit to git at the end of ev
 - `server/src/events.ts` holds events and the shared calendar (`/api/events`, `/api/calendar`); `web/src/Events.tsx` (designs 22, 23, 31) and `web/src/Calendar.tsx` (24–26: W, M and L views).
 - Dates are plain `YYYY-MM-DD` strings and times `HH:MM`, both wall-clock in the home's zone. The web app never converts them through the phone's time zone (`web/src/time.ts`).
 - Repeating sports (`recurring_sports`) are expectations, not bookings: they never count towards the target. The calendar marks one as unbooked when there is no workout of that person and sport on its day.
-- **Calendar bridges** (`server/src/links.ts`, `ics.ts`, `secrets.ts`): each person can link a public Sport calendar and each home an Us calendar; a `node-cron` job polls them with ETag / If-Modified-Since, sport-name matches become booked workouts and Us events become events together (`source = 'calendar'`, matched by `external_uid`). Our own feed is `GET /api/ics/<secret>.ics`.
+- **Calendar bridges** (`server/src/links.ts`, `ics.ts`, `secrets.ts`): each person can link a public Sport calendar and each home an Us calendar; a `node-cron` job polls them with ETag / If-Modified-Since, sport-name matches become booked workouts and Us events become events together (`source = 'calendar'`, matched by `external_uid`). Our own feed is `GET /api/ics/<secret>.ics`; its times carry the home's TZID with a generated VTIMEZONE (`server/src/vtimezone.ts`).
 - Link addresses and the feed secret are secrets: stored only encrypted (`createCipher`, key from `WEOK_SECRET_KEY`; a generated `server/data/dev-secret.key` in development) and never returned by the API. `normalizeCalendarUrl` is the only gate for addresses the server will fetch; keep it strict.
 - The scheduler (`refreshDue`) is the one place that reads rows across homes; everything it then does goes through that link's own `homeScope`.
 - Jobs (the polling) start only when `buildApp` gets `jobs: true` (`index.ts`); tests pass a fake `fetch` instead.
+
+## Notifications, updates and jobs
+
+- **Web Push** is our own code (`server/src/push.ts`: VAPID token + `aes128gcm` encryption with `node:crypto`), not a package. Send with `pusher.notify(homeId, memberIds, message)`. Keep pushes few: nudges, the reminders, admin alerts. **Never push for ordinary activity** (adding an item, logging a workout).
+- The permission prompt may only follow a tap (`web/src/push.ts`, called from the settings row). The service worker (`web/public/sw.js`) shows the notification and opens the app; it is registered on localhost too (without caching) so push can be tried in desktop Chrome.
+- **Updates card** (`server/src/updates.ts`, `web/src/Updates.tsx`): call `recordActivity(scope, memberId, section, text)` in a route when someone does something the others should see; one short line, and not for every small change. Unread = newer than `members.updates_seen_at`.
+- **Jobs** (`server/src/jobs.ts`): a ticker every minute; each job is "latest occurrence not yet in `job_runs`", computed in the home's time zone, so missed jobs run once after a restart. Add a job as one `once(...)` line in `tick` with how late it may still run. Week-dependent state (tracked week, repeating sports) is derived from the date at read time, never written by a job.
+- The backup job and the calendar scheduler are the only code that touches all homes at once.
 
 ## Real-time sync
 

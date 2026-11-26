@@ -35,12 +35,12 @@ iPhone (User 2) ─┘                                         │            �
 
 ## Data model
 
-SQLite holds 16 tables; each one belongs either to a home (`home_id`) or to a person (`member_id`). IDs are UUIDs (TEXT, generated with `crypto.randomUUID()`), timestamps are UTC ISO strings; weeks start on Monday and are stored as `week_start` (YYYY-MM-DD).
+SQLite holds 19 tables; each one belongs either to a home (`home_id`) or to a person (`member_id`). IDs are UUIDs (TEXT, generated with `crypto.randomUUID()`), timestamps are UTC ISO strings; weeks start on Monday and are stored as `week_start` (YYYY-MM-DD).
 
 | Table | Belongs to | Main fields |
 | --- | --- | --- |
 | `homes` | — | id, name, timezone, shopping_time, cooking_time, met_on, reminder_time, ics_secret_hash, ics_secret_encrypted, created_at |
-| `members` | home | id, home_id, initial, birthday, weekly_target, role (`owner`/`member`), is_system_admin, created_at |
+| `members` | home | id, home_id, initial, birthday, weekly_target, role (`owner`/`member`), is_system_admin, updates_seen_at, created_at |
 | `passkeys` | person | id, member_id, credential_id, public_key, counter, transports |
 | `invites` | home / system | id, token_hash, kind (`new_home`/`join_home`), home_id?, created_by?, expires_at, used_at |
 | `sessions` | person | id, token_hash, member_id, expires_at |
@@ -52,9 +52,10 @@ SQLite holds 16 tables; each one belongs either to a home (`home_id`) or to a pe
 | `workouts` | person | id, home_id, member_id, sport_id?, date (YYYY-MM-DD, home time), time? (HH:MM), state (`booked`/`done`), source (`manual`/`calendar`), external_uid? |
 | `events` | home | id, home_id, title, date (YYYY-MM-DD, home time), time? (HH:MM), note, together, source, external_uid?, created_by |
 | `calendar_links` | home / person | id, home_id, member_id? (set for `sport`, empty for `us`), kind (`sport`/`us`), url_encrypted, etag, last_modified, last_checked, failures, last_error |
-| `nudges` | home | id, home_id, from_member, to_member, kind, created_at, read_at? |
-| `activity` | home | id, home_id, member_id, verb, subject, created_at (feed for the updates card) |
-| `push_subscriptions` | person | id, member_id, endpoint, keys (JSON) |
+| `nudges` | home | id, home_id, from_member, to_member, kind (`book_sport`/`booked_mine`/`what_eating`/`going_shopping`), created_at, read_at? |
+| `activity` | home | id, home_id, member_id, section, text, created_at (feed for the updates card) |
+| `push_subscriptions` | person | id, home_id, member_id, endpoint_hash, subscription_encrypted (endpoint and keys), failures |
+| `job_runs`, `job_failures` | system | which occurrence of which job was handled; failures in a row |
 
 - **No `week_plans` table:** a week's plan is simply the `planned_meals` rows with that `week_start`; nothing else is stored per week.
 - **Shared:** foods, the weekly plan, shopping, events, nudges and home settings belong to everyone in the home.
@@ -94,10 +95,10 @@ The API is a JSON REST interface under the `/api` prefix (the paths below are wr
 | Exercise | `GET /exercise` (your sports and this week's workouts, your counts for this and last week, everyone else's count for this week), `GET /exercise/stats?period=W\|M\|Y` (your workouts by sport), `POST /sports`, `DELETE /sports/:id`, `POST /workouts` (one of your sports; done today, or booked when a later day and optional time are given), `DELETE /workouts/:id`, `POST /recurring`, `DELETE /recurring/:id` |
 | Events | `GET /events` (upcoming, and whether something together is within 14 days), `POST /events`, `PATCH /events/:id`, `DELETE /events/:id` |
 | Calendar | `GET /calendar?from&to` (events, everyone's workouts and repeating sports, shopping and cooking time, the week's target dots; without a range: the tracked week), `GET /calendar-links` (whether each link is set and readable, and the feed address; never the links themselves), `PUT /calendar-links` (set, replace or remove your Sport link and the home's Us link), `POST /calendar-links/refresh`, `POST /calendar-links/feed` (create or replace the feed address), `GET /ics/:secret.ics` (no session) |
-| Nudges | `POST /nudges`, `PATCH /nudges/:id/read`, `GET /activity` |
-| Notifications | `POST /push/subscribe`, `DELETE /push/subscribe` |
+| Updates and nudges | `GET /updates` (what the others did and sent in the last 7 days, and how much of it is unread), `POST /updates/seen`, `POST /nudges` (to everyone else in the home; also sent as a push) |
+| Notifications | `GET /push` (our public key, number of devices), `POST /push/subscribe`, `DELETE /push/subscribe`, `POST /push/test` |
 
-- **WebSocket:** `GET /api/ws` (`@fastify/websocket`); the connection verifies the session cookie and the `Origin` header and joins the person to their home's channel, the only channel it can ever be in. After every write the server broadcasts a `{type, id, data}` event to that home (`item.created`, `item.updated`, `item.deleted`, `food.created`, `food.updated`, `food.deleted`, `meal.planned`, `meal.updated`, `meal.eaten`, `meal.removed`, `sport.created`, `sport.deleted`, `workout.created`, `workout.deleted`, `recurring.created`, `recurring.deleted`, `event.created`, `event.updated`, `event.deleted`, `calendar.synced`, `home.updated`, `member.updated`, later `nudge.created` …). Workout events say who, not which sport, followed by `home.state` with the resulting home screen circles. The client reconnects with a back-off and re-reads its data whenever the app returns to the foreground.
+- **WebSocket:** `GET /api/ws` (`@fastify/websocket`); the connection verifies the session cookie and the `Origin` header and joins the person to their home's channel, the only channel it can ever be in. After every write the server broadcasts a `{type, id, data}` event to that home (`item.created`, `item.updated`, `item.deleted`, `food.created`, `food.updated`, `food.deleted`, `meal.planned`, `meal.updated`, `meal.eaten`, `meal.removed`, `sport.created`, `sport.deleted`, `workout.created`, `workout.deleted`, `recurring.created`, `recurring.deleted`, `event.created`, `event.updated`, `event.deleted`, `calendar.synced`, `nudge.created`, `week.reset`, `home.updated`, `member.updated`, later `nudge.created` …). Workout events say who, not which sport, followed by `home.state` with the resulting home screen circles. The client reconnects with a back-off and re-reads its data whenever the app returns to the foreground.
 - **Optimistic updates:** the front end shows a change immediately and confirms it when the server answers; on error it rolls back.
 - **Offline:** the service worker caches the last state; actions taken offline are queued and sent when the connection returns.
 - **Validation:** every input is checked against a schema (zod); request size and rate are limited.
@@ -119,25 +120,31 @@ iCloud public calendars send no webhooks, so reading is done by polling; the app
 
 **Publishing (weok → iPhone Calendar)**
 
-- `GET /api/ics/:secret.ics` publishes the events added in the app (not the ones imported from the Us calendar) plus the shopping and cooking times as weekly repeating entries. Times are written without a time zone ("floating"), so the phone shows them at the same clock time.
+- `GET /api/ics/:secret.ics` publishes the events added in the app (not the ones imported from the Us calendar) plus the shopping and cooking times as weekly repeating entries. Every time carries the home's `TZID`, and the feed includes the matching `VTIMEZONE` (its rules are derived from the zone's actual offset changes over a year), so entries stay at the right moment when the phone travels.
 - `secret` is a random 32-byte value and can be regenerated in settings, which cuts off the old address at once. The server stores its hash (to find the home) and an encrypted copy (to show the address again). It is added once on the iPhone with "Subscribe to Calendar"; the address is offered as a `webcal://` link.
-- Calendar links are stored encrypted in the database with AES-256-GCM; the key is `WEOK_SECRET_KEY` (32 bytes) in the server's environment. In local development a key file is generated next to the database; in production the server refuses to start without the variable.
+- Calendar links are stored encrypted in the database with AES-256-GCM; the key is `WEOK_SECRET_KEY` (32 bytes) in the server's environment. In local development a key file is generated next to the database; in production the server refuses to start without the variable. Keep a copy of the key in a password manager, not with the backups: if it is lost, the calendar links must be entered again.
 
 ## Notifications and scheduled jobs
 
-Notifications use standard Web Push (we generate our own VAPID keys); on iPhone only an app added to the home screen can receive them, on iOS 16.4 and later. Notifications are few: direct nudges, the Sunday reminder and upcoming events only.
+Notifications use standard Web Push (we generate our own VAPID keys); on iPhone only an app added to the home screen can receive them, on iOS 16.4 and later. Notifications are few: direct nudges, the Sunday planning reminder, the shopping reminder, upcoming events, and alerts to system admins. Ordinary activity (adding an item, logging a workout) never sends a push; it only shows in the updates card.
+
+- **Own implementation, no package:** the VAPID token (RFC 8292) and the message encryption (RFC 8291, `aes128gcm`) are written with `node:crypto` in `server/src/push.ts`. The `web-push` package would have brought 17 packages for the same thing.
+- **Keys:** `WEOK_VAPID_PRIVATE_KEY` in the server's environment (`npm run vapid-key` prints a new one). Browsers subscribe to its public half, so replacing it silences every device until notifications are turned on again.
+- **Subscribing:** the permission prompt appears only after a tap on "Turn on notifications" in settings, never on load. A subscription is stored encrypted, belongs to whoever is signed in on that device, and is dropped when the push service says the browser forgot it. Only the known push services (Apple, Google, Mozilla, Microsoft) are accepted as endpoints.
+- **Updates card:** the partner's initial appears top right on the home screen only while there is something unread; opening the card marks everything as seen. It lists the others' recent activity and the nudges sent to you, with four one-tap nudges underneath.
 
 | Job | When | What it does |
 | --- | --- | --- |
-| Sunday reset | Every Sunday 00:05, in the home's time zone | Opens next week's `week_plans` row; places recurring sports into next week as expected but not yet `booked`; moves the target rings to the new week |
-| Planning reminder | Sunday, at the home's `reminder_time` | Notifies the relevant person if no meals are chosen or the sport target is not planned |
+| Sunday reset | Every Sunday 00:05, in the home's time zone | The tracked week turns: target dots and the exercise circle are about the coming week, repeating sports show as expected but not yet booked. All of this is derived from the date, so the job stores nothing; it tells open screens to redraw |
+| Planning reminder | Sunday, at the home's `reminder_time` (HH:MM, 18:00 by default) | Notifies each person who still has planning to do: next week's meals are fewer than 3, or their own sport target is not fully planned |
 | Shopping reminder | 2 hours before shopping time | Notifies if items are still needed |
-| Event reminder | 3 days and 1 day before an event | For birthdays and together events |
+| Event reminder | 09:00 in the home's time zone, 3 days and 1 day before an event | For together events and events with "birthday" in the title |
 | Calendar read | 30 min (10 min on Sunday evening) | The flow described in Calendar bridges |
-| Clear bought items | Monday 00:05 | Deletes last week's `bought` one-off items; staples stay |
-| Nightly backup | Every night at 03:00 | Takes a consistent copy of the database |
+| Monday clean-up | Monday 00:05 | Deletes last week's `bought` one-off items (staples stay) and updates-card entries older than 30 days |
+| Nightly backup | Every night at 03:00 (server time) | Takes a consistent copy of the database into the backup directory and keeps the last 14 |
 
-- The scheduler runs inside the server (node-cron); if the server restarts, missed jobs run once at startup.
+- The scheduler runs inside the server (node-cron): a ticker every minute works out, per home, the latest occurrence of each job and runs it unless it is recorded as handled (`job_runs`). So a job missed while the server was down runs once at startup. A reminder that would arrive too late to be useful (the shopping reminder after shopping time, the planning reminder more than 2 hours late) is skipped instead.
+- **Failures:** a failing job is retried on the next tick. After 3 failures in a row of a job, or 3 failed reads in a row of a calendar link, the system admins get a push. It says what failed, never anything about a home.
 - Every job is computed in the home's time zone, which is stored in home settings.
 - Tapping a notification opens the app on the relevant screen.
 
@@ -174,7 +181,8 @@ Because we also hold other homes' data, the rule is simple: keep the least data,
 
 - **Home boundary:** every query is written with `home_id = the signed-in person's home`; that condition lives in a single helper and is never written by hand. Tests separately verify that one home cannot reach another home's data.
 - **Minimal data:** no email, phone or password. The birthday is only used for Weeks of my life; the date you met lives in home settings. A system admin cannot see other homes' data, only the total number of homes.
-- **Encryption:** connections are always HTTPS (Caddy, Let's Encrypt). Calendar links and push subscriptions are encrypted in the database with AES-256-GCM; the key lives only in the server's environment.
+- **Encryption:** connections are always HTTPS (Caddy, Let's Encrypt). Calendar links and push subscriptions are encrypted in the database with AES-256-GCM; the key (`WEOK_SECRET_KEY`) lives only in the server's environment.
+- **Keeping the keys:** `WEOK_SECRET_KEY` and `WEOK_VAPID_PRIVATE_KEY` must be kept outside the server and outside its backups, in a password manager. A database backup without the secret key is safe to store anywhere; with it, it is not. Losing `WEOK_SECRET_KEY` means the calendar links and notification subscriptions can no longer be read: links have to be entered again and notifications turned on again. Nothing else is lost.
 - **Sessions:** `HttpOnly`, `Secure`, `SameSite=Lax` cookie; CSRF protection on state-changing requests; rate limits on the sign-in and invite endpoints.
 - **Server:** only ports 22 (SSH keys only), 80 and 443 are open; automatic security updates are on; the app runs as an unprivileged user.
 - **Backups:** a consistent copy every night with SQLite's `.backup` command; the last 14 nights are kept on the server. The provider's weekly disk backup is also on. Restoring from a backup is tested once a month.
@@ -219,6 +227,7 @@ A native iPhone app uses the same API and the same passkeys; the database and se
 - **Booking by hand:** in the log sheet, choosing a later day (and optionally a time) books the workout instead of logging it; up to 60 days ahead, and up to 7 days back to log after the fact. Bookings will also come from the Sport calendar.
 - **A booking becomes done by itself** once its day has passed; there is no confirmation step. Until then (its own day included) it counts as booked.
 - **Repeating sports** are an expectation, not a booking: they do not count towards the target. In the calendar a repeating sport with no booking or workout of that person and sport on its day (today or later) shows as a small red ring; its owner can tap it to book it.
+- **Web Push** is our own implementation with `node:crypto`; no push package.
 - **ICS parsing** uses `ical.js` (Mozilla): no dependencies of its own, and it handles repeating events, exceptions and time zones. `node-ical` was the alternative; it pulls in four further packages.
 - **Month view:** swipe left or right to move between months.
 - **Events** can be edited from their card (the add sheet, filled in), unless they came from the Us calendar.

@@ -4,16 +4,21 @@ import Fastify from 'fastify';
 import type { Db } from './db.ts';
 import type { Fetcher } from './links.ts';
 import { registerRoutes } from './routes.ts';
-import { createCipher } from './secrets.ts';
+import { createCipher, newVapidKey } from './secrets.ts';
 
 export interface AppOptions {
   origin: string;
   logger?: boolean;
   /** Key for secrets stored in the database. Without one (tests) a throwaway key is used. */
   secretKey?: Buffer;
-  /** Start the scheduled jobs (calendar polling). Off in tests. */
+  /** Signs Web Push messages. Without one (tests) a throwaway key is used. */
+  vapidKey?: Buffer;
+  vapidSubject?: string;
+  /** Where nightly backups go. */
+  backupDir?: string;
+  /** Start the scheduled jobs (calendar polling, reminders, backup). Off in tests. */
   jobs?: boolean;
-  /** How calendars are fetched; replaced in tests. */
+  /** How calendars are fetched and pushes are sent; replaced in tests. */
   fetch?: Fetcher;
 }
 
@@ -30,6 +35,9 @@ export function buildApp(db: Db, options: AppOptions) {
     cipher: createCipher(options.secretKey ?? randomBytes(32)),
     fetcher: options.fetch ?? fetch,
     jobs: options.jobs ?? false,
+    vapidKey: options.vapidKey ?? newVapidKey(),
+    vapidSubject: options.vapidSubject ?? 'https://weok.app',
+    backupDir: options.backupDir ?? '',
   });
 
   return app;

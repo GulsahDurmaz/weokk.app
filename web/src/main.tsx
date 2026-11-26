@@ -9,8 +9,9 @@ createRoot(document.getElementById('root')!).render(
   </StrictMode>,
 );
 
-// Only in production builds, so the dev server is never served from a stale cache.
-if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+// Registered in development too, so that notifications can be tried on localhost; there
+// the worker caches nothing (see public/sw.js).
+if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('/sw.js');
   });

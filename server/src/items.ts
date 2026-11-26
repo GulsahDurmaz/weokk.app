@@ -9,6 +9,7 @@ import { homeScope } from './scope.ts';
 import type { HomeScope } from './scope.ts';
 import type { Session } from './sessions.ts';
 import { minutesUntil, weekStart } from './time.ts';
+import { recordActivity } from './updates.ts';
 
 /** Which states each kind of item can be in. */
 const STATES: Record<ItemKind, ItemState[]> = {
@@ -140,7 +141,9 @@ export function registerItemRoutes(
   app.post('/api/items', (req) => {
     const session = auth(req);
     const input = z.object({ name: nameSchema, kind: z.enum(['staple', 'oneoff']) }).parse(req.body);
-    const id = addItem(homeScope(db, session.homeId), session.memberId, input);
+    const scope = homeScope(db, session.homeId);
+    const id = addItem(scope, session.memberId, input);
+    recordActivity(scope, session.memberId, 'shopping', `Added ${input.name}`);
     publish(session.homeId, 'item.created', id, input);
     return { id };
   });

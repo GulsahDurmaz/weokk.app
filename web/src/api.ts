@@ -4,6 +4,8 @@ import type {
   PublicKeyCredentialRequestOptionsJSON,
 } from '@simplewebauthn/browser';
 import type {
+  NudgeKind,
+  Updates,
   CalendarData,
   CalendarLinks,
   Circle,
@@ -88,7 +90,7 @@ export const api = {
 
   updateMe: (changes: { birthday?: string; weeklyTarget?: number }) => request('PATCH', '/api/me', changes),
 
-  updateHome: (changes: { name?: string; metOn?: string | null; shoppingTime?: string; cookingTime?: string }) =>
+  updateHome: (changes: { name?: string; metOn?: string | null; shoppingTime?: string; cookingTime?: string; reminderTime?: string }) =>
     request('PATCH', '/api/home', changes),
 
   items: () => request<ShoppingList>('GET', '/api/items'),
@@ -145,6 +147,25 @@ export const api = {
     request('PATCH', `/api/events/${id}`, event),
 
   deleteEvent: (id: string) => request('DELETE', `/api/events/${id}`),
+
+  /** What the others in the home did and sent lately. */
+  updates: () => request<Updates>('GET', '/api/updates'),
+
+  markUpdatesSeen: () => request('POST', '/api/updates/seen'),
+
+  /** A one-tap message to the others; it also reaches them as a notification. */
+  nudge: (kind: NudgeKind) => request('POST', '/api/nudges', { kind }),
+
+  /** Our public key for Web Push, and on how many devices this person has notifications on. */
+  push: () => request<{ publicKey: string; devices: number }>('GET', '/api/push'),
+
+  subscribePush: (subscription: { endpoint: string; keys: { p256dh: string; auth: string } }) =>
+    request('POST', '/api/push/subscribe', subscription),
+
+  unsubscribePush: (endpoint: string) => request('DELETE', '/api/push/subscribe', { endpoint }),
+
+  /** Sends a test notification to this person's own devices. */
+  testPush: () => request<{ delivered: number }>('POST', '/api/push/test'),
 
   calendarLinks: () => request<CalendarLinks>('GET', '/api/calendar-links'),
 

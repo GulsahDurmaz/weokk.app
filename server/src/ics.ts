@@ -1,6 +1,7 @@
 // Reading other calendars (with ical.js) and writing our own feed (by hand).
 import ICAL from 'ical.js';
 import { zonedTime } from './time.ts';
+import { vtimezone } from './vtimezone.ts';
 
 /** One occurrence of a calendar event, in the home's wall-clock time. */
 export interface Occurrence {
@@ -112,6 +113,8 @@ const compactTime = (time: string) => `${time.replace(':', '')}00`;
 
 export interface FeedInput {
   name: string;
+  /** The home's time zone: every time in the feed is given in it. */
+  zone: string;
   /** For DTSTAMP; the moment the feed is generated. */
   now: Date;
   events: { id: string; title: string; date: string; time: string | null; note: string }[];
@@ -120,14 +123,23 @@ export interface FeedInput {
 }
 
 /**
- * Builds the home's ICS feed. Times are "floating" (no time zone): the phone shows them
- * at the same clock time, which is right for a home that lives in one zone.
+ * Builds the home's ICS feed. Times carry the home's TZID, and the feed brings the matching
+ * VTIMEZONE, so they stay at the right moment when the phone travels to another zone.
  */
 export function buildFeed(input: FeedInput): string {
   const stamp = `${input.now.toISOString().replace(/[-:]/g, '').slice(0, 15)}Z`;
-  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//weok//weok//EN', 'CALSCALE:GREGORIAN', `X-WR-CALNAME:${escapeText(input.name)}`];
+  const lines = [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//weok//weok//EN',
+    'CALSCALE:GREGORIAN',
+    `X-WR-CALNAME:${escapeText(input.name)}`,
+    `X-WR-TIMEZONE:${input.zone}`,
+    // Rules as of last year, so that they also cover the past weeks the feed still carries.
+    ...vtimezone(input.zone, input.now.getUTCFullYear() - 1),
+  ];
   const start = (date: string, time: string | null) =>
-    time ? `DTSTART:${compactDate(date)}T${compactTime(time)}` : `DTSTART;VALUE=DATE:${compactDate(date)}`;
+    time ? `DTSTART;TZID=${input.zone}:${compactDate(date)}T${compactTime(time)}` : `DTSTART;VALUE=DATE:${compactDate(date)}`;
 
   for (const event of input.events) {
     lines.push('BEGIN:VEVENT', `UID:${event.id}@weok`, `DTSTAMP:${stamp}`, start(event.date, event.time));

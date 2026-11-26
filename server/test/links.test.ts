@@ -213,12 +213,21 @@ test('our own feed: events added in the app plus shopping and cooking, behind an
   const feed = homeFeed(scope, NOW);
   assert.ok(feed.startsWith('BEGIN:VCALENDAR\r\n') && feed.endsWith('END:VCALENDAR\r\n'));
   assert.match(feed, /SUMMARY:Dinner\\; at Ayşe’s\\, 8pm/);
-  assert.match(feed, /DTSTART:20261204T200000\r\n/);
+  assert.match(feed, /DTSTART;TZID=Europe\/Berlin:20261204T200000\r\n/);
   assert.match(feed, /DESCRIPTION:Bring wine\\nand a plant/);
   assert.match(feed, /DTSTART;VALUE=DATE:20261218/);
   // Shopping on Saturdays at 10, cooking on Sundays at 15, starting from the coming one.
-  assert.match(feed, /DTSTART:20261205T100000\r\nDURATION:PT1H\r\nRRULE:FREQ=WEEKLY;BYDAY=SA\r\nSUMMARY:Shopping/);
-  assert.match(feed, /DTSTART:20261206T150000\r\nDURATION:PT1H\r\nRRULE:FREQ=WEEKLY;BYDAY=SU\r\nSUMMARY:Cooking/);
+  assert.match(feed, /DTSTART;TZID=Europe\/Berlin:20261205T100000\r\nDURATION:PT1H\r\nRRULE:FREQ=WEEKLY;BYDAY=SA\r\nSUMMARY:Shopping/);
+  assert.match(feed, /DTSTART;TZID=Europe\/Berlin:20261206T150000\r\nDURATION:PT1H\r\nRRULE:FREQ=WEEKLY;BYDAY=SU\r\nSUMMARY:Cooking/);
+  // The feed brings the zone's own rules: summer time from the last Sunday of March,
+  // winter time from the last Sunday of October.
+  assert.match(feed, /BEGIN:VTIMEZONE\r\nTZID:Europe\/Berlin\r\n/);
+  assert.match(feed, /BEGIN:DAYLIGHT\r\nDTSTART:20250330T020000\r\nRRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=-1SU\r\nTZOFFSETFROM:\+0100\r\nTZOFFSETTO:\+0200\r\nEND:DAYLIGHT/);
+  assert.match(feed, /BEGIN:STANDARD\r\nDTSTART:20251026T030000\r\nRRULE:FREQ=YEARLY;BYMONTH=10;BYDAY=-1SU\r\nTZOFFSETFROM:\+0200\r\nTZOFFSETTO:\+0100\r\nEND:STANDARD/);
+  // A phone that has travelled to New York reads dinner at 20:00 Berlin as 14:00 there,
+  // and a summer event correctly too (Berlin is then 6 hours ahead as well, both on DST).
+  const abroad = parseIcs(feed, { zone: 'America/New_York', from: '2026-12-04', to: '2026-12-04' });
+  assert.deepEqual(abroad.map((o) => [o.title, o.time]), [['Dinner; at Ayşe’s, 8pm', '14:00']]);
   // Imported events are not echoed back, and other homes are not in it.
   assert.ok(!feed.includes('From iCloud') && !feed.includes('Not ours'));
   // It is a valid calendar: our own parser reads it back.
@@ -229,7 +238,7 @@ test('our own feed: events added in the app plus shopping and cooking, behind an
     ['Cooking', '2026-12-06', '15:00'],
   ]);
   // Long lines are folded at 75 bytes without breaking characters.
-  const long = buildFeed({ name: 'x', now: NOW, events: [{ id: 'e', title: 'ş'.repeat(100), date: '2026-12-01', time: null, note: '' }], weekly: [] });
+  const long = buildFeed({ name: 'x', zone: 'UTC', now: NOW, events: [{ id: 'e', title: 'ş'.repeat(100), date: '2026-12-01', time: null, note: '' }], weekly: [] });
   assert.ok(long.split('\r\n').every((line) => Buffer.byteLength(line) <= 75));
   assert.equal(parseIcs(long, { zone: 'UTC', from: '2026-12-01', to: '2026-12-01' })[0]!.title, 'ş'.repeat(100));
 

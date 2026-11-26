@@ -18,7 +18,8 @@
     "icons": "node scripts/make-icons.mjs",
     "invite": "node server/src/cli.ts invite",
     "test": "node --test \"shared/test/*.test.ts\" \"server/test/*.test.ts\"",
-    "make-admin": "node server/src/cli.ts make-admin"
+    "make-admin": "node server/src/cli.ts make-admin",
+    "vapid-key": "node server/src/cli.ts vapid-key"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",

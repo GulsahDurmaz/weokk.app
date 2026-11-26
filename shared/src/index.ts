@@ -1,6 +1,6 @@
 export * from './constants.ts';
 export * from './homeState.ts';
-import type { Circle } from './homeState.ts';
+import type { Circle, SectionId } from './homeState.ts';
 
 /** Position inside a home. Says nothing about system-level rights. */
 export type Role = 'owner' | 'member';
@@ -23,6 +23,8 @@ export interface Me {
     /** 'D HH:MM', D = ISO weekday (1 = Monday). */
     shoppingTime: string | null;
     cookingTime: string | null;
+    /** The Sunday planning reminder, HH:MM. */
+    reminderTime: string;
     /** How many things the home buys every week. */
     staples: number;
   };
@@ -212,6 +214,25 @@ export interface CalendarLinks {
   feedUrl: string | null;
 }
 
+/** The one-tap messages a person can send to the others in the home. */
+export const NUDGES = {
+  book_sport: 'Book your sport',
+  booked_mine: 'I booked mine',
+  what_eating: 'What are we eating?',
+  going_shopping: 'Going shopping – add anything?',
+} as const;
+export type NudgeKind = keyof typeof NUDGES;
+
+/** Response of GET /api/updates: what the others did and sent lately. */
+export interface Updates {
+  /** How many of the items this person has not seen yet. */
+  unread: number;
+  /** Initial of whoever the newest unread item is from; null when nothing is unread. */
+  from: string | null;
+  /** Newest first. */
+  items: { id: string; initial: string; section: SectionId; text: string; at: string; nudge: boolean }[];
+}
+
 /**
  * Sent over the WebSocket (GET /api/ws) to everyone in a home after each write there.
  * `home.state` follows every other event and carries the resulting home-screen circles.
@@ -239,6 +260,8 @@ export type LiveEvent =
         | 'event.created'
         | 'event.updated'
         | 'calendar.synced'
+        | 'nudge.created'
+        | 'week.reset'
         | 'event.deleted'
         | 'home.updated'
         | 'member.updated';

@@ -10,6 +10,7 @@ import { homeScope } from './scope.ts';
 import type { HomeScope } from './scope.ts';
 import type { Session } from './sessions.ts';
 import { addDays, localDate, weekStartDate, zonedTime } from './time.ts';
+import { recordActivity } from './updates.ts';
 
 export const timeZone = (scope: HomeScope) =>
   scope.get<{ timezone: string }>('SELECT timezone FROM homes WHERE id = :home_id')?.timezone ?? 'UTC';
@@ -279,6 +280,10 @@ export function registerExerciseRoutes(
       .object({ sportId: z.string().min(1).max(64), date: dateSchema.optional(), time: timeSchema.nullish() })
       .parse(req.body);
     const id = logWorkout(scope, session.memberId, sportId, new Date(), { date, time });
+    const sport = scope.get<{ name: string }>('SELECT name FROM sports WHERE home_id = :home_id AND id = :sportId', { sportId })?.name ?? 'a workout';
+    const booked = date !== undefined && date > localDate(timeZone(scope));
+    const day = date ? ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][new Date(`${date}T00:00:00Z`).getUTCDay()] : '';
+    recordActivity(scope, session.memberId, 'exercise', booked ? `Booked ${sport} · ${day}${time ? ` ${time}` : ''}` : `Did ${sport}`);
     publish(session.homeId, 'workout.created', id, { memberId: session.memberId });
     return { id };
   });

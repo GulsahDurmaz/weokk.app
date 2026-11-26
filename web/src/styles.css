@@ -1399,3 +1399,40 @@ a.pill {
   font-size: 12px;
   opacity: 0.5;
 }
+
+/* --- Updates (designs 09–10) --- */
+
+/* The partner's initial, top right of the home screen: only with unread updates. */
+.badge {
+  position: absolute;
+  right: 18px;
+  top: calc(var(--top) + 6px);
+}
+
+.card-dot {
+  margin-top: 4px;
+}
+
+.updates {
+  list-style: none;
+  margin: 14px 0 0;
+  padding: 0;
+  font-size: 14px;
+}
+
+.updates li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  border-bottom: 1px solid rgba(26, 26, 26, 0.06);
+}
+
+/* A nudge is something said to you, not something done. */
+.updates .nudged {
+  font-weight: 600;
+}
+
+button.row:disabled {
+  opacity: 1;
+}

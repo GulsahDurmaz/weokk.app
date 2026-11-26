@@ -25,10 +25,12 @@ import { createFlowStore } from './flows.ts';
 import { homeInput } from './home.ts';
 import { createInvite, findValidInvite, inviteUrl } from './invites.ts';
 import { registerItemRoutes } from './items.ts';
+import { alertAdmins, createJobs, startJobs } from './jobs.ts';
 import { createBridge, registerLinkRoutes, startPolling } from './links.ts';
 import type { Fetcher } from './links.ts';
 import { createHub } from './live.ts';
 import { registerMealRoutes } from './meals.ts';
+import { createPusher } from './push.ts';
 import type { Publish } from './live.ts';
 import { homeScope } from './scope.ts';
 import {
@@ -42,6 +44,7 @@ import {
 } from './sessions.ts';
 import type { Cipher } from './secrets.ts';
 import type { Session } from './sessions.ts';
+import { registerUpdateRoutes } from './updates.ts';
 import { WEEKLY_TIME } from './time.ts';
 
 
@@ -68,7 +71,7 @@ export function registerRoutes(
   app: FastifyInstance,
   db: Db,
   origin: string,
-  extras: { cipher: Cipher; fetcher: Fetcher; jobs: boolean },
+  extras: { cipher: Cipher; fetcher: Fetcher; jobs: boolean; vapidKey: Buffer; vapidSubject: string; backupDir: string },
 ): void {
   const url = new URL(origin);
   const rpID = url.hostname;
@@ -275,7 +278,7 @@ export function registerRoutes(
     );
     if (!member) throw new HttpError(401, 'Not signed in');
     const home = scope.get<Me['home']>(
-      `SELECT name, met_on AS metOn, shopping_time AS shoppingTime, cooking_time AS cookingTime,
+      `SELECT name, met_on AS metOn, shopping_time AS shoppingTime, cooking_time AS cookingTime, reminder_time AS reminderTime,
               (SELECT count(*) FROM items WHERE home_id = :home_id AND kind = 'staple') AS staples
        FROM homes WHERE id = :home_id`,
     );
@@ -325,6 +328,7 @@ export function registerRoutes(
         metOn: dateSchema.nullable(),
         shoppingTime: z.string().regex(WEEKLY_TIME),
         cookingTime: z.string().regex(WEEKLY_TIME),
+        reminderTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
       })
       .partial()
       .parse(req.body);
@@ -338,6 +342,9 @@ export function registerRoutes(
     if (changes.shoppingTime !== undefined) {
       scope.run('UPDATE homes SET shopping_time = :value WHERE id = :home_id', { value: changes.shoppingTime });
     }
+    if (changes.reminderTime !== undefined) {
+      scope.run('UPDATE homes SET reminder_time = :value WHERE id = :home_id', { value: changes.reminderTime });
+    }
     if (changes.cookingTime !== undefined) {
       scope.run('UPDATE homes SET cooking_time = :value WHERE id = :home_id', { value: changes.cookingTime });
     }
@@ -350,9 +357,20 @@ export function registerRoutes(
   registerExerciseRoutes(app, db, auth, publish);
   registerEventRoutes(app, db, auth, publish);
 
-  const bridge = createBridge(db, extras.cipher, publish, extras.fetcher);
+  const pusher = createPusher(db, extras.cipher, { privateKey: extras.vapidKey, subject: extras.vapidSubject, fetcher: extras.fetcher });
+  registerUpdateRoutes(app, db, auth, { publish, pusher });
+
+  const bridge = createBridge(db, extras.cipher, publish, extras.fetcher, () => {
+    void alertAdmins({ db, notify: pusher.notify }, 'A calendar link could not be read 3 times in a row.').catch(() => {});
+  });
   registerLinkRoutes(app, db, auth, { cipher: extras.cipher, bridge, origin, publish });
-  if (extras.jobs) startPolling(app, bridge);
+  if (extras.jobs) {
+    startPolling(app, bridge);
+    startJobs(
+      app,
+      createJobs({ db, publish, notify: pusher.notify, backupDir: extras.backupDir, log: (message, error) => app.log.error(error, message) }),
+    );
+  }
 
   // Any member can invite someone into their own home.
   app.post('/api/invites', (req) => {

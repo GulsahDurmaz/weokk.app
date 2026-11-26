@@ -166,7 +166,14 @@ export interface Bridge {
   refreshDue(now?: Date): Promise<void>;
 }
 
-export function createBridge(db: Db, cipher: Cipher, publish: Publish, fetcher: Fetcher = fetch): Bridge {
+export function createBridge(
+  db: Db,
+  cipher: Cipher,
+  publish: Publish,
+  fetcher: Fetcher = fetch,
+  /** Called when a link could not be read three times in a row. */
+  onRepeatedFailure: () => void = () => {},
+): Bridge {
   /** Reads one link. Returns true if anything in the home changed. */
   async function refresh(link: Link, now: Date): Promise<boolean> {
     const scope = homeScope(db, link.home_id);
@@ -208,6 +215,8 @@ export function createBridge(db: Db, cipher: Cipher, publish: Publish, fetcher: 
       return changed;
     } catch (error) {
       mark('failures = failures + 1, last_error = :error', { error: String((error as Error).message).slice(0, 200) });
+      const failures = scope.get<{ failures: number }>('SELECT failures FROM calendar_links WHERE home_id = :home_id AND id = :id', { id: link.id });
+      if (failures?.failures === 3) onRepeatedFailure();
       return false;
     }
   }
@@ -315,6 +324,7 @@ export function homeFeed(scope: HomeScope, now = new Date()): string {
   });
   return buildFeed({
     name: home.name || 'weok',
+    zone: home.timezone,
     now,
     events: scope.all(
       `SELECT id, title, date, time, note FROM events
