@@ -149,7 +149,7 @@ Output per circle: `size` (0–1), `state` (`empty` / `sinking` / `normal` / `pr
 | --- | --- | --- | --- |
 | Meals | After Saturday 00:00 fewer than 3 meals chosen, or 0 portions left on a weekday | Size = chosen meals / 3; shrinks slightly as portions run out | — |
 | Shopping | Less than 2 hours to shopping time and items still needed | Size = items needed / 15; above 15 it reaches "about to burst" size | — |
-| Exercise | Whenever the tracked week is not fully planned: planned + done < target (both of you combined). No exception: Sunday is planning day, so an unplanned coming week is already red on Sunday morning | Size = (done + booked) / target | Both reached the target; `lift = 34 + 28 × (total extra)` |
+| Exercise | Nothing planned or done for the tracked week, or fewer days left in that week than workouts still missing from the target (target − done − booked, both of you combined) | Size = (done + booked) / target; black and growing as the week fills | Both reached the target; `lift = 34 + 28 × (total extra)` |
 | Events | Nothing together in the next 14 days | Size = closeness of the nearest event (14 days → small, 0 days → large) | — |
 
 - **Tracked week:** the exercise numbers are for the current week and switch to the coming week every Sunday at 00:00 (with the Sunday reset). Meals look at the coming week from Saturday 00:00.
@@ -207,9 +207,9 @@ A native iPhone app uses the same API and the same passkeys; the database and se
 - **System admin visibility:** no data from other homes is visible; only the total number of homes.
 - **Roles:** `owner`/`member` inside a home, plus a separate system admin flag.
 - **API prefix:** every endpoint is under `/api`. The server listens on port 3100.
-- **Exercise turns red** whenever the tracked week is not fully planned, Sunday morning included. The exercise circle is therefore red, full or jumping, never small and black.
+- **Exercise turns red** when nothing is planned or done for the tracked week, or when fewer days are left than workouts still missing. Otherwise it is black and grows with done + booked. On Sunday the tracked week is the coming one (7 days left), so an untouched coming week is red from Sunday morning.
 - **Settings entry:** gear icon on the calendar page; long-press on the home screen date.
-- **Meals page:** four slots (a full week of 3 plus one). It shows the current week on weekdays and the coming week from Saturday 00:00; while the coming week has fewer than 3 meals its empty slots are red. Tapping a food in the collection plans it; tapping a planned meal eats one portion (weekdays only); holding either opens the recipe card. A new meal has 4 portions; the card changes the total and what is left, edits the recipe, removes the meal from the week or deletes the food.
+- **Meals page:** four slots (a full week of 3 plus one). It shows the current week on weekdays and the coming week from Saturday 00:00; while the coming week has fewer than 3 meals its empty slots are red. Tapping a food in the collection plans it, holding it opens its recipe card; tapping a planned meal's circle opens its card. Tapping a portion dot eats that portion and tapping an eaten dot restores it (weekdays only; the dots are hidden while the coming week is being chosen). A new meal has 4 portions; the card changes the total and what is left, edits the recipe, removes the meal from the week or deletes the food.
 - **Recipe to shopping** is a deliberate tap on the card, not automatic when a meal is planned. Ingredients become one-off items marked "needed for a meal"; an ingredient that is a staple stays a staple and is marked as needed. Nothing is duplicated, and the mark disappears once the item is bought.
 - **Cooking time** defaults to Sunday 15:00 and is shown as "Today" or "Tomorrow" when it is that close.
 - **Shopping:** the grid shows the first 12 needed one-off items, the rest follow as items are bought. Holding an item opens a sheet with its name and a Remove button.

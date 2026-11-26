@@ -85,7 +85,7 @@ Work on one milestone at a time, only when asked. Commit to git at the end of ev
 - `mealWeek()` decides which week the page and the home screen are about: the current week on weekdays, the coming week from Saturday 00:00 (home time). `planned_meals.week_start` is that week's Monday as `YYYY-MM-DD`.
 - Up to `MEAL_SLOTS` (4) meals per week, a food at most once. A new meal has `DEFAULT_PORTIONS` (4).
 - "Needed for a meal" on shopping items is set only by `ingredientsToShopping()` (the card's button) and cleared when the item is bought.
-- Gestures used across section pages: tap = the main action, hold = details or removal (`web/src/useLongPress.ts`).
+- Gestures: in lists, tap = the main action and hold = details or removal (`web/src/useLongPress.ts`). A planned meal's circle opens its card; its portion dots are tapped to eat or restore a portion.
 
 ## Real-time sync
 
@@ -95,7 +95,7 @@ Work on one milestone at a time, only when asked. Commit to git at the end of ev
 
 ## Home screen
 
-- **Exercise** is red whenever the tracked week is not fully planned, with no exception for Sunday. So that circle is red, full or jumping — never small and black.
+- **Exercise** is red when nothing is planned or done for the tracked week, or when fewer days are left (`daysLeft`) than workouts still missing; otherwise black, growing with done + booked.
 - **Rules:** `shared/src/homeState.ts` is the only place that decides a circle's `size` (0–1), `state` (`empty`/`sinking`/`normal`/`pressing`/`jumping`) and `lift`. It is pure: no clock, no I/O. Every threshold is in `shared/src/constants.ts`. `shared/src/scenarios.ts` holds the inputs for design screens 01–07; the tests and the dev panel both use them.
 - **Server:** `GET /api/home` returns `homeState(homeInput(scope))`. `server/src/home.ts` builds the input in the home's time zone (`homes.timezone`). A section's field stays `null` (drawn as an empty ring) until its milestone fills it in there: exercise (6), events (7). Shopping and meals are live: each is `null` only while the home has never had any data for it.
 - **Drawing:** the client only draws. `web/src/scene.ts` (geometry, dips, bounce; ported from design screen 08) and `web/src/Home.tsx` (SVG, easing loop, Reduce Motion). Pixel radii per section live in `scene.ts`, not in `homeState`.

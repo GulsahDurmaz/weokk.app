@@ -149,9 +149,10 @@ export default function DevPanel({ onChange }: { onChange: (circles: Circle[] | 
           <Section name="exercise" input={input} set={edit}>
             {(exercise, change) => (
               <>
+                <Num label="days left" value={exercise.daysLeft} onChange={(daysLeft) => change({ ...exercise, daysLeft })} />
                 {exercise.members.map((member, index) => {
                   const update = (patch: Partial<typeof member>) =>
-                    change({ members: exercise.members.map((m, i) => (i === index ? { ...m, ...patch } : m)) });
+                    change({ ...exercise, members: exercise.members.map((m, i) => (i === index ? { ...m, ...patch } : m)) });
                   return (
                     <span key={index} style={row}>
                       <Num label={`#${index + 1} target`} value={member.target} onChange={(target) => update({ target })} />

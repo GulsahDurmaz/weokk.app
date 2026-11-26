@@ -12,9 +12,12 @@ export interface Scenario {
   expect: [CircleState, CircleState, CircleState, CircleState];
 }
 
+const MONDAY_NOON = { weekday: 1, minutes: 12 * 60 };
 const THURSDAY_NOON = { weekday: 4, minutes: 12 * 60 };
 const SUNDAY_MORNING = { weekday: 7, minutes: 9 * 60 };
-const pair = (a: [number, number], b: [number, number], target = 4) => ({
+/** Two people with the same target; each as [done, booked]. */
+const pair = (a: [number, number], b: [number, number], daysLeft = 4, target = 4) => ({
+  daysLeft,
   members: [
     { target, done: a[0], booked: a[1] },
     { target, done: b[0], booked: b[1] },
@@ -47,22 +50,22 @@ export const SCENARIOS: Scenario[] = [
       now: SUNDAY_MORNING,
       meals: { chosen: 1, portionsLeft: 4, portionsTotal: 4 },
       shopping: { needed: 6, minutesToShopping: 6 * 24 * 60 },
-      exercise: pair([0, 1], [0, 0]),
+      exercise: pair([0, 0], [0, 0], 7),
       events: { daysToNextTogether: 14 },
     },
     expect: ['sinking', 'normal', 'sinking', 'normal'],
   },
   {
     screen: '04',
-    title: 'Shopping about to burst',
+    title: 'Shopping about to burst; sport just getting started',
     input: {
-      now: THURSDAY_NOON,
+      now: MONDAY_NOON,
       meals: { chosen: 3, portionsLeft: 6, portionsTotal: 12 },
       shopping: { needed: 22, minutesToShopping: 2 * 24 * 60 },
-      exercise: pair([1, 3], [0, 4]),
+      exercise: pair([0, 1], [0, 1], 7),
       events: { daysToNextTogether: 14 },
     },
-    expect: ['pressing', 'pressing', 'pressing', 'normal'],
+    expect: ['pressing', 'pressing', 'normal', 'normal'],
   },
   {
     screen: '05',

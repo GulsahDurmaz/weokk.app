@@ -20,25 +20,34 @@ function cookingLabel(value: string): { text: string; soon: boolean } {
   return { text: `${WEEKDAYS[weekday - 1]} ${time}`, soon: false };
 }
 
-function Slot(props: { meal: PlannedMeal; showPortions: boolean; onEat: () => void; onOpen: () => void }) {
+/**
+ * A planned meal: the circle opens its recipe card; each dot underneath is a portion.
+ * Tapping a dot eats one portion, tapping an eaten (faded) dot puts one back.
+ */
+function Slot(props: { meal: PlannedMeal; showPortions: boolean; onPortions: (left: number) => void; onOpen: () => void }) {
   const { meal } = props;
-  const press = useLongPress(props.onOpen, props.onEat);
   return (
-    <button
-      className="meal-slot"
-      aria-label={`${meal.name} – ${meal.portionsLeft} of ${meal.portionsTotal} portions left. Tap when you eat one, hold for the recipe`}
-      {...press}
-    >
-      <span className="meal-circle filled" />
-      <span className="meal-name">{meal.name}</span>
+    <div className="meal-slot">
+      <button className="meal-open" aria-label={`${meal.name} – open the recipe`} onClick={props.onOpen}>
+        <span className="meal-circle filled" />
+        <span className="meal-name">{meal.name}</span>
+      </button>
       {props.showPortions && (
-        <span className="portions">
-          {Array.from({ length: meal.portionsTotal }, (_, index) => (
-            <span key={index} className={index < meal.portionsLeft ? '' : 'eaten'} />
-          ))}
+        <span className="portions" role="group" aria-label={`${meal.portionsLeft} of ${meal.portionsTotal} portions left`}>
+          {Array.from({ length: meal.portionsTotal }, (_, index) => {
+            const eaten = index >= meal.portionsLeft;
+            return (
+              <button
+                key={index}
+                className={eaten ? 'portion eaten' : 'portion'}
+                aria-label={eaten ? 'Eaten – tap to put it back' : 'Portion – tap when eaten'}
+                onClick={() => props.onPortions(meal.portionsLeft + (eaten ? 1 : -1))}
+              />
+            );
+          })}
         </span>
       )}
-    </button>
+    </div>
   );
 }
 
@@ -238,14 +247,10 @@ export function Meals() {
 
   if (!plan) return <main className="screen page" />;
 
-  function eat(meal: PlannedMeal) {
-    // Portions are eaten during the week, not while the coming week is still being chosen.
-    if (plan!.planning || meal.portionsLeft === 0) return;
-    setPlan({
-      ...plan!,
-      meals: plan!.meals.map((m) => (m.id === meal.id ? { ...m, portionsLeft: m.portionsLeft - 1 } : m)),
-    });
-    void act(api.eatMeal(meal.id));
+  /** Portions are eaten (or put back) during the week; the dots are hidden while the coming week is chosen. */
+  function setPortions(meal: PlannedMeal, left: number) {
+    setPlan({ ...plan!, meals: plan!.meals.map((m) => (m.id === meal.id ? { ...m, portionsLeft: left } : m)) });
+    void act(api.updateMeal(meal.id, { portionsLeft: left }));
   }
 
   const planned = new Set(plan.meals.map((meal) => meal.foodId));
@@ -273,7 +278,7 @@ export function Meals() {
               key={meal.id}
               meal={meal}
               showPortions={!plan.planning}
-              onEat={() => eat(meal)}
+              onPortions={(left) => setPortions(meal, left)}
               onOpen={() => setOpen({ foodId: meal.foodId, mealId: meal.id })}
             />
           ) : (

@@ -9,7 +9,7 @@ const base: HomeInput = {
   now: THURSDAY,
   meals: { chosen: 3, portionsLeft: 12, portionsTotal: 12 },
   shopping: { needed: 6, minutesToShopping: 2 * 24 * 60 },
-  exercise: { members: [{ target: 4, done: 2, booked: 2 }, { target: 4, done: 1, booked: 3 }] },
+  exercise: { daysLeft: 4, members: [{ target: 4, done: 2, booked: 2 }, { target: 4, done: 1, booked: 3 }] },
   events: { daysToNextTogether: 7 },
 };
 const [MEALS, SHOPPING, EXERCISE, EVENTS] = [0, 1, 2, 3] as const;
@@ -64,36 +64,41 @@ test('shopping: sinks when less than 2 hours remain and items are still needed',
   assert.equal(state(4, null), 'normal');
 });
 
-test('exercise: size is (done + booked) / target across everyone', () => {
-  const members = [{ target: 4, done: 1, booked: 1 }, { target: 4, done: 0, booked: 2 }];
-  assert.equal(circle({ exercise: { members } }, EXERCISE).size, 0.5);
+const sport = (daysLeft: number, ...members: [target: number, done: number, booked: number][]) =>
+  circle({ exercise: { daysLeft, members: members.map(([target, done, booked]) => ({ target, done, booked })) } }, EXERCISE);
+
+test('exercise: black and growing, size is (done + booked) / target across everyone', () => {
+  assert.deepEqual(sport(7, [4, 0, 1], [4, 0, 0]), { section: 'exercise', size: 0.125, state: 'normal', lift: 0 });
+  assert.equal(sport(5, [4, 1, 1], [4, 0, 2]).size, 0.5);
+  assert.equal(sport(5, [4, 1, 1], [4, 0, 2]).state, 'normal');
+  assert.equal(sport(3, [4, 2, 1], [4, 2, 1]).state, 'pressing'); // 6 of 8
   // One person planning more than their share makes up for the other.
-  const uneven = [{ target: 4, done: 0, booked: 6 }, { target: 4, done: 1, booked: 1 }];
-  assert.deepEqual(circle({ exercise: { members: uneven } }, EXERCISE), { section: 'exercise', size: 1, state: 'pressing', lift: 0 });
+  assert.deepEqual(sport(4, [4, 0, 6], [4, 1, 1]), { section: 'exercise', size: 1, state: 'pressing', lift: 0 });
 });
 
-test('exercise: red whenever the tracked week is not fully planned, Sunday morning included', () => {
-  const members = [{ target: 4, done: 0, booked: 3 }, { target: 4, done: 0, booked: 4 }];
-  const state = (weekday: number, minutes: number) =>
-    circle({ exercise: { members }, now: { weekday, minutes } }, EXERCISE).state;
-  // Sunday is planning day: no grace period, at any hour.
-  assert.equal(state(7, 0), 'sinking');
-  assert.equal(state(7, 9 * 60), 'sinking');
-  assert.equal(state(7, 17 * 60 + 59), 'sinking');
-  assert.equal(state(7, 18 * 60), 'sinking');
-  assert.equal(state(1, 8 * 60), 'sinking');
-  assert.equal(state(6, 20 * 60), 'sinking');
-  // Fully planned is never red, on any day.
-  const planned = [{ target: 4, done: 0, booked: 4 }, { target: 4, done: 1, booked: 3 }];
-  for (const weekday of [1, 4, 7]) {
-    assert.equal(circle({ exercise: { members: planned }, now: { weekday, minutes: 600 } }, EXERCISE).state, 'pressing');
-  }
+test('exercise: red when nothing is planned or done for the week', () => {
+  assert.equal(sport(7, [4, 0, 0], [4, 0, 0]).state, 'sinking'); // Sunday, coming week untouched
+  assert.equal(sport(4, [4, 0, 0], [4, 0, 0]).state, 'sinking');
+  // A single booked workout is enough to be black again, while there is time.
+  assert.equal(sport(7, [4, 0, 1], [4, 0, 0]).state, 'normal');
+});
+
+test('exercise: red when fewer days are left than workouts still needed', () => {
+  // 8 wanted, 3 done or booked: 5 still to plan.
+  assert.equal(sport(5, [4, 2, 0], [4, 0, 1]).state, 'normal'); // 5 days: still possible
+  assert.equal(sport(4, [4, 2, 0], [4, 0, 1]).state, 'sinking'); // 4 days: not any more
+  // Booking one more brings it back.
+  assert.equal(sport(4, [4, 2, 0], [4, 0, 2]).state, 'normal');
+  // On the last day, exactly one missing is still fine; two are not.
+  assert.equal(sport(1, [4, 4, 0], [4, 3, 0]).state, 'pressing');
+  assert.equal(sport(1, [4, 3, 0], [4, 3, 0]).state, 'sinking');
+  // Fully planned is never red, however little time is left.
+  assert.equal(sport(1, [4, 2, 2], [4, 0, 4]).state, 'pressing');
 });
 
 test('exercise: jumps only when everyone reached their target; lift = 34 + 28 × extra', () => {
-  const lift = (a: number, b: number) =>
-    circle({ exercise: { members: [{ target: 4, done: a, booked: 0 }, { target: 3, done: b, booked: 0 }] } }, EXERCISE);
-  assert.equal(lift(4, 2).state, 'sinking'); // one of them is not there yet
+  const lift = (a: number, b: number) => sport(3, [4, a, 0], [3, b, 0]);
+  assert.equal(lift(4, 2).state, 'pressing'); // 6 of 7, one of them is not there yet
   assert.deepEqual([lift(4, 3).state, lift(4, 3).lift], ['jumping', JUMP_BASE_LIFT]);
   assert.equal(lift(5, 3).lift, 34 + 28);
   assert.equal(lift(6, 4).lift, JUMP_BASE_LIFT + 3 * JUMP_LIFT_PER_EXTRA);

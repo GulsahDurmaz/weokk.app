@@ -44,8 +44,12 @@ export interface HomeInput {
   meals: { chosen: number; portionsLeft: number; portionsTotal: number } | null;
   /** minutesToShopping: time until the home's next shopping time, null if none is set. */
   shopping: { needed: number; minutesToShopping: number | null } | null;
-  /** One entry per person, for the tracked week (it switches to the coming week on Sunday 00:00). */
-  exercise: { members: { target: number; done: number; booked: number }[] } | null;
+  /**
+   * One entry per person, for the tracked week (it switches to the coming week on Sunday
+   * 00:00). daysLeft: days of that week still available for a workout, today included
+   * (7 while the week has not started yet).
+   */
+  exercise: { daysLeft: number; members: { target: number; done: number; booked: number }[] } | null;
   /** Days until the next thing planned together, null if nothing is planned. */
   events: { daysToNextTogether: number | null } | null;
 }
@@ -95,10 +99,11 @@ function exercise(input: HomeInput): Circle {
     const extra = data.members.reduce((sum, member) => sum + (member.done - member.target), 0);
     return { section: 'exercise', size: 1, state: 'jumping', lift: JUMP_BASE_LIFT + JUMP_LIFT_PER_EXTRA * extra };
   }
-  // Red whenever the tracked week is not fully planned (done + booked < target). The week
-  // switches to the coming one on Sunday, the planning day, so an unplanned coming week is
-  // red from Sunday morning on.
-  return settle('exercise', planned / target, planned < target);
+  // Red when nothing at all is planned or done for the week, or when the target can no
+  // longer be reached at one workout a day: fewer days left than workouts still unplanned.
+  // Otherwise the circle is black and grows with what is done and booked.
+  const missing = target - planned;
+  return settle('exercise', planned / target, planned === 0 || data.daysLeft < missing);
 }
 
 function events(input: HomeInput): Circle {

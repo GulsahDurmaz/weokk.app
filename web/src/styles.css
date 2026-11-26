@@ -723,7 +723,9 @@ select.value {
   margin-top: 10px;
 }
 
-.portions span {
+/* Each portion is a 6 px dot inside a larger invisible tap area. */
+.portion {
+  position: relative;
   width: 6px;
   height: 6px;
   border-radius: 50%;
@@ -731,8 +733,21 @@ select.value {
   transition: opacity 0.3s ease;
 }
 
-.portions .eaten {
+.portion::after {
+  content: '';
+  position: absolute;
+  inset: -12px -2.5px;
+}
+
+.portion.eaten {
   opacity: 0.15;
+}
+
+.meal-open {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
 }
 
 .foods {

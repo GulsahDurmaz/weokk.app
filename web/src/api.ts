@@ -101,8 +101,6 @@ export const api = {
   updateMeal: (id: string, changes: { portionsTotal?: number; portionsLeft?: number }) =>
     request('PATCH', `/api/meals/${id}`, changes),
 
-  eatMeal: (id: string) => request('POST', `/api/meals/${id}/eat`),
-
   removeMeal: (id: string) => request('DELETE', `/api/meals/${id}`),
 
   /** An invite into the caller's own home. */
