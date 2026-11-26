@@ -3,7 +3,7 @@ import type {
   PublicKeyCredentialCreationOptionsJSON,
   PublicKeyCredentialRequestOptionsJSON,
 } from '@simplewebauthn/browser';
-import type { Circle, InviteKind, Me } from '@weok/shared';
+import type { Circle, InviteKind, ItemKind, ItemState, Me, ShoppingList } from '@weok/shared';
 
 export class ApiError extends Error {
   status: number;
@@ -13,7 +13,7 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(method: 'GET' | 'POST' | 'PATCH', path: string, body?: unknown): Promise<T> {
+async function request<T>(method: 'GET' | 'POST' | 'PATCH' | 'DELETE', path: string, body?: unknown): Promise<T> {
   const response = await fetch(path, {
     method,
     headers: body === undefined ? undefined : { 'content-type': 'application/json' },
@@ -73,7 +73,16 @@ export const api = {
 
   updateMe: (changes: { birthday?: string; weeklyTarget?: number }) => request('PATCH', '/api/me', changes),
 
-  updateHome: (changes: { name?: string; metOn?: string | null }) => request('PATCH', '/api/home', changes),
+  updateHome: (changes: { name?: string; metOn?: string | null; shoppingTime?: string }) =>
+    request('PATCH', '/api/home', changes),
+
+  items: () => request<ShoppingList>('GET', '/api/items'),
+
+  addItem: (name: string, kind: ItemKind) => request<{ id: string }>('POST', '/api/items', { name, kind }),
+
+  setItemState: (id: string, state: ItemState) => request('PATCH', `/api/items/${id}`, { state }),
+
+  deleteItem: (id: string) => request('DELETE', `/api/items/${id}`),
 
   /** An invite into the caller's own home. */
   createInvite: () => request<{ url: string; expiresAt: string }>('POST', '/api/invites'),

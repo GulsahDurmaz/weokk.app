@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
-import type { Circle } from '@weok/shared';
+import type { Circle, SectionId } from '@weok/shared';
 import { api } from './api.ts';
 import { SECTION_ICON } from './icons.tsx';
 import { navigate } from './nav.ts';
@@ -22,6 +22,9 @@ const STATE_LABEL = {
   pressing: ' – full',
   jumping: ' – weekly target reached',
 };
+
+/** Sections that have a page so far; their circles are buttons. */
+const PAGE: Partial<Record<SectionId, string>> = { shopping: '/shopping' };
 
 // Dev-only: a panel that fakes the sections' data. The condition is a build-time
 // constant, so production builds contain neither the panel nor its import.
@@ -118,8 +121,17 @@ function Horizon({ circles }: { circles: Circle[] | undefined }) {
         const circle = circles[index]!;
         const sunk = ball.sink > 0.02;
         const scale = ball.iconSize / 24;
+        const page = PAGE[circle.section];
         return (
-          <g key={circle.section} role="img" aria-label={LABEL[circle.section] + STATE_LABEL[circle.state]}>
+          <g
+            key={circle.section}
+            role={page ? 'button' : 'img'}
+            tabIndex={page ? 0 : undefined}
+            aria-label={LABEL[circle.section] + STATE_LABEL[circle.state]}
+            style={page ? { cursor: 'pointer' } : undefined}
+            onClick={page ? () => navigate(page) : undefined}
+            onKeyDown={page ? (event) => event.key === 'Enter' && navigate(page) : undefined}
+          >
             {ball.shadow && (
               <ellipse cx={ball.cx} cy={lineY} rx={ball.shadow.rx} ry="4" fill={INK} opacity={ball.shadow.opacity} />
             )}

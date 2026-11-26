@@ -1,0 +1,45 @@
+import path from 'node:path';
+import { registerFromInvite } from '../src/accounts.ts';
+import { openDb } from '../src/db.ts';
+import type { Db } from '../src/db.ts';
+import { createInvite } from '../src/invites.ts';
+import { migrate } from '../src/migrate.ts';
+import { createSession, findSession, SESSION_COOKIE } from '../src/sessions.ts';
+
+export const ORIGIN = 'http://localhost:5173';
+let credentials = 0;
+
+export function freshDb(): Db {
+  const db = openDb(':memory:');
+  migrate(db, path.resolve(import.meta.dirname, '..', 'migrations'));
+  return db;
+}
+
+export function register(db: Db, token: string, initial: string, now?: Date) {
+  credentials += 1;
+  return registerFromInvite(db, {
+    token,
+    profile: { initial, birthday: '1990-01-01' },
+    userHandle: `helper-handle-${credentials}`,
+    passkey: { id: `helper-credential-${credentials}`, publicKey: new Uint8Array([1, 2, 3]), counter: 0 },
+    now,
+  });
+}
+
+/** A home with its owner, created through a new_home invite. */
+export function newHome(db: Db, initial: string) {
+  const member = register(db, createInvite(db, { kind: 'new_home' }).token, initial);
+  const { homeId } = findSession(db, createSession(db, member.memberId))!;
+  return { ...member, homeId };
+}
+
+/** Adds a partner to a home through a join_home invite. */
+export function join(db: Db, home: { homeId: string; memberId: string }, initial: string) {
+  const { token } = createInvite(db, { kind: 'join_home', homeId: home.homeId, createdBy: home.memberId });
+  return register(db, token, initial);
+}
+
+/** Request headers that sign a member in. */
+export function as(db: Db, memberId: string) {
+  return { cookie: `${SESSION_COOKIE}=${createSession(db, memberId)}` };
+}

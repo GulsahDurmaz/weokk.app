@@ -47,7 +47,7 @@ SQLite holds 17 tables; each one belongs either to a home (`home_id`) or to a pe
 | `foods` | home | id, home_id, name, favorite, recipe_note, ingredients (JSON), created_by |
 | `week_plans` | home | home_id, week_start |
 | `planned_meals` | home | id, home_id, week_start, food_id, portions_total, portions_left |
-| `items` | home | id, home_id, name, kind (`staple`/`oneoff`), state (`home`/`needed`/`bought`), for_meal, from_food_id?, added_by, bought_by?, bought_at? |
+| `items` | home | id, home_id, name, kind (`staple`/`oneoff`), state (staple: `home`/`needed`; one-off: `needed`/`bought`), for_meal, from_food_id?, added_by, bought_by?, bought_at? |
 | `sports` | person | id, member_id, name |
 | `recurring_sports` | person | id, member_id, sport_id, weekday, time |
 | `workouts` | person | id, member_id, sport_id?, date, state (`booked`/`done`), source (`manual`/`calendar`), external_uid? |
@@ -59,7 +59,9 @@ SQLite holds 17 tables; each one belongs either to a home (`home_id`) or to a pe
 
 - **Shared:** foods, the weekly plan, shopping, events, nudges and home settings belong to everyone in the home.
 - **Personal:** sports, recurring sports, workouts and the target belong to one person; home members only see the counts (for comparison).
-- **Bought list** is not a separate table: it is the `items` whose `bought_at` falls after this week's Monday.
+- **Bought list** is not a separate table: it is the `items` whose `bought_at` falls after this week's Monday (00:00 in the home's time zone). Marking an item as needed again clears `bought_by` and `bought_at`.
+- **Weekly times** (`shopping_time`, `cooking_time`, `reminder_time`) are stored as `D HH:MM`, where D is the ISO weekday (1 = Monday). Shopping time defaults to Saturday 10:00.
+- **Adding an item that is already listed** (same name and kind, still needed, or any staple) does not create a second row; a staple is marked as needed again.
 - **Deletion:** deleting a home deletes every row that belongs to it (`ON DELETE CASCADE`).
 
 ## Accounts, homes and invites
@@ -207,4 +209,5 @@ A native iPhone app uses the same API and the same passkeys; the database and se
 - **API prefix:** every endpoint is under `/api`. The server listens on port 3100.
 - **Exercise turns red** whenever the tracked week is not fully planned, except on Sunday before 18:00.
 - **Settings entry:** gear icon on the calendar page; long-press on the home screen date.
+- **Shopping:** the grid shows the first 12 needed one-off items, the rest follow as items are bought. Holding an item removes it. Until WebSocket sync is built, the shopping page re-reads the list every 10 seconds.
 - **Setup** has two steps for now (you and your home; weekly target). Sports and calendar links join when those sections exist.

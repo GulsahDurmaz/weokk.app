@@ -1,0 +1,245 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { FormEvent } from 'react';
+import type { Item, ShoppingList } from '@weok/shared';
+import { api } from './api.ts';
+import { Icon } from './icons.tsx';
+import { navigate } from './nav.ts';
+import { formatWeeklyTime } from './time.ts';
+import { useLongPress } from './useLongPress.ts';
+
+/** The grid shows this many one-off items (3 rows); the rest wait their turn. */
+const VISIBLE = 12;
+/** A bought item stays black this long (tap again to undo), then shrinks away. */
+const BOUGHT_MS = 1200;
+const SHRINK_MS = 300;
+/** Until changes are pushed over WebSocket, the list is re-read this often while open. */
+const REFRESH_MS = 10_000;
+
+type Leaving = 'bought' | 'shrinking';
+
+function Circle({ item, filled }: { item: Item; filled: boolean }) {
+  return (
+    <span className={filled ? 'item-circle filled' : 'item-circle'}>
+      {!filled && item.forMeal && <Icon name="meals" size={12} />}
+    </span>
+  );
+}
+
+function ItemButton(props: { item: Item; filled: boolean; label: string; className?: string; onTap: () => void; onRemove: () => void }) {
+  const { item } = props;
+  const press = useLongPress(props.onRemove, props.onTap);
+  return (
+    <button className={`item ${props.className ?? ''}`} aria-label={props.label} {...press}>
+      <Circle item={item} filled={props.filled} />
+      <span className="item-name">{item.name}</span>
+      {item.kind === 'oneoff' && <span className="item-by">{item.addedBy}</span>}
+    </button>
+  );
+}
+
+function AddSheet({ onAdd, onClose }: { onAdd: (name: string, everyWeek: boolean) => Promise<void>; onClose: () => void }) {
+  const [name, setName] = useState('');
+  const [everyWeek, setEveryWeek] = useState(false);
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    const trimmed = name.trim();
+    if (!trimmed) return;
+    setName(''); // stays open: adding several things in a row is the common case
+    await onAdd(trimmed, everyWeek);
+  }
+
+  return (
+    <>
+      <div className="scrim" onClick={onClose} />
+      <div className="sheet" role="dialog" aria-label="Add an item">
+        <span className="sheet-handle" aria-hidden="true" />
+        <form className="sheet-row" onSubmit={submit}>
+          <Icon name="shopping" size={20} />
+          <input
+            aria-label="Item"
+            placeholder="Item"
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+            maxLength={40}
+            autoFocus
+            enterKeyHint="done"
+          />
+          <button className="round" aria-label="Add">
+            <Icon name="plus" size={18} />
+          </button>
+        </form>
+        <button className="toggle" aria-pressed={everyWeek} onClick={() => setEveryWeek(!everyWeek)}>
+          <span className={everyWeek ? 'toggle-dot on' : 'toggle-dot'} />
+          Buy every week
+        </button>
+      </div>
+    </>
+  );
+}
+
+export function Shopping() {
+  const [list, setList] = useState<ShoppingList | undefined>(undefined);
+  const [view, setView] = useState<'list' | 'bought'>('list');
+  const [adding, setAdding] = useState(false);
+  // One-off items on their way out: just bought (black), then shrinking.
+  const [leaving, setLeaving] = useState<Record<string, Leaving>>({});
+  const kept = useRef<Record<string, Item>>({});
+  const timers = useRef<Record<string, number>>({});
+
+  const load = useCallback(() => api.items().then(setList, () => {}), []);
+
+  useEffect(() => {
+    void load();
+    const refresh = () => document.visibilityState === 'visible' && void load();
+    const interval = setInterval(refresh, REFRESH_MS);
+    document.addEventListener('visibilitychange', refresh);
+    const pending = timers.current;
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener('visibilitychange', refresh);
+      Object.values(pending).forEach(clearTimeout);
+    };
+  }, [load]);
+
+  /** Show a change at once, send it, then take the server's word for the result. */
+  async function change(optimistic: (current: ShoppingList) => ShoppingList, request: Promise<unknown>) {
+    setList((current) => current && optimistic(current));
+    await request.catch(() => {});
+    await load();
+  }
+
+  function toggleStaple(item: Item) {
+    const state = item.state === 'home' ? 'needed' : 'home';
+    void change(
+      (current) => ({ ...current, staples: current.staples.map((s) => (s.id === item.id ? { ...s, state } : s)) }),
+      api.setItemState(item.id, state),
+    );
+  }
+
+  function setPhase(id: string, phase: Leaving | null) {
+    setLeaving((current) => {
+      const next = { ...current };
+      if (phase) next[id] = phase;
+      else delete next[id];
+      return next;
+    });
+  }
+
+  function tapOneOff(item: Item) {
+    clearTimeout(timers.current[item.id]);
+    if (leaving[item.id]) {
+      // Tapped again while still black: not bought after all.
+      setPhase(item.id, null);
+      delete kept.current[item.id];
+      void api.setItemState(item.id, 'needed').then(load, load);
+      return;
+    }
+    kept.current[item.id] = item; // keep drawing it after the server stops listing it
+    setPhase(item.id, 'bought');
+    void api.setItemState(item.id, 'bought').then(load, load);
+    timers.current[item.id] = window.setTimeout(() => {
+      setPhase(item.id, 'shrinking');
+      timers.current[item.id] = window.setTimeout(() => {
+        delete kept.current[item.id];
+        setPhase(item.id, null);
+      }, SHRINK_MS);
+    }, BOUGHT_MS);
+  }
+
+  function remove(item: Item) {
+    if (!confirm(`Remove ${item.name}?`)) return;
+    void change(
+      (current) => ({
+        ...current,
+        staples: current.staples.filter((s) => s.id !== item.id),
+        needed: current.needed.filter((n) => n.id !== item.id),
+      }),
+      api.deleteItem(item.id),
+    );
+  }
+
+  async function add(name: string, everyWeek: boolean) {
+    await api.addItem(name, everyWeek ? 'staple' : 'oneoff').catch(() => {});
+    await load();
+  }
+
+  if (!list) return <main className="screen shopping" />;
+
+  // The chain: what is still needed, with the items on their way out kept in their place.
+  const departing = Object.values(kept.current).filter((item) => !list.needed.some((n) => n.id === item.id));
+  const chain = [...departing, ...list.needed];
+  const shown = chain.slice(0, VISIBLE);
+
+  return (
+    <main className="screen shopping">
+      <button className="back" aria-label="Back" onClick={() => navigate('/')}>
+        <Icon name="back" size={22} />
+      </button>
+      <button
+        className={view === 'bought' ? 'basket on' : 'basket'}
+        aria-label="Bought this week"
+        aria-pressed={view === 'bought'}
+        onClick={() => setView(view === 'bought' ? 'list' : 'bought')}
+      >
+        <Icon name="shopping" size={view === 'bought' ? 20 : 22} />
+      </button>
+
+      {view === 'bought' ? (
+        <div className="item-grid" role="list" aria-label="Bought this week">
+          {list.bought.map((item) => (
+            <div key={item.id} className="item" role="listitem" aria-label={`${item.name}, bought by ${item.boughtBy ?? '?'}`}>
+              <span className="item-circle filled" />
+              <span className="item-name">{item.name}</span>
+              <span className="item-by">{item.boughtBy}</span>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <>
+          <div className="staples">
+            {list.staples.map((item) => (
+              <ItemButton
+                key={item.id}
+                item={item}
+                filled={item.state === 'home'}
+                label={`${item.name} – ${item.state === 'home' ? 'at home' : item.forMeal ? 'needs buying for a meal' : 'needs buying'}`}
+                onTap={() => toggleStaple(item)}
+                onRemove={() => remove(item)}
+              />
+            ))}
+          </div>
+
+          <div className="shopping-time">
+            <span className="rule" />
+            {list.shoppingTime && <span>{formatWeeklyTime(list.shoppingTime)}</span>}
+            <span className="rule short" />
+          </div>
+
+          <div className="item-grid">
+            {shown.map((item, index) => (
+              <div key={item.id} className="item-cell">
+                <ItemButton
+                  item={item}
+                  filled={Boolean(leaving[item.id])}
+                  className={leaving[item.id] === 'shrinking' ? 'shrinking' : ''}
+                  label={`${item.name} – ${leaving[item.id] ? 'bought' : item.forMeal ? 'needs buying for a meal' : 'needs buying'}, added by ${item.addedBy ?? '?'}`}
+                  onTap={() => tapOneOff(item)}
+                  onRemove={() => remove(item)}
+                />
+                {/* More than fits: a sliver of the next circle peeks in at the bottom right. */}
+                {index === VISIBLE - 1 && chain.length > VISIBLE && <span className="item-circle sliver" aria-hidden="true" />}
+              </div>
+            ))}
+          </div>
+
+          <button className="add" aria-label="Add an item" onClick={() => setAdding(true)}>
+            <Icon name="plus" size={18} />
+          </button>
+        </>
+      )}
+
+      {adding && <AddSheet onAdd={add} onClose={() => setAdding(false)} />}
+    </main>
+  );
+}

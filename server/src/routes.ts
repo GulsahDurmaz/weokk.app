@@ -18,9 +18,11 @@ import {
 } from './accounts.ts';
 import type { NewPasskey, Profile } from './accounts.ts';
 import type { Db } from './db.ts';
+import { HttpError } from './errors.ts';
 import { createFlowStore } from './flows.ts';
 import { homeInput } from './home.ts';
 import { createInvite, findValidInvite, inviteUrl } from './invites.ts';
+import { registerItemRoutes } from './items.ts';
 import { homeScope } from './scope.ts';
 import {
   clearedSessionCookie,
@@ -32,14 +34,8 @@ import {
   sessionCookie,
 } from './sessions.ts';
 import type { Session } from './sessions.ts';
+import { WEEKLY_TIME } from './time.ts';
 
-export class HttpError extends Error {
-  statusCode: number;
-  constructor(statusCode: number, message: string) {
-    super(message);
-    this.statusCode = statusCode;
-  }
-}
 
 type RegistrationFlow =
   | { kind: 'invite'; challenge: string; token: string; profile: Profile; homeName?: string; userHandle: string }
@@ -234,7 +230,11 @@ export function registerRoutes(app: FastifyInstance, db: Db, origin: string): vo
       { id: session.memberId },
     );
     if (!member) throw new HttpError(401, 'Not signed in');
-    const home = scope.get<Me['home']>('SELECT name, met_on AS metOn FROM homes WHERE id = :home_id');
+    const home = scope.get<Me['home']>(
+      `SELECT name, met_on AS metOn, shopping_time AS shoppingTime,
+              (SELECT count(*) FROM items WHERE home_id = :home_id AND kind = 'staple') AS staples
+       FROM homes WHERE id = :home_id`,
+    );
     const members = scope.all<Me['members'][number]>(
       'SELECT id, initial, weekly_target AS weeklyTarget FROM members WHERE home_id = :home_id ORDER BY rowid',
     );
@@ -274,7 +274,10 @@ export function registerRoutes(app: FastifyInstance, db: Db, origin: string): vo
   // Home settings belong to everyone in the home.
   app.patch('/api/home', (req) => {
     const session = auth(req);
-    const changes = z.object({ name: homeNameSchema, metOn: dateSchema.nullable() }).partial().parse(req.body);
+    const changes = z
+      .object({ name: homeNameSchema, metOn: dateSchema.nullable(), shoppingTime: z.string().regex(WEEKLY_TIME) })
+      .partial()
+      .parse(req.body);
     const scope = homeScope(db, session.homeId);
     if (changes.name !== undefined) {
       scope.run('UPDATE homes SET name = :value WHERE id = :home_id', { value: changes.name });
@@ -282,8 +285,13 @@ export function registerRoutes(app: FastifyInstance, db: Db, origin: string): vo
     if (changes.metOn !== undefined) {
       scope.run('UPDATE homes SET met_on = :value WHERE id = :home_id', { value: changes.metOn });
     }
+    if (changes.shoppingTime !== undefined) {
+      scope.run('UPDATE homes SET shopping_time = :value WHERE id = :home_id', { value: changes.shoppingTime });
+    }
     return { ok: true };
   });
+
+  registerItemRoutes(app, db, auth);
 
   // Any member can invite someone into their own home.
   app.post('/api/invites', (req) => {

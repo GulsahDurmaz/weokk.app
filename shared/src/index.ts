@@ -16,6 +16,41 @@ export interface Me {
     birthday: string | null;
     weeklyTarget: number | null;
   };
-  home: { name: string; metOn: string | null };
+  home: {
+    name: string;
+    metOn: string | null;
+    /** 'D HH:MM', D = ISO weekday (1 = Monday). */
+    shoppingTime: string | null;
+    /** How many things the home buys every week. */
+    staples: number;
+  };
   members: { id: string; initial: string; weeklyTarget: number | null }[];
+}
+
+/** staple: bought every week; oneoff: bought once. */
+export type ItemKind = 'staple' | 'oneoff';
+/** A staple is 'home' (we have it) or 'needed'; a one-off is 'needed' or 'bought'. */
+export type ItemState = 'home' | 'needed' | 'bought';
+
+export interface Item {
+  id: string;
+  name: string;
+  kind: ItemKind;
+  state: ItemState;
+  /** Needed for one of this week's meals. */
+  forMeal: boolean;
+  /** Initials of who added it and who bought it. */
+  addedBy: string | null;
+  boughtBy: string | null;
+}
+
+/** Response of GET /api/items: everything the shopping page shows. */
+export interface ShoppingList {
+  shoppingTime: string | null;
+  /** Everything bought every week, at home or needed. */
+  staples: Item[];
+  /** One-off items still to buy, oldest first. */
+  needed: Item[];
+  /** Bought since Monday, in the order it was bought. */
+  bought: Item[];
 }

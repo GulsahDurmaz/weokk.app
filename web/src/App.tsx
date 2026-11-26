@@ -6,6 +6,7 @@ import { Invite } from './Invite.tsx';
 import { navigate, usePath } from './nav.ts';
 import { Recover } from './Recover.tsx';
 import { Settings } from './Settings.tsx';
+import { Shopping } from './Shopping.tsx';
 import { SignIn } from './SignIn.tsx';
 
 export function App() {
@@ -27,5 +28,6 @@ export function App() {
     return path === '/recover' ? <Recover onDone={enter} /> : <SignIn onDone={enter} />;
   }
   if (path === '/settings') return <Settings me={me} onChanged={refresh} onSignedOut={enter} />;
+  if (path === '/shopping') return <Shopping />;
   return <Home />;
 }

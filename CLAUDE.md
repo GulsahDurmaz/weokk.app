@@ -32,7 +32,7 @@ Sections: Meals (weekly meal plan, food collection, optional recipes), Shopping 
 1. Skeleton (done)
 2. Accounts (passkeys, homes, invites) (done)
 3. Home screen + homeState (done)
-4. Shopping
+4. Shopping (done)
 5. Meals
 6. Exercise
 7. Events + iCloud ICS polling + our own ICS feed
@@ -72,10 +72,18 @@ Work on one milestone at a time, only when asked. Commit to git at the end of ev
 - **Recovery code:** 12 words from the 256-word list in `server/src/words.ts`, shown once. Using it replaces the member's passkeys, signs out their sessions and issues a new code.
 - Members have no name, only an `initial` (one letter) and a `birthday`.
 
+## Shopping
+
+- `server/src/items.ts` holds the rules and the routes (`/api/items`); `web/src/Shopping.tsx` is the page (designs 14–16 and 30).
+- A staple is `home` or `needed`; a one-off is `needed` or `bought`. Leaving `needed` records who bought it and when. "Bought this week" is computed at read time from `bought_at` (since Monday 00:00 in the home's time zone); nothing is deleted yet — the Monday clean-up job comes with milestone 8.
+- The home's shopping time is `homes.shopping_time`, stored as `'D HH:MM'` (D = ISO weekday). Time-zone helpers are in `server/src/time.ts`.
+- The grid shows the first 12 needed one-off items; the rest wait in the chain. Holding an item removes it (after a confirm).
+- **Not built yet: WebSocket sync.** Until then the shopping page re-reads the list every 10 seconds and when the app returns to the foreground.
+
 ## Home screen
 
 - **Rules:** `shared/src/homeState.ts` is the only place that decides a circle's `size` (0–1), `state` (`empty`/`sinking`/`normal`/`pressing`/`jumping`) and `lift`. It is pure: no clock, no I/O. Every threshold is in `shared/src/constants.ts`. `shared/src/scenarios.ts` holds the inputs for design screens 01–07; the tests and the dev panel both use them.
-- **Server:** `GET /api/home` returns `homeState(homeInput(scope))`. `server/src/home.ts` builds the input in the home's time zone (`homes.timezone`). A section's field stays `null` (drawn as an empty ring) until its milestone fills it in there: shopping (4), meals (5), exercise (6), events (7).
+- **Server:** `GET /api/home` returns `homeState(homeInput(scope))`. `server/src/home.ts` builds the input in the home's time zone (`homes.timezone`). A section's field stays `null` (drawn as an empty ring) until its milestone fills it in there: meals (5), exercise (6), events (7). Shopping is live: it is `null` only while the home has never had an item.
 - **Drawing:** the client only draws. `web/src/scene.ts` (geometry, dips, bounce; ported from design screen 08) and `web/src/Home.tsx` (SVG, easing loop, Reduce Motion). Pixel radii per section live in `scene.ts`, not in `homeState`.
 - **Dev panel:** `web/src/DevPanel.tsx` fakes the sections' data and is loaded only when `import.meta.env.DEV`; it must never appear in a production build.
 - **Header:** the date (top left) will open the calendar; holding it for half a second opens settings — the only way in until the calendar page (milestone 7) gets its gear icon. The partner-initial badge (top right) is only for unread partner updates and does not exist until updates do.

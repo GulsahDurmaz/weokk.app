@@ -4,6 +4,7 @@ import { api } from './api.ts';
 import { Icon } from './icons.tsx';
 import { InviteLink, useInviteLink } from './InviteLink.tsx';
 import { navigate } from './nav.ts';
+import { parseWeeklyTime, WEEKDAYS } from './time.ts';
 
 const today = () => new Date().toISOString().slice(0, 10);
 
@@ -17,6 +18,7 @@ export function Settings(props: { me: Me; onChanged: () => void; onSignedOut: ()
   const [target, setTarget] = useState(me.member.weeklyTarget ?? 0);
   const [birthday, setBirthday] = useState(me.member.birthday ?? '');
   const [metOn, setMetOn] = useState(me.home.metOn ?? '');
+  const [shopping, setShopping] = useState(() => parseWeeklyTime(me.home.shoppingTime));
   const [homes, setHomes] = useState<number | undefined>(undefined);
   const link = useInviteLink();
   const isSystemAdmin = me.member.isSystemAdmin;
@@ -33,6 +35,11 @@ export function Settings(props: { me: Me; onChanged: () => void; onSignedOut: ()
     const value = Math.min(7, Math.max(1, next));
     setTarget(value);
     void save(api.updateMe({ weeklyTarget: value }));
+  }
+
+  function changeShopping(next: { weekday: number; time: string }) {
+    setShopping(next);
+    if (next.time) void save(api.updateHome({ shoppingTime: `${next.weekday} ${next.time}` }));
   }
 
   async function signOut() {
@@ -61,6 +68,34 @@ export function Settings(props: { me: Me; onChanged: () => void; onSignedOut: ()
           <button className="ring small" aria-label="More" onClick={() => changeTarget(target + 1)}>
             +
           </button>
+        </div>
+        <button className="row" onClick={() => navigate('/shopping')}>
+          <Icon name="shopping" />
+          <span className="grow">Bought every week</span>
+          <span className="value">{me.home.staples}</span>
+        </button>
+        <div className="row">
+          <Icon name="shopping" />
+          <span className="grow">Shopping time</span>
+          <select
+            className="value"
+            aria-label="Shopping day"
+            value={shopping.weekday}
+            onChange={(event) => changeShopping({ ...shopping, weekday: Number(event.target.value) })}
+          >
+            {WEEKDAYS.map((day, index) => (
+              <option key={day} value={index + 1}>
+                {day}
+              </option>
+            ))}
+          </select>
+          <input
+            type="time"
+            className="value"
+            aria-label="Shopping time"
+            value={shopping.time}
+            onChange={(event) => changeShopping({ ...shopping, time: event.target.value })}
+          />
         </div>
         <label className="row">
           <span className="spacer" />
