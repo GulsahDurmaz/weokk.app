@@ -874,3 +874,84 @@ select.value {
   position: static;
   flex: none;
 }
+
+/* --- Exercise (designs 17–21) --- */
+
+.tabs {
+  position: absolute;
+  left: 0;
+  right: 0;
+  display: flex;
+  justify-content: center;
+}
+
+.tabs.compare {
+  bottom: calc(env(safe-area-inset-bottom) + 64px);
+  gap: 24px;
+}
+
+.tabs.periods {
+  top: calc(var(--top) + 120px);
+  gap: 8px;
+}
+
+.tab {
+  height: 44px;
+  min-width: 44px;
+  padding: 0 4px;
+  font-size: 13px;
+  opacity: 0.4;
+}
+
+.tab.on {
+  font-weight: 600;
+  opacity: 1;
+}
+
+/* On the exercise page the "+" sits above the compare tabs. */
+.home .add {
+  bottom: calc(env(safe-area-inset-bottom) + 124px);
+}
+
+.sport-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 20px 8px;
+  margin-top: 28px;
+}
+
+.sport-circle {
+  flex: none;
+  width: 64px;
+  height: 64px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  border: 1.5px solid rgba(26, 26, 26, 0.35);
+}
+
+.sport-circle.filled {
+  border-color: var(--ink);
+  background: var(--ink);
+}
+
+.sport-name {
+  margin-top: 10px;
+  font-size: 12px;
+  line-height: 15px;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.rows.flush {
+  margin-top: 0;
+}
+
+.value.day {
+  width: 32px;
+}
+
+.setup-sport {
+  margin-top: -8px;
+}

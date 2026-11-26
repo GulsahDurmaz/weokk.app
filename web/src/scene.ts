@@ -76,8 +76,8 @@ const pressDepth = (r: number) => Math.max(0, (r - PRESS_FROM_RADIUS) * PRESS_PE
  * A growing circle pushes the others aside (off the edges if need be), never shrinks them.
  * `calm` is Reduce Motion: no bouncing, a jumping ball just rests in the air.
  */
-export function layout(poses: Pose[], time: number, width: number, lineY: number, calm: boolean) {
-  const total = poses.reduce((sum, pose) => sum + 2 * pose.r, 0) + GAP * (poses.length - 1);
+export function layout(poses: Pose[], time: number, width: number, lineY: number, calm: boolean, gap = GAP) {
+  const total = poses.reduce((sum, pose) => sum + 2 * pose.r, 0) + gap * (poses.length - 1);
   let x = (width - total) / 2;
   const dips: { cx: number; r: number; depth: number }[] = [];
 
@@ -107,7 +107,7 @@ export function layout(poses: Pose[], time: number, width: number, lineY: number
     if (depth > 0.3) dips.push({ cx, r, depth });
 
     const airborne = Math.min(1, height / (pose.lift + 1));
-    x += 2 * r + GAP;
+    x += 2 * r + gap;
     return {
       cx,
       cy,

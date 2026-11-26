@@ -3,7 +3,19 @@ import type {
   PublicKeyCredentialCreationOptionsJSON,
   PublicKeyCredentialRequestOptionsJSON,
 } from '@simplewebauthn/browser';
-import type { Circle, Food, InviteKind, ItemKind, ItemState, Me, MealPlan, ShoppingList } from '@weok/shared';
+import type {
+  Circle,
+  ExerciseSummary,
+  Food,
+  InviteKind,
+  ItemKind,
+  ItemState,
+  Me,
+  MealPlan,
+  ShoppingList,
+  SportStat,
+  StatsPeriod,
+} from '@weok/shared';
 
 export class ApiError extends Error {
   status: number;
@@ -102,6 +114,20 @@ export const api = {
     request('PATCH', `/api/meals/${id}`, changes),
 
   removeMeal: (id: string) => request('DELETE', `/api/meals/${id}`),
+
+  exercise: () => request<ExerciseSummary>('GET', '/api/exercise'),
+
+  /** Your own workouts by sport: this week, month or year. */
+  sportStats: (period: StatsPeriod) => request<{ sports: SportStat[] }>('GET', `/api/exercise/stats?period=${period}`),
+
+  addSport: (name: string) => request<{ id: string }>('POST', '/api/sports', { name }),
+
+  deleteSport: (id: string) => request('DELETE', `/api/sports/${id}`),
+
+  /** Logs a workout done today. */
+  logWorkout: (sportId: string) => request<{ id: string }>('POST', '/api/workouts', { sportId }),
+
+  deleteWorkout: (id: string) => request('DELETE', `/api/workouts/${id}`),
 
   /** An invite into the caller's own home. */
   createInvite: () => request<{ url: string; expiresAt: string }>('POST', '/api/invites'),

@@ -34,7 +34,7 @@ Sections: Meals (weekly meal plan, food collection, optional recipes), Shopping 
 3. Home screen + homeState (done)
 4. Shopping (done)
 5. Meals (done)
-6. Exercise
+6. Exercise (done)
 7. Events + iCloud ICS polling + our own ICS feed
 8. Web push + Sunday reset + reminders
 9. Deploy
@@ -87,6 +87,14 @@ Work on one milestone at a time, only when asked. Commit to git at the end of ev
 - "Needed for a meal" on shopping items is set only by `ingredientsToShopping()` (the card's button) and cleared when the item is bought.
 - Gestures: in lists, tap = the main action and hold = details or removal (`web/src/useLongPress.ts`). A planned meal's circle opens its card; its portion dots are tapped to eat or restore a portion.
 
+## Exercise
+
+- `server/src/exercise.ts` holds the rules and routes (`/api/exercise`, `/api/sports`, `/api/workouts`); `web/src/Exercise.tsx` is the page (designs 17–21).
+- Sports and workouts are **personal**: rows carry `member_id` and `home_id`. Every query goes through `homeScope` and additionally filters on the member for anything that reads details or writes. Other members only ever get counts (`exerciseSummary().others`).
+- Logging is always "today, done" with one of the person's own sports. `booked` workouts will come from the Sport calendar (milestone 7); repeating sports are not built yet.
+- `trackedWeek()` is the week the home circle is about (the coming week on Sunday) with its `daysLeft`; the exercise page itself always shows the current Monday–Sunday week.
+- `web/src/Horizon.tsx` draws balls on a horizon line for both the home screen and the exercise page. Callers pass target poses (`scene.ts`); the component eases, lays out and animates.
+
 ## Real-time sync
 
 - `GET /api/ws` (`@fastify/websocket`), authenticated by the session cookie; `server/src/live.ts` keeps one channel per home. **Every route that writes must call `publish(homeId, type, id, data)`** (defined in `routes.ts`): it broadcasts the event and then `home.state` with the new circles. Event types are the `LiveEvent` union in `shared/src/index.ts`; add new ones there.
@@ -97,8 +105,8 @@ Work on one milestone at a time, only when asked. Commit to git at the end of ev
 
 - **Exercise** is red when nothing is planned or done for the tracked week, or when fewer days are left (`daysLeft`) than workouts still missing; otherwise black, growing with done + booked.
 - **Rules:** `shared/src/homeState.ts` is the only place that decides a circle's `size` (0–1), `state` (`empty`/`sinking`/`normal`/`pressing`/`jumping`) and `lift`. It is pure: no clock, no I/O. Every threshold is in `shared/src/constants.ts`. `shared/src/scenarios.ts` holds the inputs for design screens 01–07; the tests and the dev panel both use them.
-- **Server:** `GET /api/home` returns `homeState(homeInput(scope))`. `server/src/home.ts` builds the input in the home's time zone (`homes.timezone`). A section's field stays `null` (drawn as an empty ring) until its milestone fills it in there: exercise (6), events (7). Shopping and meals are live: each is `null` only while the home has never had any data for it.
-- **Drawing:** the client only draws. `web/src/scene.ts` (geometry, dips, bounce; ported from design screen 08) and `web/src/Home.tsx` (SVG, easing loop, Reduce Motion). Pixel radii per section live in `scene.ts`, not in `homeState`.
+- **Server:** `GET /api/home` returns `homeState(homeInput(scope))`. `server/src/home.ts` builds the input in the home's time zone (`homes.timezone`). Events stay `null` (an empty ring) until milestone 7 fills them in there. Shopping, meals and exercise are live: each is `null` only while the home has never had any data for it.
+- **Drawing:** the client only draws. `web/src/scene.ts` (geometry, dips, bounce; ported from design screen 08), `web/src/Horizon.tsx` (SVG, easing loop, Reduce Motion) and `web/src/Home.tsx` (the screen). Pixel radii per section live in `scene.ts`, not in `homeState`.
 - **Dev panel:** `web/src/DevPanel.tsx` fakes the sections' data and is loaded only when `import.meta.env.DEV`; it must never appear in a production build.
 - **Header:** the date (top left) will open the calendar; holding it for half a second opens settings — the only way in until the calendar page (milestone 7) gets its gear icon. The partner-initial badge (top right) is only for unread partner updates and does not exist until updates do.
 - **IDs** are UUIDs in every table: TEXT primary keys from `crypto.randomUUID()`. Never rely on id order; use `rowid` or `created_at` for "oldest first".

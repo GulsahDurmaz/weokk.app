@@ -12,7 +12,7 @@ const DEFAULT_TARGET = 4;
 /**
  * Setup, opened from an invite link (designs 27–28):
  * 1 you and your home, then the passkey and the recovery code, 2 weekly target.
- * Sports (rest of 28) and calendar links (29) join with milestones 6 and 7.
+ * Repeating sports (rest of 28) and calendar links (29) join with milestone 7.
  */
 export function Invite({ onDone }: { onDone: () => void }) {
   // The token lives in the URL fragment, so the browser itself never sends it to a server.
@@ -27,6 +27,21 @@ export function Invite({ onDone }: { onDone: () => void }) {
   const [error, setError] = useState('');
   const [recoveryCode, setRecoveryCode] = useState('');
   const link = useInviteLink();
+  const [sports, setSports] = useState<string[]>([]);
+  const [sport, setSport] = useState('');
+
+  async function addSport(event: FormEvent) {
+    event.preventDefault();
+    const name = sport.trim();
+    if (!name) return;
+    setSport('');
+    try {
+      await api.addSport(name);
+      setSports((current) => (current.includes(name) ? current : [...current, name]));
+    } catch (caught) {
+      setError(errorMessage(caught));
+    }
+  }
 
   useEffect(() => {
     api.checkInvite(token).then(
@@ -74,6 +89,23 @@ export function Invite({ onDone }: { onDone: () => void }) {
   if (step === 'target') {
     return (
       <main className="screen">
+        <span className="label">Your sports</span>
+        {sports.length > 0 && (
+          <div className="item-grid">
+            {sports.map((name) => (
+              <span key={name} className="item">
+                <span className="item-circle filled" />
+                <span className="item-name">{name}</span>
+              </span>
+            ))}
+          </div>
+        )}
+        <form className="sheet-row setup-sport" onSubmit={addSport}>
+          <input aria-label="Sport" placeholder="Pilates, Yoga …" value={sport} onChange={(event) => setSport(event.target.value)} maxLength={24} />
+          <button className="ring" aria-label="Add a sport">
+            <Icon name="plus" size={18} />
+          </button>
+        </form>
         <span className="label">Days a week</span>
         <div className="stepper-row">
           <span className="dot small">{initial}</span>

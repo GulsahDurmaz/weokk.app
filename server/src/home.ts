@@ -1,4 +1,5 @@
 import type { HomeInput } from '@weok/shared';
+import { exerciseInput } from './exercise.ts';
 import { shoppingInput } from './items.ts';
 import { mealsInput } from './meals.ts';
 import type { HomeScope } from './scope.ts';
@@ -12,8 +13,7 @@ export function localNow(timeZone: string, date = new Date()): HomeInput['now'] 
 
 /**
  * Gathers what homeState needs for one home. A section is null ("no data at all", drawn
- * as an empty ring) until its milestone adds the tables: exercise (6), events (7). Each
- * of them fills in its own field here.
+ * as an empty ring) until its milestone adds the tables: events (7).
  */
 export function homeInput(scope: HomeScope, date = new Date()): HomeInput {
   const home = scope.get<{ timezone: string }>('SELECT timezone FROM homes WHERE id = :home_id');
@@ -22,7 +22,7 @@ export function homeInput(scope: HomeScope, date = new Date()): HomeInput {
     now,
     meals: mealsInput(scope, date),
     shopping: shoppingInput(scope, now),
-    exercise: null,
+    exercise: exerciseInput(scope, date),
     events: null,
   };
 }

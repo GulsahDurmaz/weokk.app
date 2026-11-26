@@ -87,6 +87,44 @@ export interface MealPlan {
   foods: Food[];
 }
 
+/** A sport a person does. Sports are personal: each person creates their own. */
+export interface Sport {
+  id: string;
+  name: string;
+}
+
+/** A workout that was done: a day and a sport, no duration. */
+export interface Workout {
+  id: string;
+  date: string;
+  sport: string | null;
+}
+
+/**
+ * Response of GET /api/exercise. A person sees their own sports and workouts; of the
+ * others in the home only the counts, for comparison.
+ */
+export interface ExerciseSummary {
+  me: {
+    id: string;
+    initial: string;
+    target: number | null;
+    thisWeek: number;
+    lastWeek: number;
+    sports: Sport[];
+    /** This week's workouts, oldest first. */
+    workouts: Workout[];
+  };
+  others: { id: string; initial: string; target: number | null; thisWeek: number }[];
+}
+
+/** W: this week, M: this month, Y: this year. */
+export type StatsPeriod = 'W' | 'M' | 'Y';
+export interface SportStat {
+  name: string;
+  count: number;
+}
+
 /**
  * Sent over the WebSocket (GET /api/ws) to everyone in a home after each write there.
  * `home.state` follows every other event and carries the resulting home-screen circles.
@@ -105,6 +143,10 @@ export type LiveEvent =
         | 'meal.updated'
         | 'meal.eaten'
         | 'meal.removed'
+        | 'sport.created'
+        | 'sport.deleted'
+        | 'workout.created'
+        | 'workout.deleted'
         | 'home.updated'
         | 'member.updated';
       id: string;

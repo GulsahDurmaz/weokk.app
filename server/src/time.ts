@@ -59,3 +59,21 @@ export function minutesUntil(weeklyTime: string, now: { weekday: number; minutes
   const current = (now.weekday - 1) * 24 * 60 + now.minutes;
   return (target - current + MINUTES_PER_WEEK) % MINUTES_PER_WEEK;
 }
+
+/** Today's date in the zone, YYYY-MM-DD. */
+export function localDate(timeZone: string, date = new Date()): string {
+  const now = zonedTime(timeZone, date);
+  return new Date(Date.UTC(now.year, now.month - 1, now.day)).toISOString().slice(0, 10);
+}
+
+/** A YYYY-MM-DD date some days later (or earlier). */
+export function addDays(day: string, days: number): string {
+  const date = new Date(`${day}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+}
+
+/** The Monday of the current week in the zone, YYYY-MM-DD. */
+export function weekStartDate(timeZone: string, date = new Date()): string {
+  return addDays(localDate(timeZone, date), 1 - zonedTime(timeZone, date).weekday);
+}

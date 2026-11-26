@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { Me } from '@weok/shared';
 import { api } from './api.ts';
+import { Exercise } from './Exercise.tsx';
 import { Home } from './Home.tsx';
 import { Invite } from './Invite.tsx';
 import { Meals } from './Meals.tsx';
@@ -31,5 +32,6 @@ export function App() {
   if (path === '/settings') return <Settings me={me} onChanged={refresh} onSignedOut={enter} />;
   if (path === '/shopping') return <Shopping />;
   if (path === '/meals') return <Meals />;
+  if (path === '/exercise') return <Exercise />;
   return <Home />;
 }
