@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Calendar – week</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#1A1A1A}a:hover{color:#000}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #EEEBE4; color: #1A1A1A; font-family: -apple-system, system-ui, sans-serif; position: relative; overflow: hidden">
+  <button aria-label="Back" style="position: absolute; left: 16px; top: 56px; width: 44px; height: 44px; border: none; background: none; padding: 0; cursor: pointer; display: flex; align-items: center; justify-content: center">
+    <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1A1A1A" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"></path></svg>
+  </button>
+  <div role="tablist" aria-label="View" style="position: absolute; right: 16px; top: 56px; display: flex; gap: 0">
+    <button role="tab" aria-selected="true" style="width: 44px; height: 44px; border: none; background: none; padding: 0; font: inherit; font-size: 13px; font-weight: 600; color: #1A1A1A; cursor: pointer">W</button>
+    <button role="tab" aria-selected="false" style="width: 44px; height: 44px; border: none; background: none; padding: 0; font: inherit; font-size: 13px; opacity: 0.4; color: #1A1A1A; cursor: pointer">M</button>
+    <button role="tab" aria-selected="false" style="width: 44px; height: 44px; border: none; background: none; padding: 0; font: inherit; font-size: 13px; opacity: 0.4; color: #1A1A1A; cursor: pointer">L</button>
+  </div>
+  <div style="position: absolute; left: 0; right: 0; top: 116px; display: flex; justify-content: center; gap: 40px">
+    <div role="img" aria-label="G: 4 of 4 workouts planned" style="display: flex; align-items: center; gap: 6px"><span style="font-size: 10px; line-height: 1; font-weight: 600; letter-spacing: 0.02em; color: #1A1A1A">G</span><span style="width: 4px"></span><span style="width: 8px; height: 8px; border-radius: 50%; background: #1A1A1A"></span><span style="width: 8px; height: 8px; border-radius: 50%; background: #1A1A1A"></span><span style="width: 8px; height: 8px; border-radius: 50%; background: #1A1A1A"></span><span style="width: 8px; height: 8px; border-radius: 50%; background: #1A1A1A"></span></div>
+    <div role="img" aria-label="E: 2 of 4 workouts planned" style="display: flex; align-items: center; gap: 6px"><span style="font-size: 10px; line-height: 1; font-weight: 600; letter-spacing: 0.02em; color: #1A1A1A">E</span><span style="width: 4px"></span><span style="width: 8px; height: 8px; border-radius: 50%; background: #1A1A1A"></span><span style="width: 8px; height: 8px; border-radius: 50%; background: #1A1A1A"></span><span style="width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid #D7261E; box-sizing: border-box"></span><span style="width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid #D7261E; box-sizing: border-box"></span></div>
+  </div>
+  <div style="position: absolute; left: 24px; right: 24px; top: 156px; display: flex; flex-direction: column">
+    <div style="display: flex; align-items: flex-start; gap: 16px; padding: 14px 0; border-bottom: 1px solid rgba(26,26,26,0.08); min-height: 44px; box-sizing: border-box">
+      <div style="width: 32px; display: flex; flex-direction: column; align-items: center; flex: none">
+        <span style="font-size: 11px; line-height: 14px; opacity: 0.5">M</span>
+        <span style="margin-top: 2px; width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 15px; font-variant-numeric: tabular-nums; ">23</span>
+      </div>
+      <div style="flex: 1; display: flex; flex-direction: column; gap: 8px; padding-top: 18px">
+      </div>
+      <div style="display: flex; gap: 6px; padding-top: 24px"><span style="font-size: 10px; line-height: 1; font-weight: 600; letter-spacing: 0.02em">G</span><span style="font-size: 10px; line-height: 1; font-weight: 600; letter-spacing: 0.02em">E</span></div>
+    </div>
+    <div style="display: flex; align-items: flex-start; gap: 16px; padding: 14px 0; border-bottom: 1px solid rgba(26,26,26,0.08); min-height: 44px; box-sizing: border-box">
+      <div style="width: 32px; display: flex; flex-direction: column; align-items: center; flex: none">
+        <span style="font-size: 11px; line-height: 14px; opacity: 0.5">T</span>
+        <span style="margin-top: 2px; width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 15px; font-variant-numeric: tabular-nums; ">24</span>
+      </div>
+      <div style="flex: 1; display: flex; flex-direction: column; gap: 8px; padding-top: 18px">
+      </div>
+      <div style="display: flex; gap: 6px; padding-top: 24px"><span style="font-size: 10px; line-height: 1; font-weight: 600; letter-spacing: 0.02em">E</span></div>
+    </div>
+    <div style="display: flex; align-items: flex-start; gap: 16px; padding: 14px 0; border-bottom: 1px solid rgba(26,26,26,0.08); min-height: 44px; box-sizing: border-box">
+      <div style="width: 32px; display: flex; flex-direction: column; align-items: center; flex: none">
+        <span style="font-size: 11px; line-height: 14px; opacity: 0.5">W</span>
+        <span style="margin-top: 2px; width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 15px; font-variant-numeric: tabular-nums; ">25</span>
+      </div>
+      <div style="flex: 1; display: flex; flex-direction: column; gap: 8px; padding-top: 18px">
+      </div>
+      <div style="display: flex; gap: 6px; padding-top: 24px"><span style="font-size: 10px; line-height: 1; font-weight: 600; letter-spacing: 0.02em">G</span></div>
+    </div>
+    <div style="display: flex; align-items: flex-start; gap: 16px; padding: 14px 0; border-bottom: 1px solid rgba(26,26,26,0.08); min-height: 44px; box-sizing: border-box">
+      <div style="width: 32px; display: flex; flex-direction: column; align-items: center; flex: none">
+        <span style="font-size: 11px; line-height: 14px; font-weight: 600">T</span>
+        <span style="margin-top: 2px; width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 15px; font-variant-numeric: tabular-nums; border: 1.5px solid #1A1A1A; box-sizing: border-box; font-weight: 600">26</span>
+      </div>
+      <div style="flex: 1; display: flex; flex-direction: column; gap: 8px; padding-top: 18px">
+      <span style="display: flex; align-items: center; gap: 8px"><span style="width: 12px; height: 12px; border-radius: 50%; border: 1.5px solid #1A1A1A; box-sizing: border-box; flex: none"></span><span style="font-size: 14px">Pilates</span><span style="font-size: 12px; opacity: 0.5">18:30</span><span style="font-size: 10px; line-height: 1; font-weight: 600; letter-spacing: 0.02em; margin-left: 2px">G</span></span>
+      </div>
+      <div style="display: flex; gap: 6px; padding-top: 24px"></div>
+    </div>
+    <div style="display: flex; align-items: flex-start; gap: 16px; padding: 14px 0; border-bottom: 1px solid rgba(26,26,26,0.08); min-height: 44px; box-sizing: border-box">
+      <div style="width: 32px; display: flex; flex-direction: column; align-items: center; flex: none">
+        <span style="font-size: 11px; line-height: 14px; opacity: 0.5">F</span>
+        <span style="margin-top: 2px; width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 15px; font-variant-numeric: tabular-nums; ">27</span>
+      </div>
+      <div style="flex: 1; display: flex; flex-direction: column; gap: 8px; padding-top: 18px">
+      <span style="display: flex; align-items: center; gap: 8px"><span style="width: 12px; height: 12px; border-radius: 50%; border: 1.5px solid #1A1A1A; box-sizing: border-box; flex: none"></span><span style="font-size: 14px">Beat81</span><span style="font-size: 12px; opacity: 0.5">07:00</span><span style="font-size: 10px; line-height: 1; font-weight: 600; letter-spacing: 0.02em; margin-left: 2px">G</span></span>
+      <span style="display: flex; align-items: center; gap: 8px"><span style="width: 12px; height: 12px; border-radius: 50%; background: #1A1A1A; flex: none"></span><span style="font-size: 14px">Mia’s birthday</span></span>
+      </div>
+      <div style="display: flex; gap: 6px; padding-top: 24px"></div>
+    </div>
+    <div style="display: flex; align-items: flex-start; gap: 16px; padding: 14px 0; border-bottom: 1px solid rgba(26,26,26,0.08); min-height: 44px; box-sizing: border-box">
+      <div style="width: 32px; display: flex; flex-direction: column; align-items: center; flex: none">
+        <span style="font-size: 11px; line-height: 14px; opacity: 0.5">S</span>
+        <span style="margin-top: 2px; width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 15px; font-variant-numeric: tabular-nums; ">28</span>
+      </div>
+      <div style="flex: 1; display: flex; flex-direction: column; gap: 8px; padding-top: 18px">
+      <span style="display: flex; align-items: center; gap: 8px"><span style="width: 12px; height: 12px; border-radius: 50%; border: 1.5px solid #1A1A1A; box-sizing: border-box; flex: none"></span><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#1A1A1A" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9h18l-2 11H5z"></path><path d="M8 9l3-5M16 9l-3-5"></path></svg><span style="font-size: 12px; opacity: 0.5">10:00</span></span>
+      <span style="display: flex; align-items: center; gap: 8px"><span style="width: 12px; height: 12px; border-radius: 50%; background: #1A1A1A; flex: none"></span><span style="font-size: 14px">Housewarming</span><span style="font-size: 12px; opacity: 0.5">19:00</span></span>
+      </div>
+      <div style="display: flex; gap: 6px; padding-top: 24px"></div>
+    </div>
+    <div style="display: flex; align-items: flex-start; gap: 16px; padding: 14px 0; border-bottom: 1px solid rgba(26,26,26,0.08); min-height: 44px; box-sizing: border-box">
+      <div style="width: 32px; display: flex; flex-direction: column; align-items: center; flex: none">
+        <span style="font-size: 11px; line-height: 14px; opacity: 0.5">S</span>
+        <span style="margin-top: 2px; width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 15px; font-variant-numeric: tabular-nums; ">29</span>
+      </div>
+      <div style="flex: 1; display: flex; flex-direction: column; gap: 8px; padding-top: 18px">
+      <span style="display: flex; align-items: center; gap: 8px"><span style="width: 12px; height: 12px; border-radius: 50%; border: 1.5px solid #1A1A1A; box-sizing: border-box; flex: none"></span><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#1A1A1A" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11h18a9 9 0 0 1-18 0z"></path><path d="M8 7c0-1 1-1 1-2.5M12 7c0-1 1-1 1-2.5M16 7c0-1 1-1 1-2.5"></path></svg><span style="font-size: 12px; opacity: 0.5">15:00</span></span>
+      <span style="font-size: 12px; opacity: 0.5; padding-left: 20px">Chili · Lentil soup · Chicken curry</span>
+      </div>
+      <div style="display: flex; gap: 6px; padding-top: 24px"></div>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

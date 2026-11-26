@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Exercise</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#1A1A1A}a:hover{color:#000}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #EEEBE4; color: #1A1A1A; font-family: -apple-system, system-ui, sans-serif; position: relative; overflow: hidden">
+  <button aria-label="Back" style="position: absolute; left: 16px; top: 56px; width: 44px; height: 44px; border: none; background: none; padding: 0; cursor: pointer; display: flex; align-items: center; justify-content: center">
+    <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1A1A1A" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"></path></svg>
+  </button>
+  <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1A1A1A" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="position: absolute; right: 27px; top: 67px; opacity: 0.5"><path d="M6.5 6v12M17.5 6v12M3.5 9v6M20.5 9v6M6.5 12h11"></path></svg>
+
+  <svg aria-hidden="true" width="390" height="40" viewBox="0 0 390 40" style="position: absolute; left: 0; top: 470px"><path d="M0 10H186C214 10 222 26 263 26C304 26 312 10 340 10H390" fill="none" stroke="#1A1A1A" stroke-opacity="0.2" stroke-width="1"></path></svg>
+  <button aria-label="G: 2 this week – tap to log" style="position: absolute; left: 61px; top: 392px; width: 88px; height: 88px; border-radius: 50%; border: none; padding: 0; background: #1A1A1A; color: #EEEBE4; display: flex; align-items: center; justify-content: center; font: inherit; font-size: 28px; font-weight: 300; font-variant-numeric: tabular-nums; cursor: pointer">2</button>
+  <div role="img" aria-label="Emre: 3 this week" style="position: absolute; left: 197px; top: 364px; width: 132px; height: 132px; border-radius: 50%; background: #1A1A1A; color: #EEEBE4; display: flex; align-items: center; justify-content: center; font-size: 32px; font-weight: 300; font-variant-numeric: tabular-nums">3</div>
+  <div aria-hidden="true" style="position: absolute; left: 61px; top: 498px; width: 88px; display: flex; justify-content: center"><span aria-label="G" style="font-size: 10px; line-height: 1; font-weight: 600; letter-spacing: 0.02em; color: #1A1A1A">G</span></div>
+  <div aria-hidden="true" style="position: absolute; left: 197px; top: 514px; width: 132px; display: flex; justify-content: center"><span aria-label="Emre" style="font-size: 10px; line-height: 1; font-weight: 600; letter-spacing: 0.02em; color: #1A1A1A">E</span></div>
+
+  <div role="tablist" aria-label="Compare with" style="position: absolute; left: 0; right: 0; bottom: 64px; display: flex; justify-content: center; gap: 24px">
+    <button role="tab" aria-selected="true" style="height: 44px; border: none; background: none; padding: 0 4px; font: inherit; font-size: 13px; font-weight: 600; color: #1A1A1A; cursor: pointer">Emre</button>
+    <button role="tab" aria-selected="false" style="height: 44px; border: none; background: none; padding: 0 4px; font: inherit; font-size: 13px; color: #1A1A1A; opacity: 0.4; cursor: pointer">Last week</button>
+    <button role="tab" aria-selected="false" style="height: 44px; border: none; background: none; padding: 0 4px; font: inherit; font-size: 13px; color: #1A1A1A; opacity: 0.4; cursor: pointer">Sports</button>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

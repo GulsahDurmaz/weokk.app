@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Setup – calendars</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#1A1A1A}a:hover{color:#000}
+input::placeholder{color:rgba(26,26,26,0.35)}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #EEEBE4; color: #1A1A1A; font-family: -apple-system, system-ui, sans-serif; position: relative; overflow: hidden">
+  <button aria-label="Back" style="position: absolute; left: 16px; top: 56px; width: 44px; height: 44px; border: none; background: none; padding: 0; cursor: pointer; display: flex; align-items: center; justify-content: center">
+    <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1A1A1A" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"></path></svg>
+  </button>
+  <label for="cal1" style="position: absolute; left: 24px; top: 140px; font-size: 12px; opacity: 0.5">Sport calendar link</label>
+  <input id="cal1" placeholder="webcal://…" style="position: absolute; left: 24px; right: 24px; top: 160px; height: 44px; border: none; border-bottom: 1px solid rgba(26,26,26,0.25); background: none; font: inherit; font-size: 14px; color: #1A1A1A; padding: 0; outline: none">
+  <label for="cal2" style="position: absolute; left: 24px; top: 230px; font-size: 12px; opacity: 0.5">Us calendar link</label>
+  <input id="cal2" placeholder="webcal://…" style="position: absolute; left: 24px; right: 24px; top: 250px; height: 44px; border: none; border-bottom: 1px solid rgba(26,26,26,0.25); background: none; font: inherit; font-size: 14px; color: #1A1A1A; padding: 0; outline: none">
+  <p style="position: absolute; left: 24px; right: 24px; top: 320px; margin: 0; font-size: 12px; line-height: 18px; opacity: 0.55">In iPhone Calendar, open the calendar’s info, turn on Public Calendar and copy its link. Both are optional.</p>
+  <button style="position: absolute; left: 24px; top: 392px; height: 44px; padding: 0 18px; border-radius: 22px; border: 1px solid rgba(26,26,26,0.25); background: none; font: inherit; font-size: 14px; color: #1A1A1A; cursor: pointer">Add this app’s calendar to iPhone</button>
+  <span style="position: absolute; left: 24px; bottom: 74px; font-size: 12px; opacity: 0.5; font-variant-numeric: tabular-nums">3 / 3</span>
+  <button aria-label="Done" style="position: absolute; right: 24px; bottom: 56px; width: 56px; height: 56px; border-radius: 50%; border: none; background: #1A1A1A; padding: 0; cursor: pointer; display: flex; align-items: center; justify-content: center">
+    <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#EEEBE4" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>
+  </button>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

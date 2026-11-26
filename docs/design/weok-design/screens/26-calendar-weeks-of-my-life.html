@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Calendar – weeks of my life</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#1A1A1A}a:hover{color:#000}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #EEEBE4; color: #1A1A1A; font-family: -apple-system, system-ui, sans-serif; position: relative; overflow: hidden">
+  <button aria-label="Back" style="position: absolute; left: 16px; top: 56px; width: 44px; height: 44px; border: none; background: none; padding: 0; cursor: pointer; display: flex; align-items: center; justify-content: center">
+    <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1A1A1A" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"></path></svg>
+  </button>
+  <div role="tablist" aria-label="View" style="position: absolute; right: 16px; top: 56px; display: flex">
+    <button role="tab" aria-selected="false" style="width: 44px; height: 44px; border: none; background: none; padding: 0; font: inherit; font-size: 13px; opacity: 0.4; color: #1A1A1A; cursor: pointer">W</button>
+    <button role="tab" aria-selected="false" style="width: 44px; height: 44px; border: none; background: none; padding: 0; font: inherit; font-size: 13px; opacity: 0.4; color: #1A1A1A; cursor: pointer">M</button>
+    <button role="tab" aria-selected="true" style="width: 44px; height: 44px; border: none; background: none; padding: 0; font: inherit; font-size: 13px; font-weight: 600; color: #1A1A1A; cursor: pointer">L</button>
+  </div>
+  <span style="position: absolute; left: 24px; top: 104px; font-size: 28px; line-height: 32px; font-weight: 300; font-variant-numeric: tabular-nums">1,742</span>
+  <span style="position: absolute; left: 128px; top: 116px; display: flex; align-items: center; gap: 8px">
+    <span aria-hidden="true" style="width: 5px; height: 5px; border-radius: 50%; background: #1A1A1A"></span>
+    <span style="font-size: 14px; font-variant-numeric: tabular-nums">312</span>
+  </span>
+  <svg role="img" aria-label="100 years of weeks, one dot per week; 1,742 weeks lived, the last 312 together with Emre shown in black; weeks before in dark grey" width="342" height="657.69" viewBox="0 0 342 657.69" style="position: absolute; left: 24px; top: 150px">
+    <defs>
+      <pattern id="past" width="6.5769" height="6.5769" patternUnits="userSpaceOnUse"><circle cx="3.2885" cy="3.2885" r="2.1" fill="#5A5853"></circle></pattern>
+      <pattern id="future" width="6.5769" height="6.5769" patternUnits="userSpaceOnUse"><circle cx="3.2885" cy="3.2885" r="2.1" fill="#1A1A1A" fill-opacity="0.14"></circle></pattern>
+      <pattern id="together" width="6.5769" height="6.5769" patternUnits="userSpaceOnUse"><circle cx="3.2885" cy="3.2885" r="2.1" fill="#1A1A1A"></circle></pattern>
+    </defs>
+    <rect x="0" y="0" width="342" height="657.69" fill="url(#future)"></rect>
+    <rect x="0" y="0" width="342" height="177.5769" fill="url(#past)"></rect>
+    <rect x="0" y="177.5769" width="171.0000" height="6.5769" fill="url(#past)"></rect>
+    <rect x="171.0000" y="177.5769" width="171.0000" height="6.5769" fill="#EEEBE4"></rect>
+    <rect x="0" y="184.1538" width="342" height="32.8846" fill="#EEEBE4"></rect>
+    <rect x="0" y="217.0385" width="177.5769" height="6.5769" fill="#EEEBE4"></rect>
+    <rect x="171.0000" y="177.5769" width="171.0000" height="6.5769" fill="url(#together)"></rect>
+    <rect x="0" y="184.1538" width="342" height="32.8846" fill="url(#together)"></rect>
+    <rect x="0" y="217.0385" width="177.5769" height="6.5769" fill="url(#together)"></rect>
+    <circle cx="174.288" cy="220.327" r="3.6" fill="none" stroke="#1A1A1A" stroke-width="1"></circle>
+  </svg>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

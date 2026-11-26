@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Shopping – bought this week</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#1A1A1A}a:hover{color:#000}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #EEEBE4; color: #1A1A1A; font-family: -apple-system, system-ui, sans-serif; position: relative; overflow: hidden">
+
+  <button aria-label="Back" style="position: absolute; left: 16px; top: 56px; width: 44px; height: 44px; border: none; background: none; padding: 0; cursor: pointer; display: flex; align-items: center; justify-content: center">
+    <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1A1A1A" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"></path></svg>
+  </button>
+  <button aria-label="Bought this week" aria-pressed="true" style="position: absolute; right: 16px; top: 56px; width: 44px; height: 44px; border-radius: 50%; border: none; background: #1A1A1A; padding: 0; cursor: pointer; display: flex; align-items: center; justify-content: center">
+    <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#EEEBE4" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9h18l-2 11H5z"></path><path d="M8 9l3-5M16 9l-3-5"></path></svg>
+  </button>
+
+  <div role="list" aria-label="Bought this week" style="position: absolute; left: 24px; right: 24px; top: 176px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 28px 8px">
+    <div role="listitem" aria-label="Batteries, bought by G" style="display: flex; flex-direction: column; align-items: center">
+      <span style="width: 56px; height: 56px; border-radius: 50%; background: #1A1A1A"></span>
+      <span style="margin-top: 10px; font-size: 11px; line-height: 14px; text-align: center">Batteries</span>
+      <span aria-hidden="true" style="margin-top: 6px; height: 14px; display: flex; align-items: center"><span aria-label="G" style="font-size: 10px; line-height: 1; font-weight: 600; letter-spacing: 0.02em; color: #1A1A1A">G</span></span>
+    </div>
+    <div role="listitem" aria-label="Milk, bought by Emre" style="display: flex; flex-direction: column; align-items: center">
+      <span style="width: 56px; height: 56px; border-radius: 50%; background: #1A1A1A"></span>
+      <span style="margin-top: 10px; font-size: 11px; line-height: 14px; text-align: center">Milk</span>
+      <span aria-hidden="true" style="margin-top: 6px; height: 14px; display: flex; align-items: center"><span aria-label="Emre" style="font-size: 10px; line-height: 1; font-weight: 600; letter-spacing: 0.02em; color: #1A1A1A">E</span></span>
+    </div>
+    <div role="listitem" aria-label="Coffee, bought by G" style="display: flex; flex-direction: column; align-items: center">
+      <span style="width: 56px; height: 56px; border-radius: 50%; background: #1A1A1A"></span>
+      <span style="margin-top: 10px; font-size: 11px; line-height: 14px; text-align: center">Coffee</span>
+      <span aria-hidden="true" style="margin-top: 6px; height: 14px; display: flex; align-items: center"><span aria-label="G" style="font-size: 10px; line-height: 1; font-weight: 600; letter-spacing: 0.02em; color: #1A1A1A">G</span></span>
+    </div>
+    <div role="listitem" aria-label="Yogurt, bought by Emre" style="display: flex; flex-direction: column; align-items: center">
+      <span style="width: 56px; height: 56px; border-radius: 50%; background: #1A1A1A"></span>
+      <span style="margin-top: 10px; font-size: 11px; line-height: 14px; text-align: center">Yogurt</span>
+      <span aria-hidden="true" style="margin-top: 6px; height: 14px; display: flex; align-items: center"><span aria-label="Emre" style="font-size: 10px; line-height: 1; font-weight: 600; letter-spacing: 0.02em; color: #1A1A1A">E</span></span>
+    </div>
+    <div role="listitem" aria-label="Butter, bought by G" style="display: flex; flex-direction: column; align-items: center">
+      <span style="width: 56px; height: 56px; border-radius: 50%; background: #1A1A1A"></span>
+      <span style="margin-top: 10px; font-size: 11px; line-height: 14px; text-align: center">Butter</span>
+      <span aria-hidden="true" style="margin-top: 6px; height: 14px; display: flex; align-items: center"><span aria-label="G" style="font-size: 10px; line-height: 1; font-weight: 600; letter-spacing: 0.02em; color: #1A1A1A">G</span></span>
+    </div>
+    <div role="listitem" aria-label="Olive oil, bought by Emre" style="display: flex; flex-direction: column; align-items: center">
+      <span style="width: 56px; height: 56px; border-radius: 50%; background: #1A1A1A"></span>
+      <span style="margin-top: 10px; font-size: 11px; line-height: 14px; text-align: center">Olive oil</span>
+      <span aria-hidden="true" style="margin-top: 6px; height: 14px; display: flex; align-items: center"><span aria-label="Emre" style="font-size: 10px; line-height: 1; font-weight: 600; letter-spacing: 0.02em; color: #1A1A1A">E</span></span>
+    </div>
+    <div role="listitem" aria-label="Chicken thighs, bought by G" style="display: flex; flex-direction: column; align-items: center">
+      <span style="width: 56px; height: 56px; border-radius: 50%; background: #1A1A1A"></span>
+      <span style="margin-top: 10px; font-size: 11px; line-height: 14px; text-align: center">Chicken thighs</span>
+      <span aria-hidden="true" style="margin-top: 6px; height: 14px; display: flex; align-items: center"><span aria-label="G" style="font-size: 10px; line-height: 1; font-weight: 600; letter-spacing: 0.02em; color: #1A1A1A">G</span></span>
+    </div>
+    <div role="listitem" aria-label="Coconut milk, bought by Emre" style="display: flex; flex-direction: column; align-items: center">
+      <span style="width: 56px; height: 56px; border-radius: 50%; background: #1A1A1A"></span>
+      <span style="margin-top: 10px; font-size: 11px; line-height: 14px; text-align: center">Coconut milk</span>
+      <span aria-hidden="true" style="margin-top: 6px; height: 14px; display: flex; align-items: center"><span aria-label="Emre" style="font-size: 10px; line-height: 1; font-weight: 600; letter-spacing: 0.02em; color: #1A1A1A">E</span></span>
+    </div>
+    <div role="listitem" aria-label="Tomatoes, bought by Emre" style="display: flex; flex-direction: column; align-items: center">
+      <span style="width: 56px; height: 56px; border-radius: 50%; background: #1A1A1A"></span>
+      <span style="margin-top: 10px; font-size: 11px; line-height: 14px; text-align: center">Tomatoes</span>
+      <span aria-hidden="true" style="margin-top: 6px; height: 14px; display: flex; align-items: center"><span aria-label="Emre" style="font-size: 10px; line-height: 1; font-weight: 600; letter-spacing: 0.02em; color: #1A1A1A">E</span></span>
+    </div>
+  </div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

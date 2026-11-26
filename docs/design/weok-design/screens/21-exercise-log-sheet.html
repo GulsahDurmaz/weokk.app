@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Exercise – log today</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#1A1A1A}a:hover{color:#000}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #EEEBE4; color: #1A1A1A; font-family: -apple-system, system-ui, sans-serif; position: relative; overflow: hidden">
+  <button aria-label="Back" style="position: absolute; left: 16px; top: 56px; width: 44px; height: 44px; border: none; background: none; padding: 0; cursor: pointer; display: flex; align-items: center; justify-content: center">
+    <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1A1A1A" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"></path></svg>
+  </button>
+  <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1A1A1A" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="position: absolute; right: 27px; top: 67px; opacity: 0.5"><path d="M6.5 6v12M17.5 6v12M3.5 9v6M20.5 9v6M6.5 12h11"></path></svg>
+
+  <div aria-hidden="true">
+  <div aria-hidden="true" style="position: absolute; left: 0; right: 0; top: 480px; height: 1px; background: #1A1A1A; opacity: 0.12"></div>
+  <div style="position: absolute; left: 0; right: 0; top: 280px; height: 200px; display: flex; justify-content: center; align-items: flex-end; gap: 48px">
+    <button aria-label="G: 2 this week – tap to log" style="width: 108px; height: 108px; border-radius: 50%; border: none; padding: 0; background: #1A1A1A; color: #EEEBE4; display: flex; align-items: center; justify-content: center; font: inherit; font-size: 32px; font-weight: 300; font-variant-numeric: tabular-nums; cursor: pointer">2</button>
+    <div role="img" aria-label="Emre: 2 this week" style="width: 108px; height: 108px; border-radius: 50%; background: #1A1A1A; color: #EEEBE4; display: flex; align-items: center; justify-content: center; font-size: 32px; font-weight: 300; font-variant-numeric: tabular-nums">2</div>
+  </div>
+  <div aria-hidden="true" style="position: absolute; left: 0; right: 0; top: 494px; display: flex; justify-content: center; gap: 48px">
+    <span style="width: 108px; display: flex; justify-content: center"><span aria-label="G" style="font-size: 10px; line-height: 1; font-weight: 600; letter-spacing: 0.02em; color: #1A1A1A">G</span></span>
+    <span style="width: 108px; display: flex; justify-content: center"><span aria-label="Emre" style="font-size: 10px; line-height: 1; font-weight: 600; letter-spacing: 0.02em; color: #1A1A1A">E</span></span>
+  </div>
+
+  </div>
+  <div aria-hidden="true" style="position: absolute; inset: 0; background: rgba(26,26,26,0.28)"></div>
+
+  <div role="dialog" aria-label="Log today's workout" style="position: absolute; left: 0; right: 0; bottom: 0; height: 280px; background: #F7F5F0; border-radius: 28px 28px 0 0; box-sizing: border-box; padding: 14px 28px 48px; display: flex; flex-direction: column">
+    <span aria-hidden="true" style="align-self: center; width: 36px; height: 4px; border-radius: 2px; background: rgba(26,26,26,0.15)"></span>
+    <div style="margin-top: 48px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px">
+    <button aria-label="Log Pilates" style="border: none; background: none; padding: 0; cursor: pointer; display: flex; flex-direction: column; align-items: center; font: inherit; color: #1A1A1A">
+      <span style="width: 64px; height: 64px; border-radius: 50%; background: #1A1A1A"></span>
+      <span style="margin-top: 10px; font-size: 12px; line-height: 15px">Pilates</span>
+    </button>
+    <button aria-label="Log Yoga" style="border: none; background: none; padding: 0; cursor: pointer; display: flex; flex-direction: column; align-items: center; font: inherit; color: #1A1A1A">
+      <span style="width: 64px; height: 64px; border-radius: 50%; background: #1A1A1A"></span>
+      <span style="margin-top: 10px; font-size: 12px; line-height: 15px">Yoga</span>
+    </button>
+    <button aria-label="Log Beat81" style="border: none; background: none; padding: 0; cursor: pointer; display: flex; flex-direction: column; align-items: center; font: inherit; color: #1A1A1A">
+      <span style="width: 64px; height: 64px; border-radius: 50%; background: #1A1A1A"></span>
+      <span style="margin-top: 10px; font-size: 12px; line-height: 15px">Beat81</span>
+    </button>
+      <button aria-label="Create a new sport" style="border: none; background: none; padding: 0; cursor: pointer; display: flex; flex-direction: column; align-items: center">
+        <span style="width: 64px; height: 64px; border-radius: 50%; border: 1.5px solid rgba(26,26,26,0.35); box-sizing: border-box; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1A1A1A" stroke-width="1.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg></span>
+      </button>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

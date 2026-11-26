@@ -1,0 +1,50 @@
+:root {
+  --cream: #eeebe4;
+  --ink: #1a1a1a;
+  --red: #d7261e; /* only for "needs attention" */
+
+  font-family: system-ui, -apple-system, 'SF Pro Text', sans-serif;
+  color: var(--ink);
+  background: var(--cream);
+  -webkit-tap-highlight-color: transparent;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--cream);
+  overscroll-behavior: none;
+}
+
+.home {
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+}
+
+/* The circles sit on the bottom edge of this box, which is the horizon line. */
+.horizon {
+  height: 58%;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-evenly;
+  padding: 0 max(16px, 6vw);
+  border-bottom: 1px solid var(--ink);
+}
+
+.circle {
+  width: min(15vw, 72px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--ink);
+}

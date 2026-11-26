@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Meals</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#1A1A1A}a:hover{color:#000}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #EEEBE4; color: #1A1A1A; font-family: -apple-system, system-ui, sans-serif; position: relative; overflow: hidden">
+
+  <button aria-label="Back" style="position: absolute; left: 16px; top: 56px; width: 44px; height: 44px; border: none; background: none; padding: 0; cursor: pointer; display: flex; align-items: center; justify-content: center">
+    <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1A1A1A" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"></path></svg>
+  </button>
+  <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1A1A1A" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="position: absolute; right: 27px; top: 67px; opacity: 0.5"><path d="M3 11h18a9 9 0 0 1-18 0z"></path><path d="M8 7c0-1 1-1 1-2.5M12 7c0-1 1-1 1-2.5M16 7c0-1 1-1 1-2.5"></path></svg>
+
+  <div aria-hidden="true" style="position: absolute; left: 0; right: 0; top: 240px; height: 1px; background: #1A1A1A; opacity: 0.12"></div>
+
+  <div style="position: absolute; left: 20px; right: 20px; top: 176px; display: flex; justify-content: space-between">
+
+    <div style="width: 78px; display: flex; flex-direction: column; align-items: center">
+      <span style="display: block; width: 64px; height: 64px; border-radius: 50%; background: #1A1A1A"></span>
+      <span style="margin-top: 14px; font-size: 12px; line-height: 15px; text-align: center">Chili</span>
+      <span style="display: flex; gap: 5px; margin-top: 10px">
+        <span style="width: 6px; height: 6px; border-radius: 50%; background: #1A1A1A"></span>
+        <span style="width: 6px; height: 6px; border-radius: 50%; background: #1A1A1A"></span>
+        <span style="width: 6px; height: 6px; border-radius: 50%; background: #1A1A1A; opacity: 0.15"></span>
+        <span style="width: 6px; height: 6px; border-radius: 50%; background: #1A1A1A; opacity: 0.15"></span>
+      </span>
+    </div>
+
+    <div style="width: 78px; display: flex; flex-direction: column; align-items: center">
+      <span style="display: block; width: 64px; height: 64px; border-radius: 50%; background: #1A1A1A"></span>
+      <span style="margin-top: 14px; font-size: 12px; line-height: 15px; text-align: center">Lentil soup</span>
+      <span style="display: flex; gap: 5px; margin-top: 10px">
+        <span style="width: 6px; height: 6px; border-radius: 50%; background: #1A1A1A"></span>
+        <span style="width: 6px; height: 6px; border-radius: 50%; background: #1A1A1A"></span>
+        <span style="width: 6px; height: 6px; border-radius: 50%; background: #1A1A1A; opacity: 0.15"></span>
+      </span>
+    </div>
+
+    <div style="width: 78px; display: flex; flex-direction: column; align-items: center">
+      <span style="display: block; width: 64px; height: 64px; border-radius: 50%; background: #1A1A1A"></span>
+      <span style="margin-top: 14px; font-size: 12px; line-height: 15px; text-align: center">Chicken curry</span>
+      <span style="display: flex; gap: 5px; margin-top: 10px">
+        <span style="width: 6px; height: 6px; border-radius: 50%; background: #1A1A1A"></span>
+        <span style="width: 6px; height: 6px; border-radius: 50%; background: #1A1A1A"></span>
+        <span style="width: 6px; height: 6px; border-radius: 50%; background: #1A1A1A"></span>
+        <span style="width: 6px; height: 6px; border-radius: 50%; background: #1A1A1A"></span>
+      </span>
+    </div>
+
+    <div style="width: 78px; display: flex; flex-direction: column; align-items: center">
+      <button aria-label="Empty meal slot" style="display: block; width: 64px; height: 64px; border-radius: 50%; border: 1.5px solid rgba(26,26,26,0.3); background: none; padding: 0; cursor: pointer"></button>
+    </div>
+
+  </div>
+
+  <div style="position: absolute; left: 24px; right: 24px; top: 336px; display: flex; align-items: center; gap: 12px">
+    <span aria-hidden="true" style="flex: 1; height: 1px; background: #1A1A1A; opacity: 0.12"></span>
+    <span style="font-size: 12px; letter-spacing: 0.04em; color: #1A1A1A">Sun 15:00</span>
+    <span aria-hidden="true" style="width: 32px; height: 1px; background: #1A1A1A; opacity: 0.12"></span>
+  </div>
+
+  <div style="position: absolute; left: 24px; right: 24px; top: 404px; display: flex; flex-direction: column">
+    <button style="height: 48px; border: none; border-bottom: 1px solid rgba(26,26,26,0.08); background: none; padding: 0; display: flex; align-items: center; gap: 14px; font: inherit; font-size: 16px; color: #1A1A1A; text-align: left; cursor: pointer">
+      <span aria-label="Favourite" style="width: 6px; height: 6px; border-radius: 50%; background: #1A1A1A"></span>Chili
+    </button>
+    <button style="height: 48px; border: none; border-bottom: 1px solid rgba(26,26,26,0.08); background: none; padding: 0; display: flex; align-items: center; gap: 14px; font: inherit; font-size: 16px; color: #1A1A1A; text-align: left; cursor: pointer">
+      <span aria-label="Favourite" style="width: 6px; height: 6px; border-radius: 50%; background: #1A1A1A"></span>Chicken curry
+    </button>
+    <button style="height: 48px; border: none; border-bottom: 1px solid rgba(26,26,26,0.08); background: none; padding: 0; display: flex; align-items: center; gap: 14px; font: inherit; font-size: 16px; color: #1A1A1A; text-align: left; cursor: pointer">
+      <span aria-label="Favourite" style="width: 6px; height: 6px; border-radius: 50%; background: #1A1A1A"></span>Pasta bake
+    </button>
+    <button style="height: 48px; border: none; border-bottom: 1px solid rgba(26,26,26,0.08); background: none; padding: 0; display: flex; align-items: center; gap: 14px; font: inherit; font-size: 16px; color: #1A1A1A; text-align: left; cursor: pointer">
+      <span aria-hidden="true" style="width: 6px; height: 6px"></span>Lentil soup
+    </button>
+    <button style="height: 48px; border: none; border-bottom: 1px solid rgba(26,26,26,0.08); background: none; padding: 0; display: flex; align-items: center; gap: 14px; font: inherit; font-size: 16px; color: #1A1A1A; text-align: left; cursor: pointer">
+      <span aria-hidden="true" style="width: 6px; height: 6px"></span>Stuffed peppers
+    </button>
+    <button style="height: 48px; border: none; border-bottom: 1px solid rgba(26,26,26,0.08); background: none; padding: 0; display: flex; align-items: center; gap: 14px; font: inherit; font-size: 16px; color: #1A1A1A; text-align: left; cursor: pointer">
+      <span aria-hidden="true" style="width: 6px; height: 6px"></span>Roast vegetables
+    </button>
+  </div>
+
+  <button aria-label="Add a new food" style="position: absolute; left: 173px; bottom: 56px; width: 44px; height: 44px; border-radius: 50%; border: 1.5px solid #1A1A1A; background: none; padding: 0; cursor: pointer; display: flex; align-items: center; justify-content: center">
+    <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1A1A1A" stroke-width="1.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg>
+  </button>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Shopping – many items in a row of balls</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#1A1A1A}a:hover{color:#000}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #EEEBE4; color: #1A1A1A; font-family: -apple-system, system-ui, sans-serif; position: relative; overflow: hidden">
+
+  <button aria-label="Back" style="position: absolute; left: 16px; top: 56px; width: 44px; height: 44px; border: none; background: none; padding: 0; cursor: pointer; display: flex; align-items: center; justify-content: center">
+    <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1A1A1A" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"></path></svg>
+  </button>
+  <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1A1A1A" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="position: absolute; right: 27px; top: 67px; opacity: 0.5"><path d="M3 9h18l-2 11H5z"></path><path d="M8 9l3-5M16 9l-3-5"></path></svg>
+
+  <div aria-hidden="true" style="position: absolute; left: 0; right: 0; top: 232px; height: 1px; background: #1A1A1A; opacity: 0.12"></div>
+  <div style="position: absolute; left: 24px; right: 0; top: 176px; display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; scroll-snap-type: x mandatory; padding-right: 24px">
+    <button aria-label="Milk – at home" style="flex: none; width: 79.5px; scroll-snap-align: start; border: none; background: none; padding: 0; cursor: pointer; display: flex; flex-direction: column; align-items: center; font: inherit; color: #1A1A1A">
+      <span style="width: 56px; height: 56px; border-radius: 50%; background: #1A1A1A; display: flex; align-items: center; justify-content: center"></span>
+      <span style="margin-top: 10px; font-size: 11px; line-height: 14px; white-space: nowrap">Milk</span>
+    </button>
+    <button aria-label="Eggs – needs buying for a meal" style="flex: none; width: 79.5px; scroll-snap-align: start; border: none; background: none; padding: 0; cursor: pointer; display: flex; flex-direction: column; align-items: center; font: inherit; color: #1A1A1A">
+      <span style="width: 56px; height: 56px; border-radius: 50%; border: 1.5px solid rgba(26,26,26,0.35); box-sizing: border-box; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#1A1A1A" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="opacity: 0.85"><path d="M3 11h18a9 9 0 0 1-18 0z"></path><path d="M8 7c0-1 1-1 1-2.5M12 7c0-1 1-1 1-2.5M16 7c0-1 1-1 1-2.5"></path></svg></span>
+      <span style="margin-top: 10px; font-size: 11px; line-height: 14px; white-space: nowrap">Eggs</span>
+    </button>
+    <button aria-label="Bread – needs buying" style="flex: none; width: 79.5px; scroll-snap-align: start; border: none; background: none; padding: 0; cursor: pointer; display: flex; flex-direction: column; align-items: center; font: inherit; color: #1A1A1A">
+      <span style="width: 56px; height: 56px; border-radius: 50%; border: 1.5px solid rgba(26,26,26,0.35); box-sizing: border-box; display: flex; align-items: center; justify-content: center"></span>
+      <span style="margin-top: 10px; font-size: 11px; line-height: 14px; white-space: nowrap">Bread</span>
+    </button>
+    <button aria-label="Coffee – at home" style="flex: none; width: 79.5px; scroll-snap-align: start; border: none; background: none; padding: 0; cursor: pointer; display: flex; flex-direction: column; align-items: center; font: inherit; color: #1A1A1A">
+      <span style="width: 56px; height: 56px; border-radius: 50%; background: #1A1A1A; display: flex; align-items: center; justify-content: center"></span>
+      <span style="margin-top: 10px; font-size: 11px; line-height: 14px; white-space: nowrap">Coffee</span>
+    </button>
+    <button aria-label="Yogurt – at home" style="flex: none; width: 79.5px; scroll-snap-align: start; border: none; background: none; padding: 0; cursor: pointer; display: flex; flex-direction: column; align-items: center; font: inherit; color: #1A1A1A">
+      <span style="width: 56px; height: 56px; border-radius: 50%; background: #1A1A1A; display: flex; align-items: center; justify-content: center"></span>
+      <span style="margin-top: 10px; font-size: 11px; line-height: 14px; white-space: nowrap">Yogurt</span>
+    </button>
+    <button aria-label="Butter – at home" style="flex: none; width: 79.5px; scroll-snap-align: start; border: none; background: none; padding: 0; cursor: pointer; display: flex; flex-direction: column; align-items: center; font: inherit; color: #1A1A1A">
+      <span style="width: 56px; height: 56px; border-radius: 50%; background: #1A1A1A; display: flex; align-items: center; justify-content: center"></span>
+      <span style="margin-top: 10px; font-size: 11px; line-height: 14px; white-space: nowrap">Butter</span>
+    </button>
+    <button aria-label="Cheese – needs buying" style="flex: none; width: 79.5px; scroll-snap-align: start; border: none; background: none; padding: 0; cursor: pointer; display: flex; flex-direction: column; align-items: center; font: inherit; color: #1A1A1A">
+      <span style="width: 56px; height: 56px; border-radius: 50%; border: 1.5px solid rgba(26,26,26,0.35); box-sizing: border-box; display: flex; align-items: center; justify-content: center"></span>
+      <span style="margin-top: 10px; font-size: 11px; line-height: 14px; white-space: nowrap">Cheese</span>
+    </button>
+    <button aria-label="Olive oil – at home" style="flex: none; width: 79.5px; scroll-snap-align: start; border: none; background: none; padding: 0; cursor: pointer; display: flex; flex-direction: column; align-items: center; font: inherit; color: #1A1A1A">
+      <span style="width: 56px; height: 56px; border-radius: 50%; background: #1A1A1A; display: flex; align-items: center; justify-content: center"></span>
+      <span style="margin-top: 10px; font-size: 11px; line-height: 14px; white-space: nowrap">Olive oil</span>
+    </button>
+  </div>
+
+  <div style="position: absolute; left: 24px; right: 24px; top: 300px; display: flex; align-items: center; gap: 12px">
+    <span aria-hidden="true" style="flex: 1; height: 1px; background: #1A1A1A; opacity: 0.12"></span>
+    <span style="font-size: 12px; letter-spacing: 0.04em">Sat 10:00</span>
+    <span aria-hidden="true" style="width: 32px; height: 1px; background: #1A1A1A; opacity: 0.12"></span>
+  </div>
+
+  <div style="position: absolute; left: 24px; right: 24px; top: 360px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: max-content; gap: 28px 8px">
+    <button aria-label="Dish soap – needs buying, added by G" style="border: none; background: none; padding: 0; cursor: pointer; display: flex; flex-direction: column; align-items: center; font: inherit; color: #1A1A1A">
+      <span style="width: 56px; height: 56px; border-radius: 50%; border: 1.5px solid rgba(26,26,26,0.35); box-sizing: border-box; display: flex; align-items: center; justify-content: center"></span>
+      <span style="margin-top: 10px; font-size: 11px; line-height: 14px; text-align: center">Dish soap</span>
+      <span aria-hidden="true" style="margin-top: 6px; height: 14px; display: flex; align-items: center"><span aria-label="G" style="font-size: 10px; line-height: 1; font-weight: 600; letter-spacing: 0.02em; color: #1A1A1A">G</span></span>
+    </button>
+    <button aria-label="Rice – needs buying for a meal, added by Emre" style="border: none; background: none; padding: 0; cursor: pointer; display: flex; flex-direction: column; align-items: center; font: inherit; color: #1A1A1A">
+      <span style="width: 56px; height: 56px; border-radius: 50%; border: 1.5px solid rgba(26,26,26,0.35); box-sizing: border-box; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#1A1A1A" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="opacity: 0.85"><path d="M3 11h18a9 9 0 0 1-18 0z"></path><path d="M8 7c0-1 1-1 1-2.5M12 7c0-1 1-1 1-2.5M16 7c0-1 1-1 1-2.5"></path></svg></span>
+      <span style="margin-top: 10px; font-size: 11px; line-height: 14px; text-align: center">Rice</span>
+      <span aria-hidden="true" style="margin-top: 6px; height: 14px; display: flex; align-items: center"><span aria-label="Emre" style="font-size: 10px; line-height: 1; font-weight: 600; letter-spacing: 0.02em; color: #1A1A1A">E</span></span>
+    </button>
+    <button aria-label="Onions – needs buying for a meal, added by G" style="border: none; background: none; padding: 0; cursor: pointer; display: flex; flex-direction: column; align-items: center; font: inherit; color: #1A1A1A">
+      <span style="width: 56px; height: 56px; border-radius: 50%; border: 1.5px solid rgba(26,26,26,0.35); box-sizing: border-box; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#1A1A1A" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="opacity: 0.85"><path d="M3 11h18a9 9 0 0 1-18 0z"></path><path d="M8 7c0-1 1-1 1-2.5M12 7c0-1 1-1 1-2.5M16 7c0-1 1-1 1-2.5"></path></svg></span>
+      <span style="margin-top: 10px; font-size: 11px; line-height: 14px; text-align: center">Onions</span>
+      <span aria-hidden="true" style="margin-top: 6px; height: 14px; display: flex; align-items: center"><span aria-label="G" style="font-size: 10px; line-height: 1; font-weight: 600; letter-spacing: 0.02em; color: #1A1A1A">G</span></span>
+    </button>
+    <button aria-label="Garlic – needs buying for a meal, added by G" style="border: none; background: none; padding: 0; cursor: pointer; display: flex; flex-direction: column; align-items: center; font: inherit; color: #1A1A1A">
+      <span style="width: 56px; height: 56px; border-radius: 50%; border: 1.5px solid rgba(26,26,26,0.35); box-sizing: border-box; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#1A1A1A" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="opacity: 0.85"><path d="M3 11h18a9 9 0 0 1-18 0z"></path><path d="M8 7c0-1 1-1 1-2.5M12 7c0-1 1-1 1-2.5M16 7c0-1 1-1 1-2.5"></path></svg></span>
+      <span style="margin-top: 10px; font-size: 11px; line-height: 14px; text-align: center">Garlic</span>
+      <span aria-hidden="true" style="margin-top: 6px; height: 14px; display: flex; align-items: center"><span aria-label="G" style="font-size: 10px; line-height: 1; font-weight: 600; letter-spacing: 0.02em; color: #1A1A1A">G</span></span>
+    </button>
+    <button aria-label="Lemons – needs buying, added by Emre" style="border: none; background: none; padding: 0; cursor: pointer; display: flex; flex-direction: column; align-items: center; font: inherit; color: #1A1A1A">
+      <span style="width: 56px; height: 56px; border-radius: 50%; border: 1.5px solid rgba(26,26,26,0.35); box-sizing: border-box; display: flex; align-items: center; justify-content: center"></span>
+      <span style="margin-top: 10px; font-size: 11px; line-height: 14px; text-align: center">Lemons</span>
+      <span aria-hidden="true" style="margin-top: 6px; height: 14px; display: flex; align-items: center"><span aria-label="Emre" style="font-size: 10px; line-height: 1; font-weight: 600; letter-spacing: 0.02em; color: #1A1A1A">E</span></span>
+    </button>
+    <button aria-label="Paper towels – needs buying, added by Emre" style="border: none; background: none; padding: 0; cursor: pointer; display: flex; flex-direction: column; align-items: center; font: inherit; color: #1A1A1A">
+      <span style="width: 56px; height: 56px; border-radius: 50%; border: 1.5px solid rgba(26,26,26,0.35); box-sizing: border-box; display: flex; align-items: center; justify-content: center"></span>
+      <span style="margin-top: 10px; font-size: 11px; line-height: 14px; text-align: center">Paper towels</span>
+      <span aria-hidden="true" style="margin-top: 6px; height: 14px; display: flex; align-items: center"><span aria-label="Emre" style="font-size: 10px; line-height: 1; font-weight: 600; letter-spacing: 0.02em; color: #1A1A1A">E</span></span>
+    </button>
+    <button aria-label="Spinach – needs buying for a meal, added by G" style="border: none; background: none; padding: 0; cursor: pointer; display: flex; flex-direction: column; align-items: center; font: inherit; color: #1A1A1A">
+      <span style="width: 56px; height: 56px; border-radius: 50%; border: 1.5px solid rgba(26,26,26,0.35); box-sizing: border-box; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#1A1A1A" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="opacity: 0.85"><path d="M3 11h18a9 9 0 0 1-18 0z"></path><path d="M8 7c0-1 1-1 1-2.5M12 7c0-1 1-1 1-2.5M16 7c0-1 1-1 1-2.5"></path></svg></span>
+      <span style="margin-top: 10px; font-size: 11px; line-height: 14px; text-align: center">Spinach</span>
+      <span aria-hidden="true" style="margin-top: 6px; height: 14px; display: flex; align-items: center"><span aria-label="G" style="font-size: 10px; line-height: 1; font-weight: 600; letter-spacing: 0.02em; color: #1A1A1A">G</span></span>
+    </button>
+    <button aria-label="Chickpeas – needs buying for a meal, added by Emre" style="border: none; background: none; padding: 0; cursor: pointer; display: flex; flex-direction: column; align-items: center; font: inherit; color: #1A1A1A">
+      <span style="width: 56px; height: 56px; border-radius: 50%; border: 1.5px solid rgba(26,26,26,0.35); box-sizing: border-box; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#1A1A1A" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="opacity: 0.85"><path d="M3 11h18a9 9 0 0 1-18 0z"></path><path d="M8 7c0-1 1-1 1-2.5M12 7c0-1 1-1 1-2.5M16 7c0-1 1-1 1-2.5"></path></svg></span>
+      <span style="margin-top: 10px; font-size: 11px; line-height: 14px; text-align: center">Chickpeas</span>
+      <span aria-hidden="true" style="margin-top: 6px; height: 14px; display: flex; align-items: center"><span aria-label="Emre" style="font-size: 10px; line-height: 1; font-weight: 600; letter-spacing: 0.02em; color: #1A1A1A">E</span></span>
+    </button>
+    <button aria-label="Shampoo – needs buying, added by G" style="border: none; background: none; padding: 0; cursor: pointer; display: flex; flex-direction: column; align-items: center; font: inherit; color: #1A1A1A">
+      <span style="width: 56px; height: 56px; border-radius: 50%; border: 1.5px solid rgba(26,26,26,0.35); box-sizing: border-box; display: flex; align-items: center; justify-content: center"></span>
+      <span style="margin-top: 10px; font-size: 11px; line-height: 14px; text-align: center">Shampoo</span>
+      <span aria-hidden="true" style="margin-top: 6px; height: 14px; display: flex; align-items: center"><span aria-label="G" style="font-size: 10px; line-height: 1; font-weight: 600; letter-spacing: 0.02em; color: #1A1A1A">G</span></span>
+    </button>
+    <button aria-label="Feta – needs buying for a meal, added by Emre" style="border: none; background: none; padding: 0; cursor: pointer; display: flex; flex-direction: column; align-items: center; font: inherit; color: #1A1A1A">
+      <span style="width: 56px; height: 56px; border-radius: 50%; border: 1.5px solid rgba(26,26,26,0.35); box-sizing: border-box; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#1A1A1A" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="opacity: 0.85"><path d="M3 11h18a9 9 0 0 1-18 0z"></path><path d="M8 7c0-1 1-1 1-2.5M12 7c0-1 1-1 1-2.5M16 7c0-1 1-1 1-2.5"></path></svg></span>
+      <span style="margin-top: 10px; font-size: 11px; line-height: 14px; text-align: center">Feta</span>
+      <span aria-hidden="true" style="margin-top: 6px; height: 14px; display: flex; align-items: center"><span aria-label="Emre" style="font-size: 10px; line-height: 1; font-weight: 600; letter-spacing: 0.02em; color: #1A1A1A">E</span></span>
+    </button>
+    <button aria-label="Trash bags – needs buying, added by G" style="border: none; background: none; padding: 0; cursor: pointer; display: flex; flex-direction: column; align-items: center; font: inherit; color: #1A1A1A">
+      <span style="width: 56px; height: 56px; border-radius: 50%; border: 1.5px solid rgba(26,26,26,0.35); box-sizing: border-box; display: flex; align-items: center; justify-content: center"></span>
+      <span style="margin-top: 10px; font-size: 11px; line-height: 14px; text-align: center">Trash bags</span>
+      <span aria-hidden="true" style="margin-top: 6px; height: 14px; display: flex; align-items: center"><span aria-label="G" style="font-size: 10px; line-height: 1; font-weight: 600; letter-spacing: 0.02em; color: #1A1A1A">G</span></span>
+    </button>
+    <button aria-label="Apples – needs buying, added by G" style="border: none; background: none; padding: 0; cursor: pointer; display: flex; flex-direction: column; align-items: center; font: inherit; color: #1A1A1A">
+      <span style="width: 56px; height: 56px; border-radius: 50%; border: 1.5px solid rgba(26,26,26,0.35); box-sizing: border-box; display: flex; align-items: center; justify-content: center"></span>
+      <span style="margin-top: 10px; font-size: 11px; line-height: 14px; text-align: center">Apples</span>
+      <span aria-hidden="true" style="margin-top: 6px; height: 14px; display: flex; align-items: center"><span aria-label="G" style="font-size: 10px; line-height: 1; font-weight: 600; letter-spacing: 0.02em; color: #1A1A1A">G</span></span>
+    </button>
+    <span aria-hidden="true" style="position: absolute; left: 361.75px; top: 238px; width: 56px; height: 56px; border-radius: 50%; border: 1.5px solid rgba(26,26,26,0.35); box-sizing: border-box"></span>
+  </div>
+
+  <button aria-label="Add an item" style="position: absolute; left: 173px; bottom: 56px; width: 44px; height: 44px; border-radius: 50%; border: 1.5px solid #1A1A1A; background: none; padding: 0; cursor: pointer; display: flex; align-items: center; justify-content: center">
+    <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1A1A1A" stroke-width="1.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg>
+  </button>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>
