@@ -151,6 +151,8 @@ export interface EventItem {
   note: string;
   /** Time for the two of us. */
   together: boolean;
+  /** Imported from the Us calendar: change it there, not here. */
+  fromCalendar: boolean;
 }
 
 /** Response of GET /api/events. */
@@ -192,6 +194,24 @@ export interface CalendarData {
   meals: string[];
 }
 
+/** One calendar link, without its address: whether it is set and how reading it goes. */
+export interface LinkStatus {
+  linked: boolean;
+  checkedAt: string | null;
+  /** The last attempt to read it failed. */
+  failing: boolean;
+}
+
+/** Response of GET /api/calendar-links. */
+export interface CalendarLinks {
+  /** The person's own Sport calendar. */
+  sport: LinkStatus;
+  /** The home's Us calendar. */
+  us: LinkStatus;
+  /** Our own feed for the phone's Calendar app, once it has been created. */
+  feedUrl: string | null;
+}
+
 /**
  * Sent over the WebSocket (GET /api/ws) to everyone in a home after each write there.
  * `home.state` follows every other event and carries the resulting home-screen circles.
@@ -217,6 +237,8 @@ export type LiveEvent =
         | 'recurring.created'
         | 'recurring.deleted'
         | 'event.created'
+        | 'event.updated'
+        | 'calendar.synced'
         | 'event.deleted'
         | 'home.updated'
         | 'member.updated';

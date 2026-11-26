@@ -51,10 +51,16 @@ export function formatWhen(day: string, today: string): string {
   return `${dayOfMonth(day)} ${MONTHS[Number(day.slice(5, 7)) - 1]}`;
 }
 
-/** First and last day of the month a date is in. */
-export function monthRange(day: string): { from: string; to: string } {
-  const from = `${day.slice(0, 8)}01`;
-  const next = utc(from);
+/** First and last day of the month a date is in, or of a month some months away from it. */
+export function monthRange(day: string, monthsAway = 0): { from: string; to: string } {
+  const first = utc(`${day.slice(0, 8)}01`);
+  first.setUTCMonth(first.getUTCMonth() + monthsAway);
+  const next = new Date(first);
   next.setUTCMonth(next.getUTCMonth() + 1);
-  return { from, to: addDays(next.toISOString().slice(0, 10), -1) };
+  return { from: first.toISOString().slice(0, 10), to: addDays(next.toISOString().slice(0, 10), -1) };
 }
+
+const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
+/** 'December 2026' */
+export const monthName = (day: string) => `${MONTH_NAMES[Number(day.slice(5, 7)) - 1]} ${day.slice(0, 4)}`;

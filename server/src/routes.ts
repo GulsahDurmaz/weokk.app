@@ -25,6 +25,8 @@ import { createFlowStore } from './flows.ts';
 import { homeInput } from './home.ts';
 import { createInvite, findValidInvite, inviteUrl } from './invites.ts';
 import { registerItemRoutes } from './items.ts';
+import { createBridge, registerLinkRoutes, startPolling } from './links.ts';
+import type { Fetcher } from './links.ts';
 import { createHub } from './live.ts';
 import { registerMealRoutes } from './meals.ts';
 import type { Publish } from './live.ts';
@@ -38,6 +40,7 @@ import {
   SESSION_COOKIE,
   sessionCookie,
 } from './sessions.ts';
+import type { Cipher } from './secrets.ts';
 import type { Session } from './sessions.ts';
 import { WEEKLY_TIME } from './time.ts';
 
@@ -61,7 +64,12 @@ const ceremonySchema = z.object({
   response: z.record(z.string(), z.unknown()),
 });
 
-export function registerRoutes(app: FastifyInstance, db: Db, origin: string): void {
+export function registerRoutes(
+  app: FastifyInstance,
+  db: Db,
+  origin: string,
+  extras: { cipher: Cipher; fetcher: Fetcher; jobs: boolean },
+): void {
   const url = new URL(origin);
   const rpID = url.hostname;
   const secure = url.protocol === 'https:';
@@ -341,6 +349,10 @@ export function registerRoutes(app: FastifyInstance, db: Db, origin: string): vo
   registerMealRoutes(app, db, auth, publish);
   registerExerciseRoutes(app, db, auth, publish);
   registerEventRoutes(app, db, auth, publish);
+
+  const bridge = createBridge(db, extras.cipher, publish, extras.fetcher);
+  registerLinkRoutes(app, db, auth, { cipher: extras.cipher, bridge, origin, publish });
+  if (extras.jobs) startPolling(app, bridge);
 
   // Any member can invite someone into their own home.
   app.post('/api/invites', (req) => {

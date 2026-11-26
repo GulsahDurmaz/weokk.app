@@ -18,15 +18,17 @@ const UPCOMING = 12;
 /** The calendar answers for at most this many days at once. */
 const MAX_RANGE_DAYS = 62;
 
-const EVENT_COLUMNS = 'id, title, date, time, note, together';
-const toEvent = (row: Omit<EventItem, 'together'> & { together: number }): EventItem => ({
+const EVENT_COLUMNS = "id, title, date, time, note, together, source = 'calendar' AS fromCalendar";
+type EventRow = Omit<EventItem, 'together' | 'fromCalendar'> & { together: number; fromCalendar: number };
+const toEvent = (row: EventRow): EventItem => ({
   ...row,
   together: row.together === 1,
+  fromCalendar: row.fromCalendar === 1,
 });
 
 function eventsBetween(scope: HomeScope, from: string, to: string, limit = 500): EventItem[] {
   return scope
-    .all<Omit<EventItem, 'together'> & { together: number }>(
+    .all<EventRow>(
       `SELECT ${EVENT_COLUMNS} FROM events
        WHERE home_id = :home_id AND date >= :from AND date <= :to
        ORDER BY date, time IS NULL, time, rowid LIMIT :limit`,
@@ -75,6 +77,27 @@ export function addEvent(
     },
   );
   return id;
+}
+
+/** Changes an event. Returns false if it does not exist in this home. */
+export function updateEvent(
+  scope: HomeScope,
+  id: string,
+  changes: { title?: string; date?: string; time?: string | null; note?: string; together?: boolean },
+): boolean {
+  const columns = {
+    title: changes.title,
+    date: changes.date,
+    time: changes.time,
+    note: changes.note,
+    together: changes.together === undefined ? undefined : Number(changes.together),
+  };
+  let found = scope.get('SELECT 1 FROM events WHERE home_id = :home_id AND id = :id', { id }) !== undefined;
+  for (const [column, value] of Object.entries(columns)) {
+    if (value === undefined || !found) continue;
+    found = scope.run(`UPDATE events SET ${column} = :value WHERE home_id = :home_id AND id = :id`, { id, value }).changes === 1;
+  }
+  return found;
 }
 
 export function deleteEvent(scope: HomeScope, id: string): boolean {
@@ -148,19 +171,28 @@ export function registerEventRoutes(
   auth: (req: FastifyRequest) => Session,
   publish: Publish,
 ): void {
+  const eventSchema = z.object({
+    title: z.string().trim().min(1).max(60),
+    date: dateSchema,
+    time: timeSchema.nullish(),
+    note: z.string().trim().max(500).optional(),
+    together: z.boolean().optional(),
+  });
+
   app.get('/api/events', (req): EventList => listEvents(homeScope(db, auth(req).homeId)));
+
+  app.patch('/api/events/:id', (req) => {
+    const session = auth(req);
+    const { id } = z.object({ id: z.string().min(1).max(64) }).parse(req.params);
+    const changes = eventSchema.partial().parse(req.body);
+    if (!updateEvent(homeScope(db, session.homeId), id, changes)) throw new HttpError(404, 'No such event');
+    publish(session.homeId, 'event.updated', id, changes);
+    return { ok: true };
+  });
 
   app.post('/api/events', (req) => {
     const session = auth(req);
-    const input = z
-      .object({
-        title: z.string().trim().min(1).max(60),
-        date: dateSchema,
-        time: timeSchema.nullish(),
-        note: z.string().trim().max(500).optional(),
-        together: z.boolean().optional(),
-      })
-      .parse(req.body);
+    const input = eventSchema.parse(req.body);
     const id = addEvent(homeScope(db, session.homeId), session.memberId, input);
     publish(session.homeId, 'event.created', id, input);
     return { id };

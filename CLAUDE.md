@@ -35,7 +35,7 @@ Sections: Meals (weekly meal plan, food collection, optional recipes), Shopping 
 4. Shopping (done)
 5. Meals (done)
 6. Exercise (done)
-7. Events and calendar: 7a inside the app (done), 7b calendar bridges (iCloud ICS polling, our own ICS feed, setup step 3)
+7. Events and calendar (done): 7a inside the app, 7b calendar bridges (iCloud ICS polling, our own ICS feed, setup step 3)
 8. Web push + Sunday reset + reminders
 9. Deploy
 
@@ -56,7 +56,8 @@ Work on one milestone at a time, only when asked. Commit to git at the end of ev
 - npm workspaces monorepo; all dependencies are installed from the root (`npm install <pkg> -w server`).
 - No build step for TypeScript on the server or in `shared/`: Node runs the `.ts` files directly (type stripping). Never use TypeScript features that need transformation — `enum`, `namespace`, constructor parameter properties (`erasableSyntaxOnly` enforces this). Write relative imports with the `.ts` extension and use `import type` for types.
 - Migrations live in `server/migrations/NNN_name.sql`. Never edit one that has been applied; add a new numbered file. They run on server startup, each in a transaction, tracked in `schema_migrations`.
-- Dependencies added with the owner's approval beyond the stack list: `@vitejs/plugin-react`, the `@types/*` packages, `@simplewebauthn/server`, `@simplewebauthn/browser`, `@fastify/websocket`. Cookies, routing in the web app, icons and the dev runner are hand-written on purpose.
+- Dependencies added with the owner's approval beyond the stack list: `@vitejs/plugin-react`, the `@types/*` packages, `@simplewebauthn/server`, `@simplewebauthn/browser`, `@fastify/websocket`, `ical.js` (ICS parsing; chosen over `node-ical` for having no dependencies). Cookies, routing in the web app, icons and the dev runner are hand-written on purpose.
+- `WEOK_SECRET_KEY` (32 bytes as 64 hex characters or base64; `openssl rand -hex 32`) encrypts secrets stored in the database. Required in production.
 - The SQLite file is `server/data/weok.db` (override with `WEOK_DB`). The server listens on port 3100; `PORT` and `HOST` override.
 - `WEOK_ORIGIN` (default `http://localhost:5173`) is the origin the browser sees: passkeys are bound to its hostname, invite links are built from it, and the session cookie is `Secure` unless it is plain http (localhost).
 - The PWA manifest, service worker (`web/public/sw.js`) and icons are hand-written — no PWA plugin. The service worker is registered in production builds only.
@@ -101,7 +102,10 @@ Work on one milestone at a time, only when asked. Commit to git at the end of ev
 - `server/src/events.ts` holds events and the shared calendar (`/api/events`, `/api/calendar`); `web/src/Events.tsx` (designs 22, 23, 31) and `web/src/Calendar.tsx` (24–26: W, M and L views).
 - Dates are plain `YYYY-MM-DD` strings and times `HH:MM`, both wall-clock in the home's zone. The web app never converts them through the phone's time zone (`web/src/time.ts`).
 - Repeating sports (`recurring_sports`) are expectations, not bookings: they never count towards the target. The calendar marks one as unbooked when there is no workout of that person and sport on its day.
-- 7b is not built: no calendar links, no ICS polling, no ICS feed.
+- **Calendar bridges** (`server/src/links.ts`, `ics.ts`, `secrets.ts`): each person can link a public Sport calendar and each home an Us calendar; a `node-cron` job polls them with ETag / If-Modified-Since, sport-name matches become booked workouts and Us events become events together (`source = 'calendar'`, matched by `external_uid`). Our own feed is `GET /api/ics/<secret>.ics`.
+- Link addresses and the feed secret are secrets: stored only encrypted (`createCipher`, key from `WEOK_SECRET_KEY`; a generated `server/data/dev-secret.key` in development) and never returned by the API. `normalizeCalendarUrl` is the only gate for addresses the server will fetch; keep it strict.
+- The scheduler (`refreshDue`) is the one place that reads rows across homes; everything it then does goes through that link's own `homeScope`.
+- Jobs (the polling) start only when `buildApp` gets `jobs: true` (`index.ts`); tests pass a fake `fetch` instead.
 
 ## Real-time sync
 

@@ -19,7 +19,8 @@ const TOGETHER_RING = 56;
 const diameter = (days: number) => Math.round(Math.max(SMALLEST, LARGEST / Math.max(1, days) ** 0.6));
 
 /** The event card (design 23). */
-function EventCard({ event, onRemove, onClose }: { event: EventItem; onRemove: () => void; onClose: () => void }) {
+function EventCard(props: { event: EventItem; onEdit: () => void; onRemove: () => void; onClose: () => void }) {
+  const { event, onRemove, onClose } = props;
   return (
     <Sheet label={event.title} onClose={onClose}>
       <div className="card-head">
@@ -32,42 +33,60 @@ function EventCard({ event, onRemove, onClose }: { event: EventItem; onRemove: (
       </p>
       {event.note && <p className="recipe">{event.note}</p>}
       <div className="card-actions">
-        <button className="quiet" onClick={onRemove}>
-          Remove
-        </button>
+        {event.fromCalendar ? (
+          <span className="hint">From your calendar. Change it there.</span>
+        ) : (
+          <div className="card-links">
+            <button className="quiet" onClick={props.onEdit}>
+              Edit
+            </button>
+            <button className="quiet" onClick={onRemove}>
+              Remove
+            </button>
+          </div>
+        )}
       </div>
     </Sheet>
   );
 }
 
-/** Add an event (design 31). */
-export function AddEventSheet(props: { today: string; together?: boolean; date?: string; onAdded: () => void; onClose: () => void }) {
-  const [title, setTitle] = useState('');
-  const [date, setDate] = useState(props.date ?? props.today);
-  const [time, setTime] = useState('');
-  const [together, setTogether] = useState(props.together ?? false);
-  const [note, setNote] = useState('');
+/** Add an event (design 31), or edit one: the same sheet, filled in. */
+export function AddEventSheet(props: {
+  today: string;
+  together?: boolean;
+  /** The event being edited. */
+  event?: EventItem;
+  onAdded: () => void;
+  onClose: () => void;
+}) {
+  const editing = props.event;
+  const [title, setTitle] = useState(editing?.title ?? '');
+  const [date, setDate] = useState(editing?.date ?? props.today);
+  const [time, setTime] = useState(editing?.time ?? '');
+  const [together, setTogether] = useState(editing?.together ?? props.together ?? false);
+  const [note, setNote] = useState(editing?.note ?? '');
 
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (!title.trim() || !date) return;
-    await api.addEvent({ title: title.trim(), date, time: time || null, together, note: note.trim() }).catch(() => {});
+    const fields = { title: title.trim(), date, time: time || null, together, note: note.trim() };
+    await (editing ? api.updateEvent(editing.id, fields) : api.addEvent(fields)).catch(() => {});
     props.onAdded();
     props.onClose();
   }
 
   return (
-    <Sheet label="Add an event" onClose={props.onClose}>
+    <Sheet label={editing ? `Edit ${editing.title}` : 'Add an event'} onClose={props.onClose}>
       <form className="event-form" onSubmit={submit}>
         <div className="sheet-row">
           <Icon name="events" size={20} />
           <input aria-label="Event" placeholder="Event" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={60} autoFocus />
-          <button className="round" aria-label="Add">
-            <Icon name="plus" size={18} />
+          <button className="round" aria-label={editing ? 'Save' : 'Add'}>
+            <Icon name={editing ? 'check' : 'plus'} size={18} />
           </button>
         </div>
         <div className="chips">
-          <input type="date" className="chip on" aria-label="Day" value={date} min={props.today} onChange={(e) => setDate(e.target.value)} required />
+          <input type="date" className="chip on" aria-label="Day" value={date} min={editing ? undefined : props.today} onChange={(e) => setDate(e.target.value)} required />
           <input type="time" className={time ? 'chip on' : 'chip'} aria-label="Time (optional)" value={time} onChange={(e) => setTime(e.target.value)} />
           <button type="button" className={together ? 'chip on' : 'chip'} aria-pressed={together} onClick={() => setTogether(!together)}>
             Both of us
@@ -85,12 +104,13 @@ export function Events() {
   const [list, setList] = useState<EventList | undefined>(undefined);
   const [open, setOpen] = useState<EventItem | null>(null);
   const [adding, setAdding] = useState<{ together: boolean } | null>(null);
+  const [editing, setEditing] = useState<EventItem | null>(null);
 
   const load = useCallback(() => api.events().then(setList, () => {}), []);
   useEffect(() => void load(), [load]);
   useForeground(() => void load());
   useLive((event) => {
-    if (event.type.startsWith('event.')) void load();
+    if (event.type.startsWith('event.') || event.type === 'calendar.synced') void load();
   });
 
   if (!list) return <main className="home" />;
@@ -150,10 +170,15 @@ export function Events() {
       </button>
 
       {adding && <AddEventSheet today={list.today} together={adding.together} onAdded={() => void load()} onClose={() => setAdding(null)} />}
+      {editing && <AddEventSheet today={list.today} event={editing} onAdded={() => void load()} onClose={() => setEditing(null)} />}
       {open && (
         <EventCard
           event={open}
           onClose={() => setOpen(null)}
+          onEdit={() => {
+            setEditing(open);
+            setOpen(null);
+          }}
           onRemove={() => {
             setOpen(null);
             void api.deleteEvent(open.id).then(load, load);

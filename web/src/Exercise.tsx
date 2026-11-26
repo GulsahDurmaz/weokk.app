@@ -136,7 +136,7 @@ export function Exercise() {
   useEffect(() => void load(), [load]);
   useForeground(() => void load());
   useLive((event) => {
-    if (event.type.startsWith('workout.') || event.type.startsWith('sport.') || event.type === 'member.updated') void load();
+    if (event.type.startsWith('workout.') || event.type.startsWith('sport.') || event.type === 'member.updated' || event.type === 'calendar.synced') void load();
   });
 
   const act = async (request: Promise<unknown>) => {

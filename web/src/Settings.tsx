@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
-import type { ExerciseSummary, Me } from '@weok/shared';
+import type { CalendarLinks, ExerciseSummary, Me } from '@weok/shared';
 import { api } from './api.ts';
+import { CalendarLinksForm } from './CalendarLinks.tsx';
 import { Icon } from './icons.tsx';
 import { InviteLink, useInviteLink } from './InviteLink.tsx';
 import { navigate } from './nav.ts';
@@ -58,6 +59,11 @@ export function Settings(props: { me: Me; onChanged: () => void; onSignedOut: ()
   const [homes, setHomes] = useState<number | undefined>(undefined);
   const [exercise, setExercise] = useState<ExerciseSummary | undefined>(undefined);
   const [repeating, setRepeating] = useState(false);
+  const [links, setLinks] = useState<CalendarLinks | undefined>(undefined);
+  const [linking, setLinking] = useState(false);
+  const loadLinks = () => void api.calendarLinks().then(setLinks, () => {});
+  useEffect(loadLinks, []);
+  const linked = links ? Number(links.sport.linked) + Number(links.us.linked) : undefined;
   const loadExercise = () => void api.exercise().then(setExercise, () => {});
   useEffect(loadExercise, []);
   const link = useInviteLink();
@@ -126,6 +132,11 @@ export function Settings(props: { me: Me; onChanged: () => void; onSignedOut: ()
           value={me.home.cookingTime}
           onChange={(cookingTime) => void save(api.updateHome({ cookingTime }))}
         />
+        <button className="row" onClick={() => setLinking(true)}>
+          <Icon name="events" />
+          <span className="grow">Calendars</span>
+          <span className="value">{linked === undefined ? '' : `${linked} linked`}</span>
+        </button>
         <label className="row">
           <span className="spacer" />
           <span className="grow">Your birthday</span>
@@ -172,6 +183,18 @@ export function Settings(props: { me: Me; onChanged: () => void; onSignedOut: ()
         <Sheet label="Repeating sports" onClose={() => setRepeating(false)}>
           <p className="sheet-title">Every week</p>
           <RecurringEditor sports={exercise.me.sports} recurring={exercise.me.recurring} onChanged={loadExercise} />
+        </Sheet>
+      )}
+
+      {linking && (
+        <Sheet
+          label="Calendars"
+          onClose={() => {
+            setLinking(false);
+            loadLinks();
+          }}
+        >
+          <CalendarLinksForm />
         </Sheet>
       )}
 

@@ -43,6 +43,7 @@ test('events: upcoming, soonest first; the home circle follows time together', (
     time: '19:00',
     note: 'Bring wine.',
     together: false,
+    fromCalendar: false,
   });
   // The next thing together is 18 days away: nothing within 14 days.
   assert.equal(list.togetherSoon, false);
@@ -172,7 +173,16 @@ test('calendar and events API: shared inside a home, invisible outside; the spor
   assert.equal((await app.inject({ url: '/api/calendar' })).statusCode, 401);
   assert.equal((await app.inject({ url: '/api/events' })).statusCode, 401);
 
-  // Events belong to the home: either partner can remove one.
+  // Events belong to the home: either partner can change or remove one.
+  const patch = (memberId: string, payload: object) =>
+    app.inject({ method: 'PATCH', url: `/api/events/${event}`, headers: as(db, memberId), payload });
+  assert.equal((await patch(e.memberId, { title: 'Dinner out', time: null, together: false })).statusCode, 200);
+  assert.equal((await patch(other.memberId, { title: 'Hijacked' })).statusCode, 404);
+  assert.equal((await patch(e.memberId, { date: 'someday' })).statusCode, 400);
+  assert.deepEqual(
+    (await json<EventList>(g.memberId, '/api/events')).events.map((ev) => [ev.title, ev.time, ev.together, ev.note]),
+    [['Dinner out', null, false, 'At home']],
+  );
   assert.equal((await call(e.memberId, 'DELETE', `/api/events/${event}`)).statusCode, 200);
   assert.equal((await call(g.memberId, 'DELETE', `/api/recurring/${recurring}`)).statusCode, 200);
   await app.close();

@@ -51,6 +51,12 @@ export function weekStart(timeZone: string, date = new Date()): Date {
 /** A weekly time such as the shopping time: 'D HH:MM', D = ISO weekday. */
 export const WEEKLY_TIME = /^([1-7]) ([01]\d|2[0-3]):([0-5]\d)$/;
 
+/** 'D HH:MM' as its parts, or null if it is not a weekly time. */
+export function parseWeekly(weeklyTime: string): { weekday: number; time: string } | null {
+  const match = WEEKLY_TIME.exec(weeklyTime);
+  return match ? { weekday: Number(match[1]), time: `${match[2]}:${match[3]}` } : null;
+}
+
 /** Minutes of wall-clock time from `now` until the next occurrence of a weekly time. */
 export function minutesUntil(weeklyTime: string, now: { weekday: number; minutes: number }): number | null {
   const match = WEEKLY_TIME.exec(weeklyTime);

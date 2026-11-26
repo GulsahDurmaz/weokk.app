@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import type { ExerciseSummary, InviteKind } from '@weok/shared';
 import { api, errorMessage } from './api.ts';
+import { CalendarLinksForm } from './CalendarLinks.tsx';
 import { Icon } from './icons.tsx';
 import { InviteLink, useInviteLink } from './InviteLink.tsx';
 import { RecoveryWords } from './RecoveryWords.tsx';
@@ -11,15 +12,15 @@ import { Wordmark } from './Wordmark.tsx';
 const DEFAULT_TARGET = 4;
 
 /**
- * Setup, opened from an invite link (designs 27–28):
- * 1 you and your home, then the passkey and the recovery code, 2 weekly target.
- * Calendar links (29) join with the calendar bridges.
+ * Setup, opened from an invite link (designs 27–29):
+ * 1 you and your home, then the passkey and the recovery code, 2 sports and weekly
+ * target, 3 calendar links (design 29).
  */
 export function Invite({ onDone }: { onDone: () => void }) {
   // The token lives in the URL fragment, so the browser itself never sends it to a server.
   const [token] = useState(() => location.hash.slice(1));
   const [kind, setKind] = useState<InviteKind | null | undefined>(undefined);
-  const [step, setStep] = useState<'you' | 'code' | 'target'>('you');
+  const [step, setStep] = useState<'you' | 'code' | 'target' | 'calendars'>('you');
   const [initial, setInitial] = useState('');
   const [birthday, setBirthday] = useState('');
   const [homeName, setHomeName] = useState('Our home');
@@ -71,11 +72,11 @@ export function Invite({ onDone }: { onDone: () => void }) {
     setBusy(true);
     try {
       await api.updateMe({ weeklyTarget: target });
-      onDone();
+      setStep('calendars');
     } catch (caught) {
       setError(errorMessage(caught));
-      setBusy(false);
     }
+    setBusy(false);
   }
 
   if (kind === undefined) return <main className="screen" />;
@@ -88,6 +89,21 @@ export function Invite({ onDone }: { onDone: () => void }) {
     );
   }
   if (step === 'code') return <RecoveryWords code={recoveryCode} onDone={() => setStep('target')} />;
+
+  if (step === 'calendars') {
+    return (
+      <main className="screen">
+        <button className="back" aria-label="Back" onClick={() => setStep('target')}>
+          <Icon name="back" size={22} />
+        </button>
+        <CalendarLinksForm />
+        <span className="progress">3 / 3</span>
+        <button className="next" aria-label="Done" onClick={onDone}>
+          <Icon name="forward" size={22} />
+        </button>
+      </main>
+    );
+  }
 
   if (step === 'target') {
     return (
@@ -135,8 +151,8 @@ export function Invite({ onDone }: { onDone: () => void }) {
         )}
         <InviteLink link={link} />
         {error && <p className="hint">{error}</p>}
-        <span className="progress">2 / 2</span>
-        <button className="next" aria-label="Done" onClick={finish} disabled={busy}>
+        <span className="progress">2 / 3</span>
+        <button className="next" aria-label="Continue" onClick={finish} disabled={busy}>
           <Icon name="forward" size={22} />
         </button>
       </main>
@@ -169,7 +185,7 @@ export function Invite({ onDone }: { onDone: () => void }) {
           </label>
         )}
         {error && <p className="hint">{error}</p>}
-        <span className="progress">1 / 2</span>
+        <span className="progress">1 / 3</span>
         <button className="next" aria-label="Continue: create your passkey" disabled={busy}>
           <Icon name="forward" size={22} />
         </button>

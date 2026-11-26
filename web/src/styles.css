@@ -1355,3 +1355,47 @@ form.repeat-add input.value {
   opacity: 1;
   font-size: 14px;
 }
+
+/* --- Calendar links (design 29) --- */
+
+.calendar-links {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.link-field {
+  gap: 8px;
+}
+
+.link-field input {
+  font-size: 14px;
+}
+
+.link-state {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.link-state .quiet {
+  margin-left: auto;
+}
+
+a.pill {
+  color: inherit;
+  text-decoration: none;
+}
+
+.month {
+  touch-action: pan-y; /* sideways swipes move between months */
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.month-name {
+  display: block;
+  margin: -8px 0 14px;
+  font-size: 12px;
+  opacity: 0.5;
+}

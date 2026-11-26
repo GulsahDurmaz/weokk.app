@@ -5,6 +5,7 @@ import type {
 } from '@simplewebauthn/browser';
 import type {
   CalendarData,
+  CalendarLinks,
   Circle,
   EventList,
   ExerciseSummary,
@@ -27,7 +28,7 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(method: 'GET' | 'POST' | 'PATCH' | 'DELETE', path: string, body?: unknown): Promise<T> {
+async function request<T>(method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE', path: string, body?: unknown): Promise<T> {
   const response = await fetch(path, {
     method,
     headers: body === undefined ? undefined : { 'content-type': 'application/json' },
@@ -140,7 +141,22 @@ export const api = {
   addEvent: (event: { title: string; date: string; time: string | null; together: boolean; note: string }) =>
     request<{ id: string }>('POST', '/api/events', event),
 
+  updateEvent: (id: string, event: { title: string; date: string; time: string | null; together: boolean; note: string }) =>
+    request('PATCH', `/api/events/${id}`, event),
+
   deleteEvent: (id: string) => request('DELETE', `/api/events/${id}`),
+
+  calendarLinks: () => request<CalendarLinks>('GET', '/api/calendar-links'),
+
+  /** Sets or replaces a calendar link; null removes it. Returns the new status. */
+  saveCalendarLinks: (links: { sport?: string | null; us?: string | null }) =>
+    request<CalendarLinks>('PUT', '/api/calendar-links', links),
+
+  /** Asks the server to read the home's calendars now. */
+  refreshCalendars: () => request('POST', '/api/calendar-links/refresh'),
+
+  /** Creates (or replaces) the address of our own calendar feed. */
+  createFeed: () => request<{ feedUrl: string }>('POST', '/api/calendar-links/feed'),
 
   /** The shared calendar for a range of days; without a range, the tracked week. */
   calendar: (range?: { from: string; to: string }) =>

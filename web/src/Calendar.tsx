@@ -1,12 +1,12 @@
-import { useCallback, useEffect, useState } from 'react';
-import type { ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { PointerEvent, ReactNode } from 'react';
 import type { CalendarData, Me } from '@weok/shared';
 import { api } from './api.ts';
 import { AddEventSheet } from './Events.tsx';
 import { Icon } from './icons.tsx';
 import { useForeground, useLive } from './live.ts';
 import { navigate } from './nav.ts';
-import { addDays, dayOfMonth, daysBetween, monthRange, parseWeeklyTime, WEEKDAY_LETTERS, weekdayOf } from './time.ts';
+import { addDays, dayOfMonth, daysBetween, monthName, monthRange, parseWeeklyTime, WEEKDAY_LETTERS, weekdayOf } from './time.ts';
 
 type View = 'W' | 'M' | 'L';
 
@@ -163,13 +163,41 @@ function Week({ data, myId, onBook }: { data: CalendarData; myId: string; onBook
   );
 }
 
-function Month({ data, myId, onBook }: { data: CalendarData; myId: string; onBook: (sportId: string, day: string, time: string | null) => void }) {
-  const [selected, setSelected] = useState(data.today);
+/** A sideways swipe further than this moves to the next or previous month. */
+const SWIPE_PX = 50;
+
+function Month(props: {
+  data: CalendarData;
+  myId: string;
+  onBook: (sportId: string, day: string, time: string | null) => void;
+  /** +1: the next month, -1: the previous one. */
+  onMove: (months: number) => void;
+}) {
+  const { data, myId, onBook } = props;
+  // Today when this is the current month, otherwise its first day.
+  const [selected, setSelected] = useState(data.today >= data.from && data.today <= data.to ? data.today : data.from);
+  const start = useRef<{ x: number; y: number } | null>(null);
+  const swipe = {
+    onPointerDown: (event: PointerEvent) => {
+      start.current = { x: event.clientX, y: event.clientY };
+    },
+    onPointerUp: (event: PointerEvent) => {
+      const from = start.current;
+      start.current = null;
+      if (!from) return;
+      const [dx, dy] = [event.clientX - from.x, event.clientY - from.y];
+      if (Math.abs(dx) > SWIPE_PX && Math.abs(dx) > 2 * Math.abs(dy)) props.onMove(dx < 0 ? 1 : -1);
+    },
+    onPointerCancel: () => {
+      start.current = null;
+    },
+  };
   const days = daysBetween(data.from, data.to) + 1;
   const withEvents = new Set(data.events.map((event) => event.date));
   return (
     <>
-      <div className="month">
+      <div className="month" {...swipe}>
+        <span className="month-name">{monthName(data.from)}</span>
         <div className="month-grid letters">
           {WEEKDAY_LETTERS.map((letter, index) => (
             <span key={index}>{letter}</span>
@@ -281,14 +309,18 @@ export function Calendar({ me }: { me: Me }) {
   const [week, setWeek] = useState<CalendarData | undefined>(undefined);
   const [month, setMonth] = useState<CalendarData | undefined>(undefined);
   const [adding, setAdding] = useState(false);
+  // How many months the month view has been swiped away from the current one.
+  const [offset, setOffset] = useState(0);
 
   const load = useCallback(async () => {
     const current = await api.calendar().catch(() => undefined);
     if (!current) return;
     setWeek(current);
-    if (view === 'M') await api.calendar(monthRange(current.today)).then(setMonth, () => {});
-  }, [view]);
+    if (view === 'M') await api.calendar(monthRange(current.today, offset)).then(setMonth, () => {});
+  }, [view, offset]);
   useEffect(() => void load(), [load]);
+  // Opening the calendar reads the linked iCloud calendars; what changed arrives as an event.
+  useEffect(() => void api.refreshCalendars().catch(() => {}), []);
   useForeground(() => void load());
   useLive((event) => {
     if (event.type !== 'home.state') void load();
@@ -313,7 +345,9 @@ export function Calendar({ me }: { me: Me }) {
       </div>
 
       {view === 'W' && week && <Week data={week} myId={me.member.id} onBook={book} />}
-      {view === 'M' && month && <Month key={month.from} data={month} myId={me.member.id} onBook={book} />}
+      {view === 'M' && month && (
+        <Month key={month.from} data={month} myId={me.member.id} onBook={book} onMove={(months) => setOffset(offset + months)} />
+      )}
       {view === 'L' && week && <Life me={me} today={week.today} />}
 
       {view !== 'L' && (

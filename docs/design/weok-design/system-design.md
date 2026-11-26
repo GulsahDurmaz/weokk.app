@@ -39,7 +39,7 @@ SQLite holds 16 tables; each one belongs either to a home (`home_id`) or to a pe
 
 | Table | Belongs to | Main fields |
 | --- | --- | --- |
-| `homes` | — | id, name, timezone, shopping_time, cooking_time, met_on, reminder_time, created_at |
+| `homes` | — | id, name, timezone, shopping_time, cooking_time, met_on, reminder_time, ics_secret_hash, ics_secret_encrypted, created_at |
 | `members` | home | id, home_id, initial, birthday, weekly_target, role (`owner`/`member`), is_system_admin, created_at |
 | `passkeys` | person | id, member_id, credential_id, public_key, counter, transports |
 | `invites` | home / system | id, token_hash, kind (`new_home`/`join_home`), home_id?, created_by?, expires_at, used_at |
@@ -51,7 +51,7 @@ SQLite holds 16 tables; each one belongs either to a home (`home_id`) or to a pe
 | `recurring_sports` | person | id, home_id, member_id, sport_id, weekday, time? |
 | `workouts` | person | id, home_id, member_id, sport_id?, date (YYYY-MM-DD, home time), time? (HH:MM), state (`booked`/`done`), source (`manual`/`calendar`), external_uid? |
 | `events` | home | id, home_id, title, date (YYYY-MM-DD, home time), time? (HH:MM), note, together, source, external_uid?, created_by |
-| `calendar_links` | home / person | id, home_id, member_id?, kind (`sport`/`us`), url (encrypted), etag, last_modified, last_checked |
+| `calendar_links` | home / person | id, home_id, member_id? (set for `sport`, empty for `us`), kind (`sport`/`us`), url_encrypted, etag, last_modified, last_checked, failures, last_error |
 | `nudges` | home | id, home_id, from_member, to_member, kind, created_at, read_at? |
 | `activity` | home | id, home_id, member_id, verb, subject, created_at (feed for the updates card) |
 | `push_subscriptions` | person | id, member_id, endpoint, keys (JSON) |
@@ -92,12 +92,12 @@ The API is a JSON REST interface under the `/api` prefix (the paths below are wr
 | Meals | `GET /meals` (the week shown, its meals and the food collection), `POST /foods`, `PATCH/DELETE /foods/:id`, `POST /foods/:id/to-shopping`, `POST /meals` (plan a food into the week shown), `PATCH/DELETE /meals/:id`, `POST /meals/:id/eat` |
 | Shopping | `GET/POST /items`, `PATCH /items/:id` (state), `DELETE /items/:id` |
 | Exercise | `GET /exercise` (your sports and this week's workouts, your counts for this and last week, everyone else's count for this week), `GET /exercise/stats?period=W\|M\|Y` (your workouts by sport), `POST /sports`, `DELETE /sports/:id`, `POST /workouts` (one of your sports; done today, or booked when a later day and optional time are given), `DELETE /workouts/:id`, `POST /recurring`, `DELETE /recurring/:id` |
-| Events | `GET /events` (upcoming, and whether something together is within 14 days), `POST /events`, `DELETE /events/:id` |
-| Calendar | `GET /calendar?from&to` (events, everyone's workouts and repeating sports, shopping and cooking time, the week's target dots; without a range: the tracked week), `PUT /calendar-links`, `POST /calendar-links/refresh`, `GET /ics/:secret.ics` |
+| Events | `GET /events` (upcoming, and whether something together is within 14 days), `POST /events`, `PATCH /events/:id`, `DELETE /events/:id` |
+| Calendar | `GET /calendar?from&to` (events, everyone's workouts and repeating sports, shopping and cooking time, the week's target dots; without a range: the tracked week), `GET /calendar-links` (whether each link is set and readable, and the feed address; never the links themselves), `PUT /calendar-links` (set, replace or remove your Sport link and the home's Us link), `POST /calendar-links/refresh`, `POST /calendar-links/feed` (create or replace the feed address), `GET /ics/:secret.ics` (no session) |
 | Nudges | `POST /nudges`, `PATCH /nudges/:id/read`, `GET /activity` |
 | Notifications | `POST /push/subscribe`, `DELETE /push/subscribe` |
 
-- **WebSocket:** `GET /api/ws` (`@fastify/websocket`); the connection verifies the session cookie and the `Origin` header and joins the person to their home's channel, the only channel it can ever be in. After every write the server broadcasts a `{type, id, data}` event to that home (`item.created`, `item.updated`, `item.deleted`, `food.created`, `food.updated`, `food.deleted`, `meal.planned`, `meal.updated`, `meal.eaten`, `meal.removed`, `sport.created`, `sport.deleted`, `workout.created`, `workout.deleted`, `recurring.created`, `recurring.deleted`, `event.created`, `event.deleted`, `home.updated`, `member.updated`, later `nudge.created` …). Workout events say who, not which sport, followed by `home.state` with the resulting home screen circles. The client reconnects with a back-off and re-reads its data whenever the app returns to the foreground.
+- **WebSocket:** `GET /api/ws` (`@fastify/websocket`); the connection verifies the session cookie and the `Origin` header and joins the person to their home's channel, the only channel it can ever be in. After every write the server broadcasts a `{type, id, data}` event to that home (`item.created`, `item.updated`, `item.deleted`, `food.created`, `food.updated`, `food.deleted`, `meal.planned`, `meal.updated`, `meal.eaten`, `meal.removed`, `sport.created`, `sport.deleted`, `workout.created`, `workout.deleted`, `recurring.created`, `recurring.deleted`, `event.created`, `event.updated`, `event.deleted`, `calendar.synced`, `home.updated`, `member.updated`, later `nudge.created` …). Workout events say who, not which sport, followed by `home.state` with the resulting home screen circles. The client reconnects with a back-off and re-reads its data whenever the app returns to the foreground.
 - **Optimistic updates:** the front end shows a change immediately and confirms it when the server answers; on error it rolls back.
 - **Offline:** the service worker caches the last state; actions taken offline are queued and sent when the connection returns.
 - **Validation:** every input is checked against a schema (zod); request size and rate are limited.
@@ -108,18 +108,20 @@ iCloud public calendars send no webhooks, so reading is done by polling; the app
 
 **Reading (iCloud → weok)**
 
-1. Each home's `calendar_links` are read every 30 minutes, and every 10 minutes on Sundays between 16:00 and 22:00. They are also read immediately when the app opens and on pull-to-refresh.
+1. Each home's `calendar_links` are read every 30 minutes, and every 10 minutes on Sundays between 16:00 and 22:00 (home time). A job runs every 10 minutes and reads the links that are due; it also runs once when the server starts. Links are read immediately when one is saved and when the calendar page opens (at most once a minute per link).
 2. Requests carry `If-None-Match` / `If-Modified-Since`; a `304` response means nothing is done.
-3. The ICS is parsed, keeping only events from 60 days ago to 90 days ahead; recurring events are expanded.
-4. **Sport calendar:** an event whose title contains one of the person's sport names becomes a `workouts` row (`state=booked`, suggested as `done` once it is in the past). Unmatched events are ignored.
-5. **Us calendar:** every event becomes an `events` row with `together=true`.
-6. Matching uses `external_uid`: a changed event is updated, an event removed from the calendar is removed from the app.
+3. The ICS is parsed with `ical.js`, keeping only events from 60 days ago to 90 days ahead. Recurring events are expanded, honouring EXDATE and moved or changed single occurrences; times are converted from the event's own time zone (the VTIMEZONE in the file) to the home's.
+4. **Sport calendar** (one per person): an event whose title contains one of that person's sport names (ignoring case; the longest name wins) becomes a `workouts` row with `state=booked` and `source=calendar`; it counts as done once its day has passed. Unmatched events are ignored.
+5. **Us calendar** (one per home): every event becomes an `events` row with `together=true` and `source=calendar`. These events are read-only in the app.
+6. Matching uses `external_uid` (the event's UID, plus the original start for one occurrence of a series): a changed event is updated, an event removed from the calendar is removed from the app. Removing a link removes what it brought in from today on.
+7. A read that fails is counted (`failures`, `last_error`) and changes nothing; the link shows as "could not be read".
+8. Only public `https://` (or `webcal://`) addresses are accepted, never an address inside the server's own network, and redirects are not followed.
 
 **Publishing (weok → iPhone Calendar)**
 
-- `GET /api/ics/:secret.ics` publishes the events added in the app plus the shopping and cooking times.
-- `secret` is a random 32-byte value and can be regenerated in settings. It is added once on the iPhone with "Subscribe to Calendar".
-- Calendar links are stored encrypted in the database (the key lives in the server's environment).
+- `GET /api/ics/:secret.ics` publishes the events added in the app (not the ones imported from the Us calendar) plus the shopping and cooking times as weekly repeating entries. Times are written without a time zone ("floating"), so the phone shows them at the same clock time.
+- `secret` is a random 32-byte value and can be regenerated in settings, which cuts off the old address at once. The server stores its hash (to find the home) and an encrypted copy (to show the address again). It is added once on the iPhone with "Subscribe to Calendar"; the address is offered as a `webcal://` link.
+- Calendar links are stored encrypted in the database with AES-256-GCM; the key is `WEOK_SECRET_KEY` (32 bytes) in the server's environment. In local development a key file is generated next to the database; in production the server refuses to start without the variable.
 
 ## Notifications and scheduled jobs
 
@@ -217,8 +219,11 @@ A native iPhone app uses the same API and the same passkeys; the database and se
 - **Booking by hand:** in the log sheet, choosing a later day (and optionally a time) books the workout instead of logging it; up to 60 days ahead, and up to 7 days back to log after the fact. Bookings will also come from the Sport calendar.
 - **A booking becomes done by itself** once its day has passed; there is no confirmation step. Until then (its own day included) it counts as booked.
 - **Repeating sports** are an expectation, not a booking: they do not count towards the target. In the calendar a repeating sport with no booking or workout of that person and sport on its day (today or later) shows as a small red ring; its owner can tap it to book it.
-- **Events page:** up to four circles standing on the line in order of time; the closer, the bigger (120 px for today or tomorrow, shrinking to 44 px). When nothing together is planned within 14 days, an empty red ring takes its place in that order and opens the add sheet with "Both of us" chosen. Tapping an event opens its card, where it can be removed.
-- **Calendar page:** W lists the tracked week (the coming week on Sunday) with the target dots on top, M shows the current month with the chosen day's entries underneath, L is Weeks of my life. A "+" adds an event. The initials on the right of a day are the people who worked out that day.
+- **ICS parsing** uses `ical.js` (Mozilla): no dependencies of its own, and it handles repeating events, exceptions and time zones. `node-ical` was the alternative; it pulls in four further packages.
+- **Month view:** swipe left or right to move between months.
+- **Events** can be edited from their card (the add sheet, filled in), unless they came from the Us calendar.
+- **Events page:** up to four circles standing on the line in order of time; the closer, the bigger (120 px for today or tomorrow, shrinking to 44 px). When nothing together is planned within 14 days, an empty red ring takes its place in that order and opens the add sheet with "Both of us" chosen. Tapping an event opens its card, where it can be edited or removed.
+- **Calendar page:** W lists the tracked week (the coming week on Sunday) with the target dots on top, M shows a month (the current one first) with the chosen day's entries underneath, L is Weeks of my life. A "+" adds an event. The initials on the right of a day are the people who worked out that day.
 - **Weeks of my life** uses the person's birthday and the home's "We met on"; it is computed on the phone.
 - **Shopping:** the grid shows the first 12 needed one-off items, the rest follow as items are bought. Holding an item opens a sheet with its name and a Remove button.
-- **Setup** has two steps for now (you and your home; your sports and weekly target). Repeating sports and calendar links join with the calendar.
+- **Setup** has three steps: you and your home; your sports, repeating sports and weekly target; calendar links.
