@@ -1,0 +1,31 @@
+import { useCallback, useEffect, useState } from 'react';
+import type { Me } from '@weok/shared';
+import { api } from './api.ts';
+import { Home } from './Home.tsx';
+import { Invite } from './Invite.tsx';
+import { navigate, usePath } from './nav.ts';
+import { Recover } from './Recover.tsx';
+import { Settings } from './Settings.tsx';
+import { SignIn } from './SignIn.tsx';
+
+export function App() {
+  const path = usePath();
+  // undefined: still loading, null: signed out
+  const [me, setMe] = useState<Me | null | undefined>(undefined);
+
+  const refresh = useCallback(() => api.me().then(setMe, () => setMe(null)), []);
+  useEffect(() => void refresh(), [refresh]);
+
+  const enter = async () => {
+    await refresh();
+    navigate('/');
+  };
+
+  if (path === '/invite') return <Invite onDone={enter} />;
+  if (me === undefined) return <main className="screen" />;
+  if (me === null) {
+    return path === '/recover' ? <Recover onDone={enter} /> : <SignIn onDone={enter} />;
+  }
+  if (path === '/settings') return <Settings me={me} onSignedOut={enter} />;
+  return <Home me={me} />;
+}

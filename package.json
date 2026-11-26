@@ -15,7 +15,10 @@
     "build": "npm run build -w web",
     "start": "npm run start -w server",
     "typecheck": "tsc -p shared && tsc -p server && tsc -p web",
-    "icons": "node scripts/make-icons.mjs"
+    "icons": "node scripts/make-icons.mjs",
+    "invite": "node server/src/cli.ts invite",
+    "test": "npm test -w server",
+    "make-admin": "node server/src/cli.ts make-admin"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",

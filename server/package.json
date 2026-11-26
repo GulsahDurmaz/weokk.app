@@ -5,12 +5,17 @@
   "type": "module",
   "scripts": {
     "dev": "node --watch src/index.ts",
-    "start": "node src/index.ts"
+    "start": "node src/index.ts",
+    "invite": "node src/cli.ts invite",
+    "test": "node --test \"test/*.test.ts\"",
+    "make-admin": "node src/cli.ts make-admin"
   },
   "dependencies": {
+    "@simplewebauthn/server": "^14.1.0",
     "@weok/shared": "^0.0.0",
     "better-sqlite3": "^13.2.0",
-    "fastify": "^5.12.8"
+    "fastify": "^5.12.8",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/better-sqlite3": "^9.6.0"

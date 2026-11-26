@@ -48,3 +48,152 @@ body {
   border-radius: 50%;
   background: var(--ink);
 }
+
+/* --- Account screens --- */
+
+button,
+input,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: 0.4;
+}
+
+.home {
+  position: relative;
+}
+
+.screen {
+  position: relative;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 28px;
+  padding: calc(env(safe-area-inset-top) + 72px) 32px calc(env(safe-area-inset-bottom) + 32px);
+}
+
+.wordmark {
+  font-size: 44px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+
+form {
+  width: min(100%, 280px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 28px;
+}
+
+label {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+}
+
+input,
+textarea {
+  width: 100%;
+  padding: 8px 0;
+  font-size: 18px; /* 16px+ keeps iOS from zooming on focus */
+  background: none;
+  border: 0;
+  border-bottom: 1px solid var(--ink);
+  border-radius: 0;
+  outline: none;
+  resize: none;
+}
+
+input.initial {
+  text-transform: uppercase;
+}
+
+.action {
+  padding: 6px 0;
+  font-size: 18px;
+  font-weight: 600;
+  border-bottom: 1px solid var(--ink);
+}
+
+.quiet {
+  font-size: 14px;
+  opacity: 0.6;
+}
+
+.note {
+  margin: 0;
+  max-width: 280px;
+  font-size: 14px;
+  text-align: center;
+}
+
+.link {
+  margin: 0;
+  max-width: 100%;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+  text-align: center;
+  user-select: all;
+}
+
+/* A small circle holding one character: a member's initial or a back arrow. */
+.dot {
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--ink);
+  color: var(--cream);
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.corner {
+  position: absolute;
+  top: calc(env(safe-area-inset-top) + 16px);
+  right: 16px;
+}
+
+.people {
+  display: flex;
+  gap: 12px;
+}
+
+.words {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: word;
+  display: grid;
+  grid-template-columns: repeat(2, auto);
+  gap: 10px 36px;
+  font-size: 18px;
+}
+
+.words li {
+  counter-increment: word;
+}
+
+.words li::before {
+  content: counter(word);
+  display: inline-block;
+  width: 1.8em;
+  font-size: 12px;
+  opacity: 0.5;
+}

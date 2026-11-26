@@ -15,7 +15,7 @@ Sections: Meals (weekly meal plan, food collection, optional recipes), Shopping 
 - `server/`: Node.js + TypeScript, Fastify, better-sqlite3, numbered SQL migrations applied on startup, zod validation, WebSocket for real-time sync, node-cron for scheduled jobs
 - `web/`: React + Vite + TypeScript, installable PWA (manifest + service worker), mobile-first for iPhone
 - `shared/`: shared types and the pure function `homeState()` that computes the four home-screen circles
-- Auth (later milestone): passkeys only (WebAuthn), invite links, single-use new_home invites created by the admin
+- Auth: passkeys only (WebAuthn), invite links, single-use new_home invites created by a system admin
 - Later: Caddy in front (HTTPS), one VPS in Europe, domain weok.app
 
 ## Design tokens
@@ -24,11 +24,12 @@ Sections: Meals (weekly meal plan, food collection, optional recipes), Shopping 
 - Typeface: system UI (SF on iPhone). No web fonts are loaded.
 - Wordmark: an SVG file with outlined paths (Outfit 800), provided by the owner later. Until then `web/src/Wordmark.tsx` renders a placeholder text wordmark.
 - Minimal, almost no text, perfect circles only.
+- The owner's design reference (system design, screen mock-ups, logo SVGs) is in `docs/design/weok-design/`. Read its README before building or changing a screen.
 
 ## Milestones
 
 1. Skeleton (done)
-2. Accounts (passkeys, homes, invites)
+2. Accounts (passkeys, homes, invites) (done)
 3. Home screen + homeState
 4. Shopping
 5. Meals
@@ -41,8 +42,11 @@ Work on one milestone at a time, only when asked. Commit to git at the end of ev
 
 ## Commands
 
-- `npm run dev` — server on http://127.0.0.1:3000 (reloads on change) + Vite on http://localhost:5173 (proxies `/health` and `/api` to the server)
+- `npm run dev` — server on http://127.0.0.1:3100 (reloads on change) + Vite on http://localhost:5173 (proxies `/health` and `/api` to the server)
 - `npm run typecheck` — type-check all three workspaces
+- `npm test` — server tests (`node --test`, files in `server/test/*.test.ts`; no test library)
+- `npm run invite` — CLI: creates a single-use new_home invite (valid 7 days) and prints the link
+- `npm run make-admin -- <member id>` — CLI: makes a member a system admin
 - `npm run build` — production build of `web/` into `web/dist`
 - `npm run icons` — regenerate the PNG app icons in `web/public`
 
@@ -51,5 +55,18 @@ Work on one milestone at a time, only when asked. Commit to git at the end of ev
 - npm workspaces monorepo; all dependencies are installed from the root (`npm install <pkg> -w server`).
 - No build step for TypeScript on the server or in `shared/`: Node runs the `.ts` files directly (type stripping). Never use TypeScript features that need transformation — `enum`, `namespace`, constructor parameter properties (`erasableSyntaxOnly` enforces this). Write relative imports with the `.ts` extension and use `import type` for types.
 - Migrations live in `server/migrations/NNN_name.sql`. Never edit one that has been applied; add a new numbered file. They run on server startup, each in a transaction, tracked in `schema_migrations`.
-- The SQLite file is `server/data/weok.db` (override with `WEOK_DB`); `PORT` and `HOST` override the listen address.
+- Dependencies added with the owner's approval beyond the stack list: `@vitejs/plugin-react`, the `@types/*` packages, `@simplewebauthn/server`, `@simplewebauthn/browser`. Cookies, routing in the web app, icons and the dev runner are hand-written on purpose.
+- The SQLite file is `server/data/weok.db` (override with `WEOK_DB`). The server listens on port 3100; `PORT` and `HOST` override.
+- `WEOK_ORIGIN` (default `http://localhost:5173`) is the origin the browser sees: passkeys are bound to its hostname, invite links are built from it, and the session cookie is `Secure` unless it is plain http (localhost).
 - The PWA manifest, service worker (`web/public/sw.js`) and icons are hand-written — no PWA plugin. The service worker is registered in production builds only.
+
+## Accounts and data access
+
+- **Home scoping:** request handlers read and write home-owned data only through `homeScope(db, session.homeId)` (`server/src/scope.ts`). Every statement must filter on `:home_id`, which the helper binds itself; unscoped SQL throws. Raw `db.prepare` is only for the auth plumbing (sessions, passkeys, invites). Every new home-owned table gets a `home_id` column, and `server/test/accounts.test.ts` holds the cross-home isolation test — extend it when adding sections.
+- **Secrets are stored only as SHA-256 hashes:** invite tokens, session tokens, recovery codes. They are high-entropy random values, so a plain hash is enough.
+- **Home role and system admin are two separate things.** `members.role` is the position inside a home: `owner` (opened the new_home invite) or `member`. `members.is_system_admin` is the system-level flag: only system admins can create new_home invites and see system totals (`/api/admin/*`). It is set only by `npm run make-admin` or automatically for the owner of the very first home on an empty database. Owning a home must never grant system rights — friend couples get new_home invites too.
+- **Invites:** `new_home` (system admins or the CLI; creates a home and its `owner`) and `join_home` (any member, 48 hours). Both single use. The token travels in the URL fragment (`/invite#token`) so it never appears in server logs.
+- **Passkeys only:** discoverable credentials with user verification required. Challenges live in memory for 5 minutes (`server/src/flows.ts`).
+- **Sessions:** cookie `weok_session`, 30 days, HttpOnly, SameSite=Lax. Non-GET requests with a foreign `Origin` header are refused.
+- **Recovery code:** 12 words from the 256-word list in `server/src/words.ts`, shown once. Using it replaces the member's passkeys, signs out their sessions and issues a new code.
+- Members have no name, only an `initial` (one letter) and a `birthday`.

@@ -1,0 +1,107 @@
+import type { Db } from './db.ts';
+import { sha256 } from './crypto.ts';
+import { findValidInvite } from './invites.ts';
+import { newRecoveryCode, normalizeRecoveryCode } from './words.ts';
+
+export interface NewPasskey {
+  id: string;
+  publicKey: Uint8Array;
+  counter: number;
+  transports?: string[];
+}
+
+export interface Profile {
+  initial: string;
+  birthday: string;
+}
+
+export class InviteError extends Error {}
+
+function insertPasskey(db: Db, memberId: number, passkey: NewPasskey): void {
+  db.prepare(
+    'INSERT INTO passkeys (member_id, credential_id, public_key, counter, transports) VALUES (?, ?, ?, ?, ?)',
+  ).run(
+    memberId,
+    passkey.id,
+    Buffer.from(passkey.publicKey),
+    passkey.counter,
+    passkey.transports ? JSON.stringify(passkey.transports) : null,
+  );
+}
+
+/**
+ * Consumes an invite and creates the member with their first passkey — all or nothing.
+ * A new_home invite also creates the home and makes the member its owner. Owning a home
+ * grants nothing outside it: only the owner of the very first home on an empty database
+ * becomes a system admin (everyone else needs `npm run make-admin`).
+ * Returns the recovery code, which exists in plain text only in this return value.
+ */
+export function registerFromInvite(
+  db: Db,
+  input: { token: string; profile: Profile; userHandle: string; passkey: NewPasskey; now?: Date },
+): { memberId: number; recoveryCode: string } {
+  const now = input.now ?? new Date();
+  return db.transaction(() => {
+    const invite = findValidInvite(db, input.token, now);
+    if (!invite) throw new InviteError('Invite is invalid, expired or already used');
+    db.prepare('UPDATE invites SET used_at = ? WHERE id = ?').run(now.toISOString(), invite.id);
+
+    const isFirstHome =
+      invite.kind === 'new_home' && db.prepare('SELECT 1 FROM homes LIMIT 1').get() === undefined;
+    const homeId =
+      invite.kind === 'new_home'
+        ? Number(db.prepare("INSERT INTO homes (name) VALUES ('')").run().lastInsertRowid)
+        : invite.home_id;
+
+    const recoveryCode = newRecoveryCode();
+    const memberId = Number(
+      db
+        .prepare(
+          `INSERT INTO members (home_id, role, is_system_admin, initial, birthday, user_handle, recovery_hash)
+           VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        )
+        .run(
+          homeId,
+          invite.kind === 'new_home' ? 'owner' : 'member',
+          isFirstHome ? 1 : 0,
+          input.profile.initial,
+          input.profile.birthday,
+          input.userHandle,
+          sha256(recoveryCode),
+        ).lastInsertRowid,
+    );
+    insertPasskey(db, memberId, input.passkey);
+    return { memberId, recoveryCode };
+  })();
+}
+
+/** Grants system admin rights. Only the CLI calls this. Returns false if there is no such member. */
+export function makeSystemAdmin(db: Db, memberId: number): boolean {
+  return db.prepare('UPDATE members SET is_system_admin = 1 WHERE id = ?').run(memberId).changes === 1;
+}
+
+export function findMemberByRecoveryCode(
+  db: Db,
+  code: string,
+): { id: number; initial: string; user_handle: string } | undefined {
+  return db
+    .prepare('SELECT id, initial, user_handle FROM members WHERE recovery_hash = ?')
+    .get(sha256(normalizeRecoveryCode(code))) as
+    | { id: number; initial: string; user_handle: string }
+    | undefined;
+}
+
+/**
+ * Finishes a recovery: the new passkey replaces all old ones, every session is signed
+ * out and the recovery code is rotated (the used one stops working).
+ */
+export function recoverMember(db: Db, memberId: number, passkey: NewPasskey): { recoveryCode: string } {
+  return db.transaction(() => {
+    db.prepare('DELETE FROM passkeys WHERE member_id = ?').run(memberId);
+    db.prepare('DELETE FROM sessions WHERE member_id = ?').run(memberId);
+    insertPasskey(db, memberId, passkey);
+    const recoveryCode = newRecoveryCode();
+    db.prepare('UPDATE members SET recovery_hash = ? WHERE id = ?').run(sha256(recoveryCode), memberId);
+    return { recoveryCode };
+  })();
+}
