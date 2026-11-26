@@ -11,6 +11,7 @@
     "make-admin": "node src/cli.ts make-admin"
   },
   "dependencies": {
+    "@fastify/websocket": "^11.3.7",
     "@simplewebauthn/server": "^14.1.0",
     "@weok/shared": "^0.0.0",
     "better-sqlite3": "^13.2.0",

@@ -8,7 +8,7 @@ export default defineConfig({
     port: 5173,
     proxy: {
       '/health': 'http://127.0.0.1:3100',
-      '/api': 'http://127.0.0.1:3100',
+      '/api': { target: 'http://127.0.0.1:3100', ws: true },
     },
   },
 });

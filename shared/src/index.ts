@@ -1,5 +1,6 @@
 export * from './constants.ts';
 export * from './homeState.ts';
+import type { Circle } from './homeState.ts';
 
 /** Position inside a home. Says nothing about system-level rights. */
 export type Role = 'owner' | 'member';
@@ -54,3 +55,15 @@ export interface ShoppingList {
   /** Bought since Monday, in the order it was bought. */
   bought: Item[];
 }
+
+/**
+ * Sent over the WebSocket (GET /api/ws) to everyone in a home after each write there.
+ * `home.state` follows every other event and carries the resulting home-screen circles.
+ */
+export type LiveEvent =
+  | { type: 'home.state'; id: string; data: { circles: Circle[] } }
+  | {
+      type: 'item.created' | 'item.updated' | 'item.deleted' | 'home.updated' | 'member.updated';
+      id: string;
+      data: unknown;
+    };

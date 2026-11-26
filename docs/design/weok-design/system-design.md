@@ -97,7 +97,7 @@ The API is a JSON REST interface under the `/api` prefix (the paths below are wr
 | Nudges | `POST /nudges`, `PATCH /nudges/:id/read`, `GET /activity` |
 | Notifications | `POST /push/subscribe`, `DELETE /push/subscribe` |
 
-- **WebSocket:** `GET /api/ws`; the connection verifies the session cookie and joins the person to their home's channel. After every write the server broadcasts a `{type, id, data}` event (`item.updated`, `meal.eaten`, `workout.created`, `nudge.created`, `home.state` …).
+- **WebSocket:** `GET /api/ws` (`@fastify/websocket`); the connection verifies the session cookie and the `Origin` header and joins the person to their home's channel, the only channel it can ever be in. After every write the server broadcasts a `{type, id, data}` event to that home (`item.created`, `item.updated`, `item.deleted`, `home.updated`, `member.updated`, later `meal.eaten`, `workout.created`, `nudge.created` …), followed by `home.state` with the resulting home screen circles. The client reconnects with a back-off and re-reads its data whenever the app returns to the foreground.
 - **Optimistic updates:** the front end shows a change immediately and confirms it when the server answers; on error it rolls back.
 - **Offline:** the service worker caches the last state; actions taken offline are queued and sent when the connection returns.
 - **Validation:** every input is checked against a schema (zod); request size and rate are limited.
@@ -149,16 +149,16 @@ Output per circle: `size` (0–1), `state` (`empty` / `sinking` / `normal` / `pr
 | --- | --- | --- | --- |
 | Meals | After Saturday 00:00 fewer than 3 meals chosen, or 0 portions left on a weekday | Size = chosen meals / 3; shrinks slightly as portions run out | — |
 | Shopping | Less than 2 hours to shopping time and items still needed | Size = items needed / 15; above 15 it reaches "about to burst" size | — |
-| Exercise | Whenever the tracked week is not fully planned: planned + done < target (both of you combined). Only exception: on Sunday before 18:00, when the week has just switched | Size = (done + booked) / target | Both reached the target; `lift = 34 + 28 × (total extra)` |
+| Exercise | Whenever the tracked week is not fully planned: planned + done < target (both of you combined). No exception: Sunday is planning day, so an unplanned coming week is already red on Sunday morning | Size = (done + booked) / target | Both reached the target; `lift = 34 + 28 × (total extra)` |
 | Events | Nothing together in the next 14 days | Size = closeness of the nearest event (14 days → small, 0 days → large) | — |
 
-- **Tracked week:** the exercise numbers are for the current week and switch to the coming week every Sunday (with the Sunday reset). Meals look at the coming week from Saturday 00:00.
+- **Tracked week:** the exercise numbers are for the current week and switch to the coming week every Sunday at 00:00 (with the Sunday reset). Meals look at the coming week from Saturday 00:00.
 - **Empty:** if a section has no data at all (day one), the circle waits as an empty ring.
 - **Press depth:** `depth = max(0, (r − 28) × 0.38)` pixels; a jumping circle sinks an extra `0.32 × lift` on landing.
 - **Sinking:** the circle turns red and its centre drops 6 px below the line, with a blurred reflection underneath.
 - **Layout:** the four circles are centred with 14 px between them; if the total width exceeds the screen, the outer ones run half off the edge.
 - **Reduce Motion:** when on, jumping stops and the ball stays still in the air; growing and sinking transitions stay soft.
-- Thresholds (3 meals, 15 items, 14 days, Sunday 18:00) live as constants in a single file (`shared/src/constants.ts`), ready to move into home settings.
+- Thresholds (3 meals, 15 items, 14 days, 2 hours before shopping) live as constants in a single file (`shared/src/constants.ts`), ready to move into home settings.
 
 **Home header and navigation**
 
@@ -207,7 +207,7 @@ A native iPhone app uses the same API and the same passkeys; the database and se
 - **System admin visibility:** no data from other homes is visible; only the total number of homes.
 - **Roles:** `owner`/`member` inside a home, plus a separate system admin flag.
 - **API prefix:** every endpoint is under `/api`. The server listens on port 3100.
-- **Exercise turns red** whenever the tracked week is not fully planned, except on Sunday before 18:00.
+- **Exercise turns red** whenever the tracked week is not fully planned, Sunday morning included. The exercise circle is therefore red, full or jumping, never small and black.
 - **Settings entry:** gear icon on the calendar page; long-press on the home screen date.
-- **Shopping:** the grid shows the first 12 needed one-off items, the rest follow as items are bought. Holding an item removes it. Until WebSocket sync is built, the shopping page re-reads the list every 10 seconds.
+- **Shopping:** the grid shows the first 12 needed one-off items, the rest follow as items are bought. Holding an item opens a sheet with its name and a Remove button.
 - **Setup** has two steps for now (you and your home; weekly target). Sports and calendar links join when those sections exist.

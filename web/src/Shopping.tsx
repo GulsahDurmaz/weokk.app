@@ -3,7 +3,9 @@ import type { FormEvent } from 'react';
 import type { Item, ShoppingList } from '@weok/shared';
 import { api } from './api.ts';
 import { Icon } from './icons.tsx';
+import { useForeground, useLive } from './live.ts';
 import { navigate } from './nav.ts';
+import { Sheet } from './Sheet.tsx';
 import { formatWeeklyTime } from './time.ts';
 import { useLongPress } from './useLongPress.ts';
 
@@ -12,8 +14,6 @@ const VISIBLE = 12;
 /** A bought item stays black this long (tap again to undo), then shrinks away. */
 const BOUGHT_MS = 1200;
 const SHRINK_MS = 300;
-/** Until changes are pushed over WebSocket, the list is re-read this often while open. */
-const REFRESH_MS = 10_000;
 
 type Leaving = 'bought' | 'shrinking';
 
@@ -50,10 +50,7 @@ function AddSheet({ onAdd, onClose }: { onAdd: (name: string, everyWeek: boolean
   }
 
   return (
-    <>
-      <div className="scrim" onClick={onClose} />
-      <div className="sheet" role="dialog" aria-label="Add an item">
-        <span className="sheet-handle" aria-hidden="true" />
+    <Sheet label="Add an item" onClose={onClose}>
         <form className="sheet-row" onSubmit={submit}>
           <Icon name="shopping" size={20} />
           <input
@@ -73,8 +70,7 @@ function AddSheet({ onAdd, onClose }: { onAdd: (name: string, everyWeek: boolean
           <span className={everyWeek ? 'toggle-dot on' : 'toggle-dot'} />
           Buy every week
         </button>
-      </div>
-    </>
+    </Sheet>
   );
 }
 
@@ -82,6 +78,7 @@ export function Shopping() {
   const [list, setList] = useState<ShoppingList | undefined>(undefined);
   const [view, setView] = useState<'list' | 'bought'>('list');
   const [adding, setAdding] = useState(false);
+  const [removing, setRemoving] = useState<Item | null>(null);
   // One-off items on their way out: just bought (black), then shrinking.
   const [leaving, setLeaving] = useState<Record<string, Leaving>>({});
   const kept = useRef<Record<string, Item>>({});
@@ -91,16 +88,14 @@ export function Shopping() {
 
   useEffect(() => {
     void load();
-    const refresh = () => document.visibilityState === 'visible' && void load();
-    const interval = setInterval(refresh, REFRESH_MS);
-    document.addEventListener('visibilitychange', refresh);
     const pending = timers.current;
-    return () => {
-      clearInterval(interval);
-      document.removeEventListener('visibilitychange', refresh);
-      Object.values(pending).forEach(clearTimeout);
-    };
+    return () => Object.values(pending).forEach(clearTimeout);
   }, [load]);
+  useForeground(() => void load());
+  // The partner's changes (and our own, echoed back) arrive over the socket.
+  useLive((event) => {
+    if (event.type.startsWith('item.') || event.type === 'home.updated') void load();
+  });
 
   /** Show a change at once, send it, then take the server's word for the result. */
   async function change(optimistic: (current: ShoppingList) => ShoppingList, request: Promise<unknown>) {
@@ -148,7 +143,7 @@ export function Shopping() {
   }
 
   function remove(item: Item) {
-    if (!confirm(`Remove ${item.name}?`)) return;
+    setRemoving(null);
     void change(
       (current) => ({
         ...current,
@@ -205,7 +200,7 @@ export function Shopping() {
                 filled={item.state === 'home'}
                 label={`${item.name} – ${item.state === 'home' ? 'at home' : item.forMeal ? 'needs buying for a meal' : 'needs buying'}`}
                 onTap={() => toggleStaple(item)}
-                onRemove={() => remove(item)}
+                onRemove={() => setRemoving(item)}
               />
             ))}
           </div>
@@ -225,7 +220,7 @@ export function Shopping() {
                   className={leaving[item.id] === 'shrinking' ? 'shrinking' : ''}
                   label={`${item.name} – ${leaving[item.id] ? 'bought' : item.forMeal ? 'needs buying for a meal' : 'needs buying'}, added by ${item.addedBy ?? '?'}`}
                   onTap={() => tapOneOff(item)}
-                  onRemove={() => remove(item)}
+                  onRemove={() => setRemoving(item)}
                 />
                 {/* More than fits: a sliver of the next circle peeks in at the bottom right. */}
                 {index === VISIBLE - 1 && chain.length > VISIBLE && <span className="item-circle sliver" aria-hidden="true" />}
@@ -240,6 +235,14 @@ export function Shopping() {
       )}
 
       {adding && <AddSheet onAdd={add} onClose={() => setAdding(false)} />}
+      {removing && (
+        <Sheet label={removing.name} onClose={() => setRemoving(null)}>
+          <p className="sheet-title">{removing.name}</p>
+          <button className="pill" onClick={() => remove(removing)}>
+            Remove
+          </button>
+        </Sheet>
+      )}
     </main>
   );
 }

@@ -583,9 +583,23 @@ select.value {
   right: 0;
   bottom: 0;
   min-height: 250px;
-  padding: 14px 24px calc(env(safe-area-inset-bottom) + 40px);
+  padding: 0 28px calc(env(safe-area-inset-bottom) + 40px);
   background: #f7f5f0;
   border-radius: 28px 28px 0 0;
+}
+
+/* The strip at the top that is dragged down to close the sheet. */
+.sheet-grab {
+  height: 44px;
+  margin: 0 -28px -12px;
+  padding-top: 14px;
+  touch-action: none;
+  cursor: grab;
+}
+
+.sheet-title {
+  margin: 20px 0 24px;
+  font-size: 18px;
 }
 
 .sheet-handle {
@@ -598,7 +612,7 @@ select.value {
 }
 
 .sheet-row {
-  margin-top: 32px;
+  margin-top: 20px;
   flex-direction: row;
   align-items: center;
   gap: 14px;

@@ -23,6 +23,8 @@ import { createFlowStore } from './flows.ts';
 import { homeInput } from './home.ts';
 import { createInvite, findValidInvite, inviteUrl } from './invites.ts';
 import { registerItemRoutes } from './items.ts';
+import { createHub } from './live.ts';
+import type { Publish } from './live.ts';
 import { homeScope } from './scope.ts';
 import {
   clearedSessionCookie,
@@ -63,7 +65,22 @@ export function registerRoutes(app: FastifyInstance, db: Db, origin: string): vo
   const registrations = createFlowStore<RegistrationFlow>();
   const logins = createFlowStore<{ challenge: string }>();
 
+  const hub = createHub();
+
   const sessionToken = (req: FastifyRequest) => readCookie(req.headers.cookie, SESSION_COOKIE);
+
+  /**
+   * Call after every write: tells the home's sockets what changed, then sends the home
+   * screen state that results from it.
+   */
+  const publish: Publish = (homeId, type, id, data = null) => {
+    hub.broadcast(homeId, { type, id, data });
+    hub.broadcast(homeId, {
+      type: 'home.state',
+      id: homeId,
+      data: { circles: homeState(homeInput(homeScope(db, homeId))) },
+    });
+  };
 
   /** The signed-in member, or a 401. */
   function auth(req: FastifyRequest): Session {
@@ -94,6 +111,22 @@ export function registerRoutes(app: FastifyInstance, db: Db, origin: string): vo
       authenticatorSelection: { residentKey: 'required', userVerification: 'required' },
     });
   }
+
+  // Real-time sync. The socket is authenticated by the session cookie sent with the
+  // upgrade request and joins its own home's channel, nothing else. Browsers do not apply
+  // the same-origin policy to WebSockets, so the Origin header is checked here.
+  app.register(async (live) => {
+    live.get('/api/ws', { websocket: true }, (socket, req) => {
+      const token = sessionToken(req);
+      const session = token ? findSession(db, token) : undefined;
+      const foreign = req.headers.origin !== undefined && req.headers.origin !== origin;
+      if (!session || foreign) {
+        socket.close(1008, 'Not allowed');
+        return;
+      }
+      hub.join(session.homeId, socket);
+    });
+  });
 
   // Cookies are SameSite=Lax; additionally refuse state-changing requests from other origins.
   app.addHook('onRequest', async (req) => {
@@ -262,6 +295,7 @@ export function registerRoutes(app: FastifyInstance, db: Db, origin: string): vo
         id: session.memberId,
       });
     }
+    publish(session.homeId, 'member.updated', session.memberId, changes);
     return { ok: true };
   });
 
@@ -288,10 +322,11 @@ export function registerRoutes(app: FastifyInstance, db: Db, origin: string): vo
     if (changes.shoppingTime !== undefined) {
       scope.run('UPDATE homes SET shopping_time = :value WHERE id = :home_id', { value: changes.shoppingTime });
     }
+    publish(session.homeId, 'home.updated', session.homeId, changes);
     return { ok: true };
   });
 
-  registerItemRoutes(app, db, auth);
+  registerItemRoutes(app, db, auth, publish);
 
   // Any member can invite someone into their own home.
   app.post('/api/invites', (req) => {

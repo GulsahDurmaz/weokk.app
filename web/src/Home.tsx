@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import type { Circle, SectionId } from '@weok/shared';
 import { api } from './api.ts';
 import { SECTION_ICON } from './icons.tsx';
+import { useForeground, useLive } from './live.ts';
 import { navigate } from './nav.ts';
 import { layout, POSE_KEYS, targetPose } from './scene.ts';
 import type { Pose } from './scene.ts';
@@ -192,9 +193,13 @@ const LONG_PRESS_MS = 500;
 export function Home() {
   const [live, setLive] = useState<Circle[] | undefined>(undefined);
   const [faked, setFaked] = useState<Circle[] | null>(null);
-  useEffect(() => {
-    api.home().then((home) => setLive(home.circles), () => {});
-  }, []);
+  const load = () => void api.home().then((home) => setLive(home.circles), () => {});
+  useEffect(load, []);
+  useForeground(load);
+  // Every write in the home is followed by the new circles.
+  useLive((event) => {
+    if (event.type === 'home.state') setLive(event.data.circles);
+  });
 
   // Settings opens from the calendar page (milestone 7) and, as a shortcut, by holding the date.
   const hold = useRef(0);

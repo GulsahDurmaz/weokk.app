@@ -3,6 +3,7 @@ import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import type { HomeInput, Item, ItemKind, ItemState, ShoppingList } from '@weok/shared';
 import type { Db } from './db.ts';
+import type { Publish } from './live.ts';
 import { HttpError } from './errors.ts';
 import { homeScope } from './scope.ts';
 import type { HomeScope } from './scope.ts';
@@ -114,13 +115,20 @@ export function shoppingInput(scope: HomeScope, now: HomeInput['now']): HomeInpu
 const nameSchema = z.string().trim().min(1).max(40);
 const idSchema = z.object({ id: z.string().min(1).max(64) });
 
-export function registerItemRoutes(app: FastifyInstance, db: Db, auth: (req: FastifyRequest) => Session): void {
+export function registerItemRoutes(
+  app: FastifyInstance,
+  db: Db,
+  auth: (req: FastifyRequest) => Session,
+  publish: Publish,
+): void {
   app.get('/api/items', (req): ShoppingList => listItems(homeScope(db, auth(req).homeId)));
 
   app.post('/api/items', (req) => {
     const session = auth(req);
     const input = z.object({ name: nameSchema, kind: z.enum(['staple', 'oneoff']) }).parse(req.body);
-    return { id: addItem(homeScope(db, session.homeId), session.memberId, input) };
+    const id = addItem(homeScope(db, session.homeId), session.memberId, input);
+    publish(session.homeId, 'item.created', id, input);
+    return { id };
   });
 
   app.patch('/api/items/:id', (req) => {
@@ -130,6 +138,7 @@ export function registerItemRoutes(app: FastifyInstance, db: Db, auth: (req: Fas
     if (!setItemState(homeScope(db, session.homeId), session.memberId, id, state)) {
       throw new HttpError(404, 'No such item');
     }
+    publish(session.homeId, 'item.updated', id, { state });
     return { ok: true };
   });
 
@@ -137,6 +146,7 @@ export function registerItemRoutes(app: FastifyInstance, db: Db, auth: (req: Fas
     const session = auth(req);
     const { id } = idSchema.parse(req.params);
     if (!deleteItem(homeScope(db, session.homeId), id)) throw new HttpError(404, 'No such item');
+    publish(session.homeId, 'item.deleted', id);
     return { ok: true };
   });
 }

@@ -66,22 +66,28 @@ test('shopping: sinks when less than 2 hours remain and items are still needed',
 
 test('exercise: size is (done + booked) / target across everyone', () => {
   const members = [{ target: 4, done: 1, booked: 1 }, { target: 4, done: 0, booked: 2 }];
-  const c = circle({ exercise: { members }, now: { weekday: 7, minutes: 10 * 60 } }, EXERCISE);
-  assert.equal(c.size, 0.5);
-  assert.equal(c.state, 'normal');
+  assert.equal(circle({ exercise: { members } }, EXERCISE).size, 0.5);
+  // One person planning more than their share makes up for the other.
+  const uneven = [{ target: 4, done: 0, booked: 6 }, { target: 4, done: 1, booked: 1 }];
+  assert.deepEqual(circle({ exercise: { members: uneven } }, EXERCISE), { section: 'exercise', size: 1, state: 'pressing', lift: 0 });
 });
 
-test('exercise: red whenever the week is not fully planned, except Sunday before 18:00', () => {
+test('exercise: red whenever the tracked week is not fully planned, Sunday morning included', () => {
   const members = [{ target: 4, done: 0, booked: 3 }, { target: 4, done: 0, booked: 4 }];
   const state = (weekday: number, minutes: number) =>
     circle({ exercise: { members }, now: { weekday, minutes } }, EXERCISE).state;
-  assert.equal(state(7, 17 * 60 + 59), 'pressing');
+  // Sunday is planning day: no grace period, at any hour.
+  assert.equal(state(7, 0), 'sinking');
+  assert.equal(state(7, 9 * 60), 'sinking');
+  assert.equal(state(7, 17 * 60 + 59), 'sinking');
   assert.equal(state(7, 18 * 60), 'sinking');
   assert.equal(state(1, 8 * 60), 'sinking');
   assert.equal(state(6, 20 * 60), 'sinking');
-  // Fully planned is never red.
+  // Fully planned is never red, on any day.
   const planned = [{ target: 4, done: 0, booked: 4 }, { target: 4, done: 1, booked: 3 }];
-  assert.equal(circle({ exercise: { members: planned }, now: { weekday: 2, minutes: 0 } }, EXERCISE).state, 'pressing');
+  for (const weekday of [1, 4, 7]) {
+    assert.equal(circle({ exercise: { members: planned }, now: { weekday, minutes: 600 } }, EXERCISE).state, 'pressing');
+  }
 });
 
 test('exercise: jumps only when everyone reached their target; lift = 34 + 28 × extra', () => {

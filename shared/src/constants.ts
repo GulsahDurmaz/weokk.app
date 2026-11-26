@@ -24,11 +24,6 @@ export const SHOPPING_FULL_SIZE = 0.75;
 export const SHOPPING_WARN_MINUTES = 120;
 
 // Exercise
-/**
- * The tracked week switches to the coming one on Sunday. Until this time on Sunday it may
- * still be unplanned; at any other moment a week that is not fully planned is red.
- */
-export const EXERCISE_PLAN_BY_MINUTES = 18 * 60;
 /** Jump height in pixels once everyone reached their target, plus this much per extra workout. */
 export const JUMP_BASE_LIFT = 34;
 export const JUMP_LIFT_PER_EXTRA = 28;

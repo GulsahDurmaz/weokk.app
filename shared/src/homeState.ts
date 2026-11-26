@@ -1,6 +1,5 @@
 import {
   EVENTS_HORIZON_DAYS,
-  EXERCISE_PLAN_BY_MINUTES,
   JUMP_BASE_LIFT,
   JUMP_LIFT_PER_EXTRA,
   MEALS_FULL_WEEK,
@@ -11,7 +10,6 @@ import {
   SHOPPING_FULL_ITEMS,
   SHOPPING_FULL_SIZE,
   SHOPPING_WARN_MINUTES,
-  SUNDAY,
 } from './constants.ts';
 
 export const SECTIONS = ['meals', 'shopping', 'exercise', 'events'] as const;
@@ -46,7 +44,7 @@ export interface HomeInput {
   meals: { chosen: number; portionsLeft: number; portionsTotal: number } | null;
   /** minutesToShopping: time until the home's next shopping time, null if none is set. */
   shopping: { needed: number; minutesToShopping: number | null } | null;
-  /** One entry per person, for the tracked week (it switches to the coming week on Sunday). */
+  /** One entry per person, for the tracked week (it switches to the coming week on Sunday 00:00). */
   exercise: { members: { target: number; done: number; booked: number }[] } | null;
   /** Days until the next thing planned together, null if nothing is planned. */
   events: { daysToNextTogether: number | null } | null;
@@ -97,10 +95,10 @@ function exercise(input: HomeInput): Circle {
     const extra = data.members.reduce((sum, member) => sum + (member.done - member.target), 0);
     return { section: 'exercise', size: 1, state: 'jumping', lift: JUMP_BASE_LIFT + JUMP_LIFT_PER_EXTRA * extra };
   }
-  // Red whenever the tracked week is not fully planned (done + booked < target). The one
-  // exception: on Sunday the week has only just switched, so it has until the evening.
-  const stillPlanning = input.now.weekday === SUNDAY && input.now.minutes < EXERCISE_PLAN_BY_MINUTES;
-  return settle('exercise', planned / target, planned < target && !stillPlanning);
+  // Red whenever the tracked week is not fully planned (done + booked < target). The week
+  // switches to the coming one on Sunday, the planning day, so an unplanned coming week is
+  // red from Sunday morning on.
+  return settle('exercise', planned / target, planned < target);
 }
 
 function events(input: HomeInput): Circle {

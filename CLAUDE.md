@@ -56,7 +56,7 @@ Work on one milestone at a time, only when asked. Commit to git at the end of ev
 - npm workspaces monorepo; all dependencies are installed from the root (`npm install <pkg> -w server`).
 - No build step for TypeScript on the server or in `shared/`: Node runs the `.ts` files directly (type stripping). Never use TypeScript features that need transformation — `enum`, `namespace`, constructor parameter properties (`erasableSyntaxOnly` enforces this). Write relative imports with the `.ts` extension and use `import type` for types.
 - Migrations live in `server/migrations/NNN_name.sql`. Never edit one that has been applied; add a new numbered file. They run on server startup, each in a transaction, tracked in `schema_migrations`.
-- Dependencies added with the owner's approval beyond the stack list: `@vitejs/plugin-react`, the `@types/*` packages, `@simplewebauthn/server`, `@simplewebauthn/browser`. Cookies, routing in the web app, icons and the dev runner are hand-written on purpose.
+- Dependencies added with the owner's approval beyond the stack list: `@vitejs/plugin-react`, the `@types/*` packages, `@simplewebauthn/server`, `@simplewebauthn/browser`, `@fastify/websocket`. Cookies, routing in the web app, icons and the dev runner are hand-written on purpose.
 - The SQLite file is `server/data/weok.db` (override with `WEOK_DB`). The server listens on port 3100; `PORT` and `HOST` override.
 - `WEOK_ORIGIN` (default `http://localhost:5173`) is the origin the browser sees: passkeys are bound to its hostname, invite links are built from it, and the session cookie is `Secure` unless it is plain http (localhost).
 - The PWA manifest, service worker (`web/public/sw.js`) and icons are hand-written — no PWA plugin. The service worker is registered in production builds only.
@@ -77,11 +77,17 @@ Work on one milestone at a time, only when asked. Commit to git at the end of ev
 - `server/src/items.ts` holds the rules and the routes (`/api/items`); `web/src/Shopping.tsx` is the page (designs 14–16 and 30).
 - A staple is `home` or `needed`; a one-off is `needed` or `bought`. Leaving `needed` records who bought it and when. "Bought this week" is computed at read time from `bought_at` (since Monday 00:00 in the home's time zone); nothing is deleted yet — the Monday clean-up job comes with milestone 8.
 - The home's shopping time is `homes.shopping_time`, stored as `'D HH:MM'` (D = ISO weekday). Time-zone helpers are in `server/src/time.ts`.
-- The grid shows the first 12 needed one-off items; the rest wait in the chain. Holding an item removes it (after a confirm).
-- **Not built yet: WebSocket sync.** Until then the shopping page re-reads the list every 10 seconds and when the app returns to the foreground.
+- The grid shows the first 12 needed one-off items; the rest wait in the chain. Holding an item opens the remove sheet.
+
+## Real-time sync
+
+- `GET /api/ws` (`@fastify/websocket`), authenticated by the session cookie; `server/src/live.ts` keeps one channel per home. **Every route that writes must call `publish(homeId, type, id, data)`** (defined in `routes.ts`): it broadcasts the event and then `home.state` with the new circles. Event types are the `LiveEvent` union in `shared/src/index.ts`; add new ones there.
+- Web: `useLive` and `useForeground` in `web/src/live.ts`. A screen applies or refetches on events and always refetches when the app returns to the foreground.
+- Bottom sheets use `web/src/Sheet.tsx` (tap outside, swipe down from the handle, or Escape to close). Never use `alert`/`confirm`.
 
 ## Home screen
 
+- **Exercise** is red whenever the tracked week is not fully planned, with no exception for Sunday. So that circle is red, full or jumping — never small and black.
 - **Rules:** `shared/src/homeState.ts` is the only place that decides a circle's `size` (0–1), `state` (`empty`/`sinking`/`normal`/`pressing`/`jumping`) and `lift`. It is pure: no clock, no I/O. Every threshold is in `shared/src/constants.ts`. `shared/src/scenarios.ts` holds the inputs for design screens 01–07; the tests and the dev panel both use them.
 - **Server:** `GET /api/home` returns `homeState(homeInput(scope))`. `server/src/home.ts` builds the input in the home's time zone (`homes.timezone`). A section's field stays `null` (drawn as an empty ring) until its milestone fills it in there: meals (5), exercise (6), events (7). Shopping is live: it is `null` only while the home has never had an item.
 - **Drawing:** the client only draws. `web/src/scene.ts` (geometry, dips, bounce; ported from design screen 08) and `web/src/Home.tsx` (SVG, easing loop, Reduce Motion). Pixel radii per section live in `scene.ts`, not in `homeState`.

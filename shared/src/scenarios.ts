@@ -13,8 +13,7 @@ export interface Scenario {
 }
 
 const THURSDAY_NOON = { weekday: 4, minutes: 12 * 60 };
-const SUNDAY_MORNING = { weekday: 7, minutes: 10 * 60 };
-const SUNDAY_EVENING = { weekday: 7, minutes: 19 * 60 };
+const SUNDAY_MORNING = { weekday: 7, minutes: 9 * 60 };
 const pair = (a: [number, number], b: [number, number], target = 4) => ({
   members: [
     { target, done: a[0], booked: a[1] },
@@ -43,9 +42,9 @@ export const SCENARIOS: Scenario[] = [
   },
   {
     screen: '03',
-    title: 'Sunday evening, week not planned',
+    title: 'Sunday morning, coming week not planned',
     input: {
-      now: SUNDAY_EVENING,
+      now: SUNDAY_MORNING,
       meals: { chosen: 1, portionsLeft: 4, portionsTotal: 4 },
       shopping: { needed: 6, minutesToShopping: 6 * 24 * 60 },
       exercise: pair([0, 1], [0, 0]),
@@ -55,15 +54,15 @@ export const SCENARIOS: Scenario[] = [
   },
   {
     screen: '04',
-    title: 'Shopping about to burst (Sunday morning, sport still being planned)',
+    title: 'Shopping about to burst',
     input: {
-      now: SUNDAY_MORNING,
+      now: THURSDAY_NOON,
       meals: { chosen: 3, portionsLeft: 6, portionsTotal: 12 },
       shopping: { needed: 22, minutesToShopping: 2 * 24 * 60 },
-      exercise: pair([0, 1], [0, 1]),
+      exercise: pair([1, 3], [0, 4]),
       events: { daysToNextTogether: 14 },
     },
-    expect: ['pressing', 'pressing', 'normal', 'normal'],
+    expect: ['pressing', 'pressing', 'pressing', 'normal'],
   },
   {
     screen: '05',

@@ -1,3 +1,4 @@
+import websocket from '@fastify/websocket';
 import Fastify from 'fastify';
 import type { Db } from './db.ts';
 import { registerRoutes } from './routes.ts';
@@ -10,6 +11,7 @@ export function buildApp(db: Db, options: { origin: string; logger?: boolean }) 
     return { ok: true };
   });
 
+  app.register(websocket);
   registerRoutes(app, db, options.origin);
 
   return app;
