@@ -10,7 +10,7 @@ import { useForeground, useLive } from './live.ts';
 import { navigate } from './nav.ts';
 import type { Pose } from './scene.ts';
 import { Sheet } from './Sheet.tsx';
-import { WEEKDAYS } from './time.ts';
+import { addDays, formatWhen, WEEKDAYS, weekdayOf } from './time.ts';
 import { useLongPress } from './useLongPress.ts';
 
 /** The horizon sits at 480 of 844 px on this page. */
@@ -53,16 +53,23 @@ function SportButton({ sport, onLog, onRemove }: { sport: Sport; onLog: () => vo
   );
 }
 
-/** "Log today's workout" (design 21): tap one of your sports. No duration. */
+/**
+ * "Log today's workout" (design 21): tap one of your sports. No duration. Choosing a
+ * later day (and optionally a time) books the workout instead.
+ */
 function LogSheet(props: {
   sports: Sport[];
-  onLog: (sport: Sport) => void;
+  today: string;
+  onLog: (sport: Sport, when: { date: string; time: string | null }) => void;
   onCreate: (name: string) => Promise<void>;
   onRemove: (sport: Sport) => void;
   onClose: () => void;
 }) {
   const [creating, setCreating] = useState(props.sports.length === 0);
   const [name, setName] = useState('');
+  const [date, setDate] = useState(props.today);
+  const [time, setTime] = useState('');
+  const booking = date > props.today;
 
   async function create(event: FormEvent) {
     event.preventDefault();
@@ -74,16 +81,30 @@ function LogSheet(props: {
   }
 
   return (
-    <Sheet label="Log today's workout" onClose={props.onClose}>
+    <Sheet label={booking ? 'Book a workout' : "Log today's workout"} onClose={props.onClose}>
       <div className="sport-grid">
         {props.sports.map((sport) => (
-          <SportButton key={sport.id} sport={sport} onLog={() => props.onLog(sport)} onRemove={() => props.onRemove(sport)} />
+          <SportButton key={sport.id} sport={sport} onLog={() => props.onLog(sport, { date: date || props.today, time: booking && time ? time : null })} onRemove={() => props.onRemove(sport)} />
         ))}
         <button className="item" aria-label="Create a new sport" onClick={() => setCreating(true)}>
           <span className="sport-circle">
             <Icon name="plus" size={18} />
           </span>
         </button>
+      </div>
+      <div className="chips">
+        <input
+          type="date"
+          className={booking ? 'chip on' : 'chip'}
+          aria-label="Day – a later day books the workout"
+          value={date}
+          min={addDays(props.today, -7)}
+          max={addDays(props.today, 60)}
+          onChange={(event) => setDate(event.target.value)}
+        />
+        {booking && (
+          <input type="time" className={time ? 'chip on' : 'chip'} aria-label="Time (optional)" value={time} onChange={(event) => setTime(event.target.value)} />
+        )}
       </div>
       {creating && (
         <form className="sheet-row" onSubmit={create}>
@@ -137,9 +158,11 @@ export function Exercise() {
     balls = top.map((stat, index) => ({
       key: `sport:${stat.name}`,
       pose: sized[index]!,
-      label: `${stat.name}: ${stat.count} times`,
+      label: `${stat.name}: ${stat.count} times${stat.sportId ? ' – tap to log it for today' : ''}`,
       text: String(stat.count),
       caption: stat.name,
+      // In this view your sports are the balls: tapping one logs that sport for today.
+      onTap: stat.sportId ? () => void act(api.logWorkout(stat.sportId!)) : undefined,
     }));
   } else if (other) {
     const sized = poses([me.thisWeek, other.thisWeek], [me.target, other.target]);
@@ -202,12 +225,6 @@ export function Exercise() {
           ))}
         </div>
       )}
-      {/* In the sports view there is no ball of your own to tap, so logging gets a button. */}
-      {current.kind === 'sports' && (
-        <button className="add" aria-label="Log today's workout" onClick={() => setOpen({ sheet: 'log' })}>
-          <Icon name="plus" size={18} />
-        </button>
-      )}
 
       <div className="tabs compare" role="tablist" aria-label="Compare with">
         {others.map((member) => tab(member.initial, { kind: 'person', id: member.id }, other?.id === member.id))}
@@ -218,9 +235,10 @@ export function Exercise() {
       {open?.sheet === 'log' && (
         <LogSheet
           sports={me.sports}
-          onLog={(sport) => {
+          today={data.today}
+          onLog={(sport, when) => {
             setOpen(null);
-            void act(api.logWorkout(sport.id));
+            void act(api.logWorkout(sport.id, when));
           }}
           onCreate={(name) => act(api.addSport(name))}
           onRemove={(sport) => setOpen({ sheet: 'sport', sport })}
@@ -247,8 +265,11 @@ export function Exercise() {
           <div className="rows flush">
             {me.workouts.map((workout) => (
               <div key={workout.id} className="row">
-                <span className="value day">{WEEKDAYS[(new Date(`${workout.date}T12:00:00`).getDay() + 6) % 7]}</span>
-                <span className="grow">{workout.sport ?? 'Workout'}</span>
+                <span className="value day">{WEEKDAYS[weekdayOf(workout.date) - 1]}</span>
+                <span className="grow">
+                  {workout.sport ?? 'Workout'}
+                  {!workout.done && <span className="value"> · booked {formatWhen(workout.date, data.today).toLowerCase()} {workout.time ?? ''}</span>}
+                </span>
                 <button className="quiet" onClick={() => void act(api.deleteWorkout(workout.id))}>
                   Remove
                 </button>

@@ -93,11 +93,23 @@ export interface Sport {
   name: string;
 }
 
-/** A workout that was done: a day and a sport, no duration. */
+/** A workout: a day, optionally a time, and a sport. No duration. */
 export interface Workout {
   id: string;
   date: string;
+  time: string | null;
   sport: string | null;
+  /** False while it is only booked (today or later). */
+  done: boolean;
+}
+
+/** "Every week I do this sport on this day." weekday: 1 = Monday. */
+export interface RecurringSport {
+  id: string;
+  sportId: string;
+  sport: string;
+  weekday: number;
+  time: string | null;
 }
 
 /**
@@ -105,6 +117,8 @@ export interface Workout {
  * others in the home only the counts, for comparison.
  */
 export interface ExerciseSummary {
+  /** Today in the home's time zone, YYYY-MM-DD. */
+  today: string;
   me: {
     id: string;
     initial: string;
@@ -112,7 +126,8 @@ export interface ExerciseSummary {
     thisWeek: number;
     lastWeek: number;
     sports: Sport[];
-    /** This week's workouts, oldest first. */
+    recurring: RecurringSport[];
+    /** This week's workouts, done and booked, oldest first. */
     workouts: Workout[];
   };
   others: { id: string; initial: string; target: number | null; thisWeek: number }[];
@@ -121,8 +136,60 @@ export interface ExerciseSummary {
 /** W: this week, M: this month, Y: this year. */
 export type StatsPeriod = 'W' | 'M' | 'Y';
 export interface SportStat {
+  /** Null for workouts whose sport was deleted since. */
+  sportId: string | null;
   name: string;
   count: number;
+}
+
+/** Something on the home's calendar. Date and time are wall-clock in the home's zone. */
+export interface EventItem {
+  id: string;
+  title: string;
+  date: string;
+  time: string | null;
+  note: string;
+  /** Time for the two of us. */
+  together: boolean;
+}
+
+/** Response of GET /api/events. */
+export interface EventList {
+  today: string;
+  /** Upcoming, soonest first. */
+  events: EventItem[];
+  /** False when nothing together is planned within the next 14 days. */
+  togetherSoon: boolean;
+}
+
+/**
+ * Response of GET /api/calendar for a range of days. The calendar is shared: it carries
+ * every home member's workouts and repeating sports.
+ */
+export interface CalendarData {
+  today: string;
+  /** Monday of the tracked week (the coming week on Sunday): what `targets` is about. */
+  weekStart: string;
+  from: string;
+  to: string;
+  events: EventItem[];
+  workouts: {
+    id: string;
+    memberId: string;
+    initial: string;
+    date: string;
+    time: string | null;
+    sport: string | null;
+    sportId: string | null;
+    done: boolean;
+  }[];
+  recurring: (RecurringSport & { memberId: string; initial: string })[];
+  /** Per person for the tracked week: planned = done + booked. */
+  targets: { memberId: string; initial: string; target: number; planned: number }[];
+  shoppingTime: string | null;
+  cookingTime: string | null;
+  /** Names of the meals in the week the meals page shows. */
+  meals: string[];
 }
 
 /**
@@ -147,6 +214,10 @@ export type LiveEvent =
         | 'sport.deleted'
         | 'workout.created'
         | 'workout.deleted'
+        | 'recurring.created'
+        | 'recurring.deleted'
+        | 'event.created'
+        | 'event.deleted'
         | 'home.updated'
         | 'member.updated';
       id: string;

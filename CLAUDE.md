@@ -35,7 +35,7 @@ Sections: Meals (weekly meal plan, food collection, optional recipes), Shopping 
 4. Shopping (done)
 5. Meals (done)
 6. Exercise (done)
-7. Events + iCloud ICS polling + our own ICS feed
+7. Events and calendar: 7a inside the app (done), 7b calendar bridges (iCloud ICS polling, our own ICS feed, setup step 3)
 8. Web push + Sunday reset + reminders
 9. Deploy
 
@@ -91,9 +91,17 @@ Work on one milestone at a time, only when asked. Commit to git at the end of ev
 
 - `server/src/exercise.ts` holds the rules and routes (`/api/exercise`, `/api/sports`, `/api/workouts`); `web/src/Exercise.tsx` is the page (designs 17–21).
 - Sports and workouts are **personal**: rows carry `member_id` and `home_id`. Every query goes through `homeScope` and additionally filters on the member for anything that reads details or writes. Other members only ever get counts (`exerciseSummary().others`).
-- Logging is always "today, done" with one of the person's own sports. `booked` workouts will come from the Sport calendar (milestone 7); repeating sports are not built yet.
+- A workout is logged with one of the person's own sports: done today, or `booked` when a later day is given. Count with the SQL fragments `DONE` and `BOOKED` from `exercise.ts`, never with `state` alone: a booking counts as done once its day has passed.
+- **Privacy:** other home members see counts (exercise page) and, in the shared calendar, each workout and repeating sport with its sport name. The per-sport breakdown (`sportStats`) and the list of sports are only ever computed for the person asking.
 - `trackedWeek()` is the week the home circle is about (the coming week on Sunday) with its `daysLeft`; the exercise page itself always shows the current Monday–Sunday week.
 - `web/src/Horizon.tsx` draws balls on a horizon line for both the home screen and the exercise page. Callers pass target poses (`scene.ts`); the component eases, lays out and animates.
+
+## Events and calendar
+
+- `server/src/events.ts` holds events and the shared calendar (`/api/events`, `/api/calendar`); `web/src/Events.tsx` (designs 22, 23, 31) and `web/src/Calendar.tsx` (24–26: W, M and L views).
+- Dates are plain `YYYY-MM-DD` strings and times `HH:MM`, both wall-clock in the home's zone. The web app never converts them through the phone's time zone (`web/src/time.ts`).
+- Repeating sports (`recurring_sports`) are expectations, not bookings: they never count towards the target. The calendar marks one as unbooked when there is no workout of that person and sport on its day.
+- 7b is not built: no calendar links, no ICS polling, no ICS feed.
 
 ## Real-time sync
 
@@ -105,9 +113,9 @@ Work on one milestone at a time, only when asked. Commit to git at the end of ev
 
 - **Exercise** is red when nothing is planned or done for the tracked week, or when fewer days are left (`daysLeft`) than workouts still missing; otherwise black, growing with done + booked.
 - **Rules:** `shared/src/homeState.ts` is the only place that decides a circle's `size` (0–1), `state` (`empty`/`sinking`/`normal`/`pressing`/`jumping`) and `lift`. It is pure: no clock, no I/O. Every threshold is in `shared/src/constants.ts`. `shared/src/scenarios.ts` holds the inputs for design screens 01–07; the tests and the dev panel both use them.
-- **Server:** `GET /api/home` returns `homeState(homeInput(scope))`. `server/src/home.ts` builds the input in the home's time zone (`homes.timezone`). Events stay `null` (an empty ring) until milestone 7 fills them in there. Shopping, meals and exercise are live: each is `null` only while the home has never had any data for it.
+- **Server:** `GET /api/home` returns `homeState(homeInput(scope))`. `server/src/home.ts` builds the input in the home's time zone (`homes.timezone`). All four sections are live: each is `null` (an empty ring) only while the home has never had any data for it.
 - **Drawing:** the client only draws. `web/src/scene.ts` (geometry, dips, bounce; ported from design screen 08), `web/src/Horizon.tsx` (SVG, easing loop, Reduce Motion) and `web/src/Home.tsx` (the screen). Pixel radii per section live in `scene.ts`, not in `homeState`.
 - **Dev panel:** `web/src/DevPanel.tsx` fakes the sections' data and is loaded only when `import.meta.env.DEV`; it must never appear in a production build.
-- **Header:** the date (top left) will open the calendar; holding it for half a second opens settings — the only way in until the calendar page (milestone 7) gets its gear icon. The partner-initial badge (top right) is only for unread partner updates and does not exist until updates do.
+- **Header:** the date (top left) opens the calendar, whose header has the gear for settings; holding the date for half a second is a shortcut to settings. The partner-initial badge (top right) is only for unread partner updates and does not exist until updates do.
 - **IDs** are UUIDs in every table: TEXT primary keys from `crypto.randomUUID()`. Never rely on id order; use `rowid` or `created_at` for "oldest first".
 - **Brand assets:** `npm run icons` regenerates `web/public/logo.svg` and the app icons (`icon-*.png`) from `docs/design/weok-design/brand/weok-logo-flat.svg`, and the `favicon-*.png` fallbacks from `web/public/favicon.svg` (a single ink circle, transparent background — the browser tab icon). The logo is for the header and the app icon only.

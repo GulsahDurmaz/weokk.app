@@ -51,9 +51,9 @@ test('sports are personal; logging is a tap: today, done, no duration', () => {
   const mine = exerciseSummary(scope, g.memberId, THURSDAY);
   assert.deepEqual([mine.me.initial, mine.me.target, mine.me.thisWeek, mine.me.lastWeek], ['G', 2, 2, 1]);
   assert.deepEqual(mine.me.sports, [{ id: pilates, name: 'Pilates' }]);
-  assert.deepEqual(mine.me.workouts.map((w) => [w.date, w.sport]), [
-    ['2026-11-30', 'Pilates'],
-    ['2026-12-01', 'Pilates'],
+  assert.deepEqual(mine.me.workouts.map((w) => [w.date, w.sport, w.done]), [
+    ['2026-11-30', 'Pilates', true],
+    ['2026-12-01', 'Pilates', true],
   ]);
   // Of the partner only the count is visible: no sports, no workouts.
   assert.deepEqual(mine.others, [{ id: e.memberId, initial: 'E', target: 2, thisWeek: 1 }]);
@@ -66,7 +66,7 @@ test('sports are personal; logging is a tap: today, done, no duration', () => {
   assert.equal(exerciseSummary(scope, g.memberId, THURSDAY).me.thisWeek, 1);
   // Deleting a sport keeps what was done with it.
   assert.equal(deleteSport(scope, g.memberId, pilates), true);
-  assert.deepEqual(sportStats(scope, g.memberId, 'W', THURSDAY), [{ name: 'Other', count: 1 }]);
+  assert.deepEqual(sportStats(scope, g.memberId, 'W', THURSDAY), [{ sportId: null, name: 'Other', count: 1 }]);
 });
 
 test('by sport: this week, this month, this year', () => {
@@ -78,15 +78,11 @@ test('by sport: this week, this month, this year', () => {
   logWorkout(scope, g.memberId, pilates, at('2026-11-24T10:00:00Z'));
   logWorkout(scope, g.memberId, pilates, at('2026-11-25T10:00:00Z'));
   const wednesday = at('2026-11-25T20:00:00Z');
-  assert.deepEqual(sportStats(scope, g.memberId, 'W', wednesday), [{ name: 'Pilates', count: 2 }]);
-  assert.deepEqual(sportStats(scope, g.memberId, 'M', wednesday), [
-    { name: 'Pilates', count: 3 },
-    { name: 'Yoga', count: 1 },
-  ]);
-  assert.deepEqual(sportStats(scope, g.memberId, 'Y', wednesday), [
-    { name: 'Pilates', count: 3 },
-    { name: 'Yoga', count: 2 },
-  ]);
+  const counts = (period: 'W' | 'M' | 'Y') => sportStats(scope, g.memberId, period, wednesday).map((s) => [s.name, s.count]);
+  assert.deepEqual(counts('W'), [['Pilates', 2]]);
+  assert.deepEqual(counts('M'), [['Pilates', 3], ['Yoga', 1]]);
+  assert.deepEqual(counts('Y'), [['Pilates', 3], ['Yoga', 2]]);
+  assert.equal(sportStats(scope, g.memberId, 'W', wednesday)[0]!.sportId, pilates);
 });
 
 test('the home screen tracks the current week, and the coming week on Sunday', () => {
@@ -138,13 +134,13 @@ test('exercise API: personal data stays personal, homes stay apart', async () =>
   assert.equal((await summary(g.memberId)).me.thisWeek, 1);
   assert.deepEqual(
     (await call(g.memberId, 'GET', '/api/exercise/stats?period=W')).json<{ sports: SportStat[] }>().sports,
-    [{ name: 'Yoga', count: 1 }],
+    [{ sportId: sport, name: 'Yoga', count: 1 }],
   );
 
   // The partner sees the count and nothing else, and cannot use or remove G's things.
   const partner = await summary(e.memberId);
   assert.deepEqual(partner.others, [{ id: g.memberId, initial: 'G', target: 2, thisWeek: 1 }]);
-  assert.deepEqual([partner.me.sports, partner.me.workouts], [[], []]);
+  assert.deepEqual([partner.me.sports, partner.me.workouts, partner.me.recurring], [[], [], []]);
   assert.deepEqual((await call(e.memberId, 'GET', '/api/exercise/stats?period=Y')).json(), { sports: [] });
   assert.equal((await call(e.memberId, 'POST', '/api/workouts', { sportId: sport })).statusCode, 404);
   assert.equal((await call(e.memberId, 'DELETE', `/api/workouts/${workout}`)).statusCode, 404);

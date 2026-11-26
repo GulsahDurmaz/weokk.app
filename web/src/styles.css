@@ -955,3 +955,403 @@ select.value {
 .setup-sport {
   margin-top: -8px;
 }
+
+/* --- Chips: the small rounded choices in sheets (design 31) --- */
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 26px;
+}
+
+.chip,
+input.chip {
+  width: auto;
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 18px;
+  border: 1px solid rgba(26, 26, 26, 0.2);
+  background: none;
+  font-size: 13px;
+  color: var(--ink);
+}
+
+.chip.on,
+input.chip.on {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--cream);
+  color-scheme: dark;
+}
+
+.event-form {
+  gap: 0;
+}
+
+.event-form .sheet-row {
+  display: flex;
+}
+
+input.note {
+  margin-top: 22px;
+  height: 40px;
+  font-size: 14px;
+  border-bottom-color: rgba(26, 26, 26, 0.15);
+}
+
+/* --- Events (designs 22–23) --- */
+
+.events-line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(100dvh * 460 / 844);
+  height: 1px;
+  background: var(--ink);
+  opacity: 0.12;
+}
+
+/* Circles of different sizes, all standing on the line: the closer, the bigger. */
+.events-row {
+  position: absolute;
+  left: 24px;
+  right: 24px;
+  top: calc(100dvh * 460 / 844 - 120px);
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+}
+
+.event {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.event-circle {
+  flex: none;
+  border-radius: 50%;
+  background: var(--ink);
+}
+
+.event-circle.missing {
+  border: 1.5px solid var(--red);
+  background: none;
+}
+
+.event-title,
+.event-when {
+  font-size: 11px;
+  line-height: 14px;
+  white-space: nowrap;
+}
+
+.event-title {
+  margin-top: 14px;
+}
+
+.event-when {
+  margin-top: 2px;
+  opacity: 0.5;
+}
+
+.card-when {
+  margin: -6px 0 0;
+  font-size: 15px;
+  line-height: 20px;
+}
+
+/* --- Calendar (designs 24–26) --- */
+
+.screen.calendar {
+  padding-top: calc(var(--top) + 60px);
+}
+
+.gear {
+  position: absolute;
+  left: 60px;
+  top: var(--top);
+  width: 44px;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0.5;
+}
+
+.tabs.views {
+  left: auto;
+  right: 16px;
+  top: var(--top);
+  gap: 0;
+}
+
+/* A person's initial, as under items and balls. */
+.who {
+  font-size: 10px;
+  line-height: 1;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.targets {
+  display: flex;
+  justify-content: center;
+  gap: 40px;
+  min-height: 12px;
+}
+
+.target {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.target .who {
+  margin-right: 4px;
+}
+
+.target-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--ink);
+}
+
+.target-dot.open {
+  border: 1.5px solid var(--red);
+  background: none;
+}
+
+.week {
+  display: flex;
+  flex-direction: column;
+  margin-top: 16px;
+}
+
+.day-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  min-height: 44px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.day-name {
+  flex: none;
+  width: 32px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font-size: 11px;
+  line-height: 14px;
+}
+
+.day-name > span:first-child {
+  opacity: 0.5;
+}
+
+.day-number {
+  margin-top: 2px;
+  width: 28px;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+
+.day-name.today > span:first-child {
+  opacity: 1;
+  font-weight: 600;
+}
+
+.day-name.today .day-number {
+  border: 1.5px solid var(--ink);
+  font-weight: 600;
+}
+
+.entries {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 18px;
+  font-size: 14px;
+}
+
+.entry,
+.entry-button {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.entry-button {
+  font-size: 14px;
+  text-align: left;
+}
+
+/* The mark in front of an entry: ring = a slot, dot = an event, small red ring = not booked. */
+.mark {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+}
+
+.mark.ring {
+  border: 1.5px solid var(--ink);
+}
+
+.mark.dot {
+  background: var(--ink);
+}
+
+.mark.dot.small {
+  width: 5px;
+  height: 5px;
+}
+
+.mark.unbooked {
+  width: 8px;
+  height: 8px;
+  margin: 0 2px;
+  border: 1.5px solid var(--red);
+}
+
+.at,
+.meal-list {
+  font-size: 12px;
+  opacity: 0.5;
+}
+
+.meal-list {
+  flex-basis: 100%;
+  padding-left: 20px;
+}
+
+.done {
+  display: flex;
+  gap: 6px;
+  padding-top: 24px;
+}
+
+.month-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  row-gap: 4px;
+}
+
+.month-grid.letters {
+  margin-bottom: 10px;
+  font-size: 11px;
+  text-align: center;
+  opacity: 0.5;
+}
+
+.month-day {
+  height: 48px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.month-day.past {
+  opacity: 0.45;
+}
+
+.month-number {
+  width: 32px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.month-day.today .month-number {
+  font-weight: 600;
+  border: 1.5px solid var(--ink);
+}
+
+.month-day.selected .month-number {
+  background: var(--ink);
+  color: var(--cream);
+}
+
+.month-dot {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+}
+
+.month-dot.on {
+  background: var(--ink);
+}
+
+.month-rule {
+  height: 1px;
+  margin: 0 -24px;
+  background: var(--ink);
+  opacity: 0.12;
+}
+
+.entries.selected-day {
+  gap: 14px;
+  padding-top: 8px;
+}
+
+.life-numbers {
+  display: flex;
+  align-items: baseline;
+  gap: 24px;
+  margin: -12px 0 14px;
+}
+
+.life-lived {
+  font-size: 28px;
+  line-height: 32px;
+  font-weight: 300;
+  font-variant-numeric: tabular-nums;
+}
+
+.life-together {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.life svg {
+  display: block;
+}
+
+/* Rows inside sheets and setup: a little lower than settings rows. */
+.row.short {
+  height: 44px;
+  gap: 10px;
+  font-size: 14px;
+}
+
+form.repeat-add {
+  flex-direction: row;
+  border-bottom: 0;
+}
+
+form.repeat-add select.value,
+form.repeat-add input.value {
+  text-align: left;
+  opacity: 1;
+  font-size: 14px;
+}

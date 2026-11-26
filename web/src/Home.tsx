@@ -19,8 +19,13 @@ const STATE_LABEL = {
   jumping: ' – weekly target reached',
 };
 
-/** Sections that have a page so far; their circles are buttons. */
-const PAGE: Partial<Record<SectionId, string>> = { meals: '/meals', shopping: '/shopping', exercise: '/exercise' };
+/** Each circle opens its section's page. */
+const PAGE: Record<SectionId, string> = {
+  meals: '/meals',
+  shopping: '/shopping',
+  exercise: '/exercise',
+  events: '/events',
+};
 
 // Dev-only: a panel that fakes the sections' data. The condition is a build-time
 // constant, so production builds contain neither the panel nor its import.
@@ -37,8 +42,11 @@ export function Home() {
     if (event.type === 'home.state') setLive(event.data.circles);
   });
 
-  // Settings opens from the calendar page (milestone 7) and, as a shortcut, by holding the date.
-  const date = useLongPress(() => navigate('/settings'));
+  // The date opens the calendar (which has the gear for settings); holding it is a shortcut to settings.
+  const date = useLongPress(
+    () => navigate('/settings'),
+    () => navigate('/calendar'),
+  );
   const circles = faked ?? live;
 
   return (
@@ -53,13 +61,12 @@ export function Home() {
               pose: targetPose(circle),
               label: LABEL[circle.section] + STATE_LABEL[circle.state],
               icon: circle.section,
-              onTap: page ? () => navigate(page) : undefined,
+              onTap: () => navigate(page),
             };
           })}
         />
       )}
-      {/* A tap opens the calendar once it exists (milestone 7); holding it opens settings.
-          The partner's initial badge (top right, unread updates only) arrives with updates. */}
+      {/* The partner's initial badge (top right, unread updates only) arrives with updates. */}
       <button className="today" aria-label="Open calendar. Hold for settings" {...date}>
         {new Date().getDate()}
       </button>

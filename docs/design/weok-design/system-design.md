@@ -48,9 +48,9 @@ SQLite holds 16 tables; each one belongs either to a home (`home_id`) or to a pe
 | `planned_meals` | home | id, home_id, week_start, food_id, portions_total, portions_left (a food at most once per week) |
 | `items` | home | id, home_id, name, kind (`staple`/`oneoff`), state (staple: `home`/`needed`; one-off: `needed`/`bought`), for_meal, from_food_id?, added_by, bought_by?, bought_at? |
 | `sports` | person | id, home_id, member_id, name |
-| `recurring_sports` | person | id, member_id, sport_id, weekday, time |
-| `workouts` | person | id, home_id, member_id, sport_id?, date (YYYY-MM-DD, home time), state (`booked`/`done`), source (`manual`/`calendar`), external_uid? |
-| `events` | home | id, home_id, title, starts_at, ends_at?, note, together, source, external_uid?, created_by |
+| `recurring_sports` | person | id, home_id, member_id, sport_id, weekday, time? |
+| `workouts` | person | id, home_id, member_id, sport_id?, date (YYYY-MM-DD, home time), time? (HH:MM), state (`booked`/`done`), source (`manual`/`calendar`), external_uid? |
+| `events` | home | id, home_id, title, date (YYYY-MM-DD, home time), time? (HH:MM), note, together, source, external_uid?, created_by |
 | `calendar_links` | home / person | id, home_id, member_id?, kind (`sport`/`us`), url (encrypted), etag, last_modified, last_checked |
 | `nudges` | home | id, home_id, from_member, to_member, kind, created_at, read_at? |
 | `activity` | home | id, home_id, member_id, verb, subject, created_at (feed for the updates card) |
@@ -58,7 +58,7 @@ SQLite holds 16 tables; each one belongs either to a home (`home_id`) or to a pe
 
 - **No `week_plans` table:** a week's plan is simply the `planned_meals` rows with that `week_start`; nothing else is stored per week.
 - **Shared:** foods, the weekly plan, shopping, events, nudges and home settings belong to everyone in the home.
-- **Personal:** sports, recurring sports, workouts and the target belong to one person; home members only see the counts (for comparison). Personal rows carry `home_id` as well as `member_id`, so they pass through the same home-scoping helper as everything else; only their owner can change or delete them. Deleting a sport keeps its workouts.
+- **Personal:** sports, recurring sports, workouts and the target belong to one person. **What the others in the home see:** the counts on the exercise page, and in the shared calendar each booked or done workout (sport name, day, time, initial) and each repeating sport, because planning the week together and the "repeating sport not booked" warning depend on it. **What stays private:** the per-sport breakdown of the Exercise "Sports" view and the list of a person's sports. Personal rows carry `home_id` as well as `member_id`, so they pass through the same home-scoping helper as everything else; only their owner can change or delete them. Deleting a sport keeps its workouts.
 - **Bought list** is not a separate table: it is the `items` whose `bought_at` falls after this week's Monday (00:00 in the home's time zone). Marking an item as needed again clears `bought_by` and `bought_at`.
 - **Weekly times** (`shopping_time`, `cooking_time`, `reminder_time`) are stored as `D HH:MM`, where D is the ISO weekday (1 = Monday). Shopping time defaults to Saturday 10:00.
 - **Adding an item that is already listed** (same name and kind, still needed, or any staple) does not create a second row; a staple is marked as needed again.
@@ -91,13 +91,13 @@ The API is a JSON REST interface under the `/api` prefix (the paths below are wr
 | Home | `GET /home` (home screen state), `PATCH /home`, `GET /me`, `PATCH /me` |
 | Meals | `GET /meals` (the week shown, its meals and the food collection), `POST /foods`, `PATCH/DELETE /foods/:id`, `POST /foods/:id/to-shopping`, `POST /meals` (plan a food into the week shown), `PATCH/DELETE /meals/:id`, `POST /meals/:id/eat` |
 | Shopping | `GET/POST /items`, `PATCH /items/:id` (state), `DELETE /items/:id` |
-| Exercise | `GET /exercise` (your sports and this week's workouts, your counts for this and last week, everyone else's count for this week), `GET /exercise/stats?period=W\|M\|Y` (your workouts by sport), `POST /sports`, `DELETE /sports/:id`, `POST /workouts` (done today, with one of your sports), `DELETE /workouts/:id`; later `GET/POST /recurring` |
-| Events | `GET/POST /events`, `PATCH/DELETE /events/:id` |
-| Calendar | `GET /calendar?from&to`, `PUT /calendar-links`, `POST /calendar-links/refresh`, `GET /ics/:secret.ics` |
+| Exercise | `GET /exercise` (your sports and this week's workouts, your counts for this and last week, everyone else's count for this week), `GET /exercise/stats?period=W\|M\|Y` (your workouts by sport), `POST /sports`, `DELETE /sports/:id`, `POST /workouts` (one of your sports; done today, or booked when a later day and optional time are given), `DELETE /workouts/:id`, `POST /recurring`, `DELETE /recurring/:id` |
+| Events | `GET /events` (upcoming, and whether something together is within 14 days), `POST /events`, `DELETE /events/:id` |
+| Calendar | `GET /calendar?from&to` (events, everyone's workouts and repeating sports, shopping and cooking time, the week's target dots; without a range: the tracked week), `PUT /calendar-links`, `POST /calendar-links/refresh`, `GET /ics/:secret.ics` |
 | Nudges | `POST /nudges`, `PATCH /nudges/:id/read`, `GET /activity` |
 | Notifications | `POST /push/subscribe`, `DELETE /push/subscribe` |
 
-- **WebSocket:** `GET /api/ws` (`@fastify/websocket`); the connection verifies the session cookie and the `Origin` header and joins the person to their home's channel, the only channel it can ever be in. After every write the server broadcasts a `{type, id, data}` event to that home (`item.created`, `item.updated`, `item.deleted`, `food.created`, `food.updated`, `food.deleted`, `meal.planned`, `meal.updated`, `meal.eaten`, `meal.removed`, `sport.created`, `sport.deleted`, `workout.created`, `workout.deleted`, `home.updated`, `member.updated`, later `nudge.created` …). Workout events say who, not which sport, followed by `home.state` with the resulting home screen circles. The client reconnects with a back-off and re-reads its data whenever the app returns to the foreground.
+- **WebSocket:** `GET /api/ws` (`@fastify/websocket`); the connection verifies the session cookie and the `Origin` header and joins the person to their home's channel, the only channel it can ever be in. After every write the server broadcasts a `{type, id, data}` event to that home (`item.created`, `item.updated`, `item.deleted`, `food.created`, `food.updated`, `food.deleted`, `meal.planned`, `meal.updated`, `meal.eaten`, `meal.removed`, `sport.created`, `sport.deleted`, `workout.created`, `workout.deleted`, `recurring.created`, `recurring.deleted`, `event.created`, `event.deleted`, `home.updated`, `member.updated`, later `nudge.created` …). Workout events say who, not which sport, followed by `home.state` with the resulting home screen circles. The client reconnects with a back-off and re-reads its data whenever the app returns to the foreground.
 - **Optimistic updates:** the front end shows a change immediately and confirms it when the server answers; on error it rolls back.
 - **Offline:** the service worker caches the last state; actions taken offline are queued and sent when the connection returns.
 - **Validation:** every input is checked against a schema (zod); request size and rate are limited.
@@ -213,6 +213,12 @@ A native iPhone app uses the same API and the same passkeys; the database and se
 - **Recipe to shopping** is a deliberate tap on the card, not automatic when a meal is planned. Ingredients become one-off items marked "needed for a meal"; an ingredient that is a staple stays a staple and is marked as needed. Nothing is duplicated, and the mark disappears once the item is bought.
 - **Cooking time** defaults to Sunday 15:00 and is shown as "Today" or "Tomorrow" when it is that close.
 - **Exercise page:** the home screen's ball drawing with counts inside. Two balls sized by raw count, sharing a fixed width in proportion; a count of zero is a small empty ring; a ball whose owner reached their weekly target bounces. Compare with each other person (their initial), last week, or your own sports for the week, month or year (up to four balls). Tapping your own ball opens the log sheet (your sports, plus a ring to create one; holding a sport offers to remove it); holding your ball lists this week's workouts, each removable. Logging is always today, done, no duration.
-- **Booked workouts** come only from the Sport calendar (milestone 7). Until then "planned" means done, so the home circle reflects workouts actually logged. Repeating sports are built together with the calendar.
+- **Sports view:** tapping a sport's ball logs that sport for today.
+- **Booking by hand:** in the log sheet, choosing a later day (and optionally a time) books the workout instead of logging it; up to 60 days ahead, and up to 7 days back to log after the fact. Bookings will also come from the Sport calendar.
+- **A booking becomes done by itself** once its day has passed; there is no confirmation step. Until then (its own day included) it counts as booked.
+- **Repeating sports** are an expectation, not a booking: they do not count towards the target. In the calendar a repeating sport with no booking or workout of that person and sport on its day (today or later) shows as a small red ring; its owner can tap it to book it.
+- **Events page:** up to four circles standing on the line in order of time; the closer, the bigger (120 px for today or tomorrow, shrinking to 44 px). When nothing together is planned within 14 days, an empty red ring takes its place in that order and opens the add sheet with "Both of us" chosen. Tapping an event opens its card, where it can be removed.
+- **Calendar page:** W lists the tracked week (the coming week on Sunday) with the target dots on top, M shows the current month with the chosen day's entries underneath, L is Weeks of my life. A "+" adds an event. The initials on the right of a day are the people who worked out that day.
+- **Weeks of my life** uses the person's birthday and the home's "We met on"; it is computed on the phone.
 - **Shopping:** the grid shows the first 12 needed one-off items, the rest follow as items are bought. Holding an item opens a sheet with its name and a Remove button.
 - **Setup** has two steps for now (you and your home; your sports and weekly target). Repeating sports and calendar links join with the calendar.

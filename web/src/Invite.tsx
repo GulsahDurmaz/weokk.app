@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
-import type { InviteKind } from '@weok/shared';
+import type { ExerciseSummary, InviteKind } from '@weok/shared';
 import { api, errorMessage } from './api.ts';
 import { Icon } from './icons.tsx';
 import { InviteLink, useInviteLink } from './InviteLink.tsx';
 import { RecoveryWords } from './RecoveryWords.tsx';
+import { RecurringEditor } from './Recurring.tsx';
 import { Wordmark } from './Wordmark.tsx';
 
 const DEFAULT_TARGET = 4;
@@ -12,7 +13,7 @@ const DEFAULT_TARGET = 4;
 /**
  * Setup, opened from an invite link (designs 27–28):
  * 1 you and your home, then the passkey and the recovery code, 2 weekly target.
- * Repeating sports (rest of 28) and calendar links (29) join with milestone 7.
+ * Calendar links (29) join with the calendar bridges.
  */
 export function Invite({ onDone }: { onDone: () => void }) {
   // The token lives in the URL fragment, so the browser itself never sends it to a server.
@@ -27,8 +28,10 @@ export function Invite({ onDone }: { onDone: () => void }) {
   const [error, setError] = useState('');
   const [recoveryCode, setRecoveryCode] = useState('');
   const link = useInviteLink();
-  const [sports, setSports] = useState<string[]>([]);
+  const [exercise, setExercise] = useState<ExerciseSummary | undefined>(undefined);
   const [sport, setSport] = useState('');
+  const loadExercise = () => void api.exercise().then(setExercise, () => {});
+  const sports = exercise?.me.sports ?? [];
 
   async function addSport(event: FormEvent) {
     event.preventDefault();
@@ -37,7 +40,7 @@ export function Invite({ onDone }: { onDone: () => void }) {
     setSport('');
     try {
       await api.addSport(name);
-      setSports((current) => (current.includes(name) ? current : [...current, name]));
+      loadExercise();
     } catch (caught) {
       setError(errorMessage(caught));
     }
@@ -92,10 +95,10 @@ export function Invite({ onDone }: { onDone: () => void }) {
         <span className="label">Your sports</span>
         {sports.length > 0 && (
           <div className="item-grid">
-            {sports.map((name) => (
-              <span key={name} className="item">
+            {sports.map((entry) => (
+              <span key={entry.id} className="item">
                 <span className="item-circle filled" />
-                <span className="item-name">{name}</span>
+                <span className="item-name">{entry.name}</span>
               </span>
             ))}
           </div>
@@ -118,6 +121,12 @@ export function Invite({ onDone }: { onDone: () => void }) {
             +
           </button>
         </div>
+        {sports.length > 0 && (
+          <>
+            <span className="label">Every week</span>
+            <RecurringEditor sports={sports} recurring={exercise?.me.recurring ?? []} onChanged={loadExercise} />
+          </>
+        )}
         {kind === 'new_home' && !link.invite && (
           <button className="pill" onClick={() => link.create('join_home')}>
             <Icon name="share" />

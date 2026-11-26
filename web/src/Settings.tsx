@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react';
-import type { Me } from '@weok/shared';
+import type { ExerciseSummary, Me } from '@weok/shared';
 import { api } from './api.ts';
 import { Icon } from './icons.tsx';
 import { InviteLink, useInviteLink } from './InviteLink.tsx';
 import { navigate } from './nav.ts';
+import { RecurringEditor } from './Recurring.tsx';
+import { Sheet } from './Sheet.tsx';
 import { parseWeeklyTime, WEEKDAYS } from './time.ts';
 
 const today = () => new Date().toISOString().slice(0, 10);
@@ -51,8 +53,13 @@ export function Settings(props: { me: Me; onChanged: () => void; onSignedOut: ()
   const { me, onChanged } = props;
   const [target, setTarget] = useState(me.member.weeklyTarget ?? 0);
   const [birthday, setBirthday] = useState(me.member.birthday ?? '');
+  const back = () => history.length > 1 ? history.back() : navigate('/');
   const [metOn, setMetOn] = useState(me.home.metOn ?? '');
   const [homes, setHomes] = useState<number | undefined>(undefined);
+  const [exercise, setExercise] = useState<ExerciseSummary | undefined>(undefined);
+  const [repeating, setRepeating] = useState(false);
+  const loadExercise = () => void api.exercise().then(setExercise, () => {});
+  useEffect(loadExercise, []);
   const link = useInviteLink();
   const isSystemAdmin = me.member.isSystemAdmin;
   const others = me.members.filter((member) => member.id !== me.member.id);
@@ -77,7 +84,7 @@ export function Settings(props: { me: Me; onChanged: () => void; onSignedOut: ()
 
   return (
     <main className="screen">
-      <button className="back" aria-label="Back" onClick={() => navigate('/')}>
+      <button className="back" aria-label="Back" onClick={back}>
         <Icon name="back" size={22} />
       </button>
 
@@ -97,6 +104,11 @@ export function Settings(props: { me: Me; onChanged: () => void; onSignedOut: ()
             +
           </button>
         </div>
+        <button className="row" onClick={() => setRepeating(true)}>
+          <Icon name="exercise" />
+          <span className="grow">Repeating sports</span>
+          <span className="value">{exercise?.me.recurring.length ?? ''}</span>
+        </button>
         <button className="row" onClick={() => navigate('/shopping')}>
           <Icon name="shopping" />
           <span className="grow">Bought every week</span>
@@ -155,6 +167,13 @@ export function Settings(props: { me: Me; onChanged: () => void; onSignedOut: ()
         </button>
       </div>
       <InviteLink link={link} />
+
+      {repeating && exercise && (
+        <Sheet label="Repeating sports" onClose={() => setRepeating(false)}>
+          <p className="sheet-title">Every week</p>
+          <RecurringEditor sports={exercise.me.sports} recurring={exercise.me.recurring} onChanged={loadExercise} />
+        </Sheet>
+      )}
 
       <div className="footer">
         {isSystemAdmin && (

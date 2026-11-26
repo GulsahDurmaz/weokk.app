@@ -4,7 +4,9 @@ import type {
   PublicKeyCredentialRequestOptionsJSON,
 } from '@simplewebauthn/browser';
 import type {
+  CalendarData,
   Circle,
+  EventList,
   ExerciseSummary,
   Food,
   InviteKind,
@@ -124,8 +126,25 @@ export const api = {
 
   deleteSport: (id: string) => request('DELETE', `/api/sports/${id}`),
 
-  /** Logs a workout done today. */
-  logWorkout: (sportId: string) => request<{ id: string }>('POST', '/api/workouts', { sportId }),
+  /** Logs a workout: done today, or booked when `date` is a future day. */
+  logWorkout: (sportId: string, when: { date?: string; time?: string | null } = {}) =>
+    request<{ id: string }>('POST', '/api/workouts', { sportId, ...when }),
+
+  addRecurring: (sportId: string, weekday: number, time: string | null) =>
+    request<{ id: string }>('POST', '/api/recurring', { sportId, weekday, time }),
+
+  deleteRecurring: (id: string) => request('DELETE', `/api/recurring/${id}`),
+
+  events: () => request<EventList>('GET', '/api/events'),
+
+  addEvent: (event: { title: string; date: string; time: string | null; together: boolean; note: string }) =>
+    request<{ id: string }>('POST', '/api/events', event),
+
+  deleteEvent: (id: string) => request('DELETE', `/api/events/${id}`),
+
+  /** The shared calendar for a range of days; without a range, the tracked week. */
+  calendar: (range?: { from: string; to: string }) =>
+    request<CalendarData>('GET', range ? `/api/calendar?from=${range.from}&to=${range.to}` : '/api/calendar'),
 
   deleteWorkout: (id: string) => request('DELETE', `/api/workouts/${id}`),
 

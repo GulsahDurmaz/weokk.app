@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { Me } from '@weok/shared';
 import { api } from './api.ts';
+import { Calendar } from './Calendar.tsx';
+import { Events } from './Events.tsx';
 import { Exercise } from './Exercise.tsx';
 import { Home } from './Home.tsx';
 import { Invite } from './Invite.tsx';
@@ -33,5 +35,7 @@ export function App() {
   if (path === '/shopping') return <Shopping />;
   if (path === '/meals') return <Meals />;
   if (path === '/exercise') return <Exercise />;
+  if (path === '/events') return <Events />;
+  if (path === '/calendar') return <Calendar me={me} />;
   return <Home />;
 }

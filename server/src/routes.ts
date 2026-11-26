@@ -19,6 +19,7 @@ import {
 import type { NewPasskey, Profile } from './accounts.ts';
 import type { Db } from './db.ts';
 import { HttpError } from './errors.ts';
+import { registerEventRoutes } from './events.ts';
 import { registerExerciseRoutes } from './exercise.ts';
 import { createFlowStore } from './flows.ts';
 import { homeInput } from './home.ts';
@@ -339,6 +340,7 @@ export function registerRoutes(app: FastifyInstance, db: Db, origin: string): vo
   registerItemRoutes(app, db, auth, publish);
   registerMealRoutes(app, db, auth, publish);
   registerExerciseRoutes(app, db, auth, publish);
+  registerEventRoutes(app, db, auth, publish);
 
   // Any member can invite someone into their own home.
   app.post('/api/invites', (req) => {
