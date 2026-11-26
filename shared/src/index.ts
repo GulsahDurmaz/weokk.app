@@ -22,6 +22,7 @@ export interface Me {
     metOn: string | null;
     /** 'D HH:MM', D = ISO weekday (1 = Monday). */
     shoppingTime: string | null;
+    cookingTime: string | null;
     /** How many things the home buys every week. */
     staples: number;
   };
@@ -56,6 +57,36 @@ export interface ShoppingList {
   bought: Item[];
 }
 
+/** Something the home cooks. The recipe (ingredients and note) is optional. */
+export interface Food {
+  id: string;
+  name: string;
+  favorite: boolean;
+  ingredients: string[];
+  recipeNote: string;
+}
+
+/** A food planned for a week, with its portions. */
+export interface PlannedMeal {
+  id: string;
+  foodId: string;
+  name: string;
+  portionsTotal: number;
+  portionsLeft: number;
+}
+
+/** Response of GET /api/meals: everything the meals page shows. */
+export interface MealPlan {
+  /** The Monday of the week shown, YYYY-MM-DD. */
+  weekStart: string;
+  /** True from Saturday on: the week shown is the coming one, being chosen and cooked for. */
+  planning: boolean;
+  cookingTime: string | null;
+  meals: PlannedMeal[];
+  /** The food collection, favourites first. */
+  foods: Food[];
+}
+
 /**
  * Sent over the WebSocket (GET /api/ws) to everyone in a home after each write there.
  * `home.state` follows every other event and carries the resulting home-screen circles.
@@ -63,7 +94,19 @@ export interface ShoppingList {
 export type LiveEvent =
   | { type: 'home.state'; id: string; data: { circles: Circle[] } }
   | {
-      type: 'item.created' | 'item.updated' | 'item.deleted' | 'home.updated' | 'member.updated';
+      type:
+        | 'item.created'
+        | 'item.updated'
+        | 'item.deleted'
+        | 'food.created'
+        | 'food.updated'
+        | 'food.deleted'
+        | 'meal.planned'
+        | 'meal.updated'
+        | 'meal.eaten'
+        | 'meal.removed'
+        | 'home.updated'
+        | 'member.updated';
       id: string;
       data: unknown;
     };

@@ -10,6 +10,10 @@ export const SUNDAY = 7;
 export const MEALS_FULL_WEEK = 3;
 /** From this weekday (00:00) on, fewer chosen meals than a full week is "not planned". */
 export const MEALS_PLAN_BY_WEEKDAY = SATURDAY;
+/** The meals page has this many slots: a full week plus one. */
+export const MEAL_SLOTS = 4;
+/** A newly planned meal has this many portions until someone says otherwise. */
+export const DEFAULT_PORTIONS = 4;
 /** How much of its size a full meals circle loses when every portion is eaten. */
 export const MEALS_PORTION_SHRINK = 0.2;
 

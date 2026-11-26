@@ -3,7 +3,7 @@ import type {
   PublicKeyCredentialCreationOptionsJSON,
   PublicKeyCredentialRequestOptionsJSON,
 } from '@simplewebauthn/browser';
-import type { Circle, InviteKind, ItemKind, ItemState, Me, ShoppingList } from '@weok/shared';
+import type { Circle, Food, InviteKind, ItemKind, ItemState, Me, MealPlan, ShoppingList } from '@weok/shared';
 
 export class ApiError extends Error {
   status: number;
@@ -73,7 +73,7 @@ export const api = {
 
   updateMe: (changes: { birthday?: string; weeklyTarget?: number }) => request('PATCH', '/api/me', changes),
 
-  updateHome: (changes: { name?: string; metOn?: string | null; shoppingTime?: string }) =>
+  updateHome: (changes: { name?: string; metOn?: string | null; shoppingTime?: string; cookingTime?: string }) =>
     request('PATCH', '/api/home', changes),
 
   items: () => request<ShoppingList>('GET', '/api/items'),
@@ -83,6 +83,27 @@ export const api = {
   setItemState: (id: string, state: ItemState) => request('PATCH', `/api/items/${id}`, { state }),
 
   deleteItem: (id: string) => request('DELETE', `/api/items/${id}`),
+
+  meals: () => request<MealPlan>('GET', '/api/meals'),
+
+  addFood: (name: string) => request<{ id: string }>('POST', '/api/foods', { name }),
+
+  updateFood: (id: string, changes: Partial<Omit<Food, 'id'>>) => request('PATCH', `/api/foods/${id}`, changes),
+
+  deleteFood: (id: string) => request('DELETE', `/api/foods/${id}`),
+
+  /** Puts every ingredient of the food on the shopping list. */
+  foodToShopping: (id: string) => request<{ added: number }>('POST', `/api/foods/${id}/to-shopping`),
+
+  /** Plans the food into the week the meals page shows. */
+  planMeal: (foodId: string) => request<{ id: string }>('POST', '/api/meals', { foodId }),
+
+  updateMeal: (id: string, changes: { portionsTotal?: number; portionsLeft?: number }) =>
+    request('PATCH', `/api/meals/${id}`, changes),
+
+  eatMeal: (id: string) => request('POST', `/api/meals/${id}/eat`),
+
+  removeMeal: (id: string) => request('DELETE', `/api/meals/${id}`),
 
   /** An invite into the caller's own home. */
   createInvite: () => request<{ url: string; expiresAt: string }>('POST', '/api/invites'),

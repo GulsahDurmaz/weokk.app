@@ -8,6 +8,40 @@ import { parseWeeklyTime, WEEKDAYS } from './time.ts';
 
 const today = () => new Date().toISOString().slice(0, 10);
 
+/** A settings row for a weekly time such as "Sat 10:00": a day and a time of day. */
+function WeeklyTimeRow(props: { icon: 'shopping' | 'meals'; label: string; value: string | null; onChange: (value: string) => void }) {
+  const [current, setCurrent] = useState(() => parseWeeklyTime(props.value));
+  const change = (next: { weekday: number; time: string }) => {
+    setCurrent(next);
+    if (next.time) props.onChange(`${next.weekday} ${next.time}`);
+  };
+  return (
+    <div className="row">
+      <Icon name={props.icon} />
+      <span className="grow">{props.label}</span>
+      <select
+        className="value"
+        aria-label={`${props.label}: day`}
+        value={current.weekday}
+        onChange={(event) => change({ ...current, weekday: Number(event.target.value) })}
+      >
+        {WEEKDAYS.map((day, index) => (
+          <option key={day} value={index + 1}>
+            {day}
+          </option>
+        ))}
+      </select>
+      <input
+        type="time"
+        className="value"
+        aria-label={`${props.label}: time`}
+        value={current.time}
+        onChange={(event) => change({ ...current, time: event.target.value })}
+      />
+    </div>
+  );
+}
+
 /**
  * Settings (design 32). Only rows whose feature exists are shown; the others (repeating
  * sports, bought every week, shopping and cooking time, calendars, planning reminder)
@@ -18,7 +52,6 @@ export function Settings(props: { me: Me; onChanged: () => void; onSignedOut: ()
   const [target, setTarget] = useState(me.member.weeklyTarget ?? 0);
   const [birthday, setBirthday] = useState(me.member.birthday ?? '');
   const [metOn, setMetOn] = useState(me.home.metOn ?? '');
-  const [shopping, setShopping] = useState(() => parseWeeklyTime(me.home.shoppingTime));
   const [homes, setHomes] = useState<number | undefined>(undefined);
   const link = useInviteLink();
   const isSystemAdmin = me.member.isSystemAdmin;
@@ -35,11 +68,6 @@ export function Settings(props: { me: Me; onChanged: () => void; onSignedOut: ()
     const value = Math.min(7, Math.max(1, next));
     setTarget(value);
     void save(api.updateMe({ weeklyTarget: value }));
-  }
-
-  function changeShopping(next: { weekday: number; time: string }) {
-    setShopping(next);
-    if (next.time) void save(api.updateHome({ shoppingTime: `${next.weekday} ${next.time}` }));
   }
 
   async function signOut() {
@@ -74,29 +102,18 @@ export function Settings(props: { me: Me; onChanged: () => void; onSignedOut: ()
           <span className="grow">Bought every week</span>
           <span className="value">{me.home.staples}</span>
         </button>
-        <div className="row">
-          <Icon name="shopping" />
-          <span className="grow">Shopping time</span>
-          <select
-            className="value"
-            aria-label="Shopping day"
-            value={shopping.weekday}
-            onChange={(event) => changeShopping({ ...shopping, weekday: Number(event.target.value) })}
-          >
-            {WEEKDAYS.map((day, index) => (
-              <option key={day} value={index + 1}>
-                {day}
-              </option>
-            ))}
-          </select>
-          <input
-            type="time"
-            className="value"
-            aria-label="Shopping time"
-            value={shopping.time}
-            onChange={(event) => changeShopping({ ...shopping, time: event.target.value })}
-          />
-        </div>
+        <WeeklyTimeRow
+          icon="shopping"
+          label="Shopping time"
+          value={me.home.shoppingTime}
+          onChange={(shoppingTime) => void save(api.updateHome({ shoppingTime }))}
+        />
+        <WeeklyTimeRow
+          icon="meals"
+          label="Cooking time"
+          value={me.home.cookingTime}
+          onChange={(cookingTime) => void save(api.updateHome({ cookingTime }))}
+        />
         <label className="row">
           <span className="spacer" />
           <span className="grow">Your birthday</span>

@@ -52,22 +52,34 @@ export function listItems(scope: HomeScope, now = new Date()): ShoppingList {
  * Adds an item as needed. Adding something that is already on the list (same name and
  * kind, still relevant) does not duplicate it: a staple is marked as needed again.
  */
-export function addItem(scope: HomeScope, memberId: string, input: { name: string; kind: ItemKind }): string {
+export function addItem(
+  scope: HomeScope,
+  memberId: string,
+  input: { name: string; kind: ItemKind; /** set when a recipe asks for it */ forFoodId?: string },
+): string {
+  const { name, kind } = input;
+  const food = input.forFoodId ?? null;
   const existing = scope.get<{ id: string }>(
     `SELECT id FROM items
      WHERE home_id = :home_id AND kind = :kind AND lower(name) = lower(:name)
        AND (kind = 'staple' OR state = 'needed')`,
-    input,
+    { name, kind },
   );
   if (existing) {
     setItemState(scope, memberId, existing.id, 'needed');
+    if (food) {
+      scope.run('UPDATE items SET for_meal = 1, from_food_id = :food WHERE home_id = :home_id AND id = :id', {
+        id: existing.id,
+        food,
+      });
+    }
     return existing.id;
   }
   const id = randomUUID();
   scope.run(
-    `INSERT INTO items (id, home_id, name, kind, state, added_by)
-     VALUES (:id, :home_id, :name, :kind, 'needed', :member)`,
-    { id, ...input, member: memberId },
+    `INSERT INTO items (id, home_id, name, kind, state, for_meal, from_food_id, added_by)
+     VALUES (:id, :home_id, :name, :kind, 'needed', :forMeal, :food, :member)`,
+    { id, name, kind, forMeal: food ? 1 : 0, food, member: memberId },
   );
   return id;
 }
@@ -83,10 +95,12 @@ export function setItemState(
   const item = scope.get<{ kind: ItemKind }>('SELECT kind FROM items WHERE home_id = :home_id AND id = :id', { id });
   if (!item) return false;
   if (!STATES[item.kind].includes(state)) throw new HttpError(400, `A ${item.kind} item cannot be "${state}"`);
-  // Leaving "needed" means someone just bought it; going back to "needed" forgets that.
+  // Leaving "needed" means someone just bought it (so no meal is waiting for it any more);
+  // going back to "needed" forgets who bought it.
   const bought = state !== 'needed';
   scope.run(
-    `UPDATE items SET state = :state, bought_by = :by, bought_at = :at
+    `UPDATE items SET state = :state, bought_by = :by, bought_at = :at,
+            for_meal = CASE WHEN :state = 'needed' THEN for_meal ELSE 0 END
      WHERE home_id = :home_id AND id = :id AND state <> :state`,
     { id, state, by: bought ? memberId : null, at: bought ? now.toISOString() : null },
   );

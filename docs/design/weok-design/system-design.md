@@ -35,7 +35,7 @@ iPhone (User 2) ─┘                                         │            �
 
 ## Data model
 
-SQLite holds 17 tables; each one belongs either to a home (`home_id`) or to a person (`member_id`). IDs are UUIDs (TEXT, generated with `crypto.randomUUID()`), timestamps are UTC ISO strings; weeks start on Monday and are stored as `week_start` (YYYY-MM-DD).
+SQLite holds 16 tables; each one belongs either to a home (`home_id`) or to a person (`member_id`). IDs are UUIDs (TEXT, generated with `crypto.randomUUID()`), timestamps are UTC ISO strings; weeks start on Monday and are stored as `week_start` (YYYY-MM-DD).
 
 | Table | Belongs to | Main fields |
 | --- | --- | --- |
@@ -45,8 +45,7 @@ SQLite holds 17 tables; each one belongs either to a home (`home_id`) or to a pe
 | `invites` | home / system | id, token_hash, kind (`new_home`/`join_home`), home_id?, created_by?, expires_at, used_at |
 | `sessions` | person | id, token_hash, member_id, expires_at |
 | `foods` | home | id, home_id, name, favorite, recipe_note, ingredients (JSON), created_by |
-| `week_plans` | home | home_id, week_start |
-| `planned_meals` | home | id, home_id, week_start, food_id, portions_total, portions_left |
+| `planned_meals` | home | id, home_id, week_start, food_id, portions_total, portions_left (a food at most once per week) |
 | `items` | home | id, home_id, name, kind (`staple`/`oneoff`), state (staple: `home`/`needed`; one-off: `needed`/`bought`), for_meal, from_food_id?, added_by, bought_by?, bought_at? |
 | `sports` | person | id, member_id, name |
 | `recurring_sports` | person | id, member_id, sport_id, weekday, time |
@@ -57,6 +56,7 @@ SQLite holds 17 tables; each one belongs either to a home (`home_id`) or to a pe
 | `activity` | home | id, home_id, member_id, verb, subject, created_at (feed for the updates card) |
 | `push_subscriptions` | person | id, member_id, endpoint, keys (JSON) |
 
+- **No `week_plans` table:** a week's plan is simply the `planned_meals` rows with that `week_start`; nothing else is stored per week.
 - **Shared:** foods, the weekly plan, shopping, events, nudges and home settings belong to everyone in the home.
 - **Personal:** sports, recurring sports, workouts and the target belong to one person; home members only see the counts (for comparison).
 - **Bought list** is not a separate table: it is the `items` whose `bought_at` falls after this week's Monday (00:00 in the home's time zone). Marking an item as needed again clears `bought_by` and `bought_at`.
@@ -89,7 +89,7 @@ The API is a JSON REST interface under the `/api` prefix (the paths below are wr
 | Invites | `POST /invites` (join_home), `POST /invites/check` (token in the body) |
 | System admin | `POST /admin/invites` (new_home), `GET /admin/stats` (total number of homes) |
 | Home | `GET /home` (home screen state), `PATCH /home`, `GET /me`, `PATCH /me` |
-| Meals | `GET/POST /foods`, `PATCH/DELETE /foods/:id`, `GET/PUT /weeks/:week/meals`, `POST /meals/:id/eat`, `POST /foods/:id/to-shopping` |
+| Meals | `GET /meals` (the week shown, its meals and the food collection), `POST /foods`, `PATCH/DELETE /foods/:id`, `POST /foods/:id/to-shopping`, `POST /meals` (plan a food into the week shown), `PATCH/DELETE /meals/:id`, `POST /meals/:id/eat` |
 | Shopping | `GET/POST /items`, `PATCH /items/:id` (state), `DELETE /items/:id` |
 | Exercise | `GET/POST /sports`, `GET/POST /workouts`, `PATCH /workouts/:id`, `GET/POST /recurring`, `GET /stats?compare=partner\|last_week\|sports&period=W\|M\|Y` |
 | Events | `GET/POST /events`, `PATCH/DELETE /events/:id` |
@@ -97,7 +97,7 @@ The API is a JSON REST interface under the `/api` prefix (the paths below are wr
 | Nudges | `POST /nudges`, `PATCH /nudges/:id/read`, `GET /activity` |
 | Notifications | `POST /push/subscribe`, `DELETE /push/subscribe` |
 
-- **WebSocket:** `GET /api/ws` (`@fastify/websocket`); the connection verifies the session cookie and the `Origin` header and joins the person to their home's channel, the only channel it can ever be in. After every write the server broadcasts a `{type, id, data}` event to that home (`item.created`, `item.updated`, `item.deleted`, `home.updated`, `member.updated`, later `meal.eaten`, `workout.created`, `nudge.created` …), followed by `home.state` with the resulting home screen circles. The client reconnects with a back-off and re-reads its data whenever the app returns to the foreground.
+- **WebSocket:** `GET /api/ws` (`@fastify/websocket`); the connection verifies the session cookie and the `Origin` header and joins the person to their home's channel, the only channel it can ever be in. After every write the server broadcasts a `{type, id, data}` event to that home (`item.created`, `item.updated`, `item.deleted`, `food.created`, `food.updated`, `food.deleted`, `meal.planned`, `meal.updated`, `meal.eaten`, `meal.removed`, `home.updated`, `member.updated`, later `workout.created`, `nudge.created` …), followed by `home.state` with the resulting home screen circles. The client reconnects with a back-off and re-reads its data whenever the app returns to the foreground.
 - **Optimistic updates:** the front end shows a change immediately and confirms it when the server answers; on error it rolls back.
 - **Offline:** the service worker caches the last state; actions taken offline are queued and sent when the connection returns.
 - **Validation:** every input is checked against a schema (zod); request size and rate are limited.
@@ -209,5 +209,8 @@ A native iPhone app uses the same API and the same passkeys; the database and se
 - **API prefix:** every endpoint is under `/api`. The server listens on port 3100.
 - **Exercise turns red** whenever the tracked week is not fully planned, Sunday morning included. The exercise circle is therefore red, full or jumping, never small and black.
 - **Settings entry:** gear icon on the calendar page; long-press on the home screen date.
+- **Meals page:** four slots (a full week of 3 plus one). It shows the current week on weekdays and the coming week from Saturday 00:00; while the coming week has fewer than 3 meals its empty slots are red. Tapping a food in the collection plans it; tapping a planned meal eats one portion (weekdays only); holding either opens the recipe card. A new meal has 4 portions; the card changes the total and what is left, edits the recipe, removes the meal from the week or deletes the food.
+- **Recipe to shopping** is a deliberate tap on the card, not automatic when a meal is planned. Ingredients become one-off items marked "needed for a meal"; an ingredient that is a staple stays a staple and is marked as needed. Nothing is duplicated, and the mark disappears once the item is bought.
+- **Cooking time** defaults to Sunday 15:00 and is shown as "Today" or "Tomorrow" when it is that close.
 - **Shopping:** the grid shows the first 12 needed one-off items, the rest follow as items are bought. Holding an item opens a sheet with its name and a Remove button.
 - **Setup** has two steps for now (you and your home; weekly target). Sports and calendar links join when those sections exist.

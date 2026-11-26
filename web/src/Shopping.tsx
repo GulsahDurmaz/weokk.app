@@ -159,7 +159,7 @@ export function Shopping() {
     await load();
   }
 
-  if (!list) return <main className="screen shopping" />;
+  if (!list) return <main className="screen page" />;
 
   // The chain: what is still needed, with the items on their way out kept in their place.
   const departing = Object.values(kept.current).filter((item) => !list.needed.some((n) => n.id === item.id));
@@ -167,7 +167,7 @@ export function Shopping() {
   const shown = chain.slice(0, VISIBLE);
 
   return (
-    <main className="screen shopping">
+    <main className="screen page">
       <button className="back" aria-label="Back" onClick={() => navigate('/')}>
         <Icon name="back" size={22} />
       </button>
@@ -205,7 +205,7 @@ export function Shopping() {
             ))}
           </div>
 
-          <div className="shopping-time">
+          <div className="weekly-time">
             <span className="rule" />
             {list.shoppingTime && <span>{formatWeeklyTime(list.shoppingTime)}</span>}
             <span className="rule short" />

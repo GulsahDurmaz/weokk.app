@@ -24,6 +24,7 @@ import { homeInput } from './home.ts';
 import { createInvite, findValidInvite, inviteUrl } from './invites.ts';
 import { registerItemRoutes } from './items.ts';
 import { createHub } from './live.ts';
+import { registerMealRoutes } from './meals.ts';
 import type { Publish } from './live.ts';
 import { homeScope } from './scope.ts';
 import {
@@ -264,7 +265,7 @@ export function registerRoutes(app: FastifyInstance, db: Db, origin: string): vo
     );
     if (!member) throw new HttpError(401, 'Not signed in');
     const home = scope.get<Me['home']>(
-      `SELECT name, met_on AS metOn, shopping_time AS shoppingTime,
+      `SELECT name, met_on AS metOn, shopping_time AS shoppingTime, cooking_time AS cookingTime,
               (SELECT count(*) FROM items WHERE home_id = :home_id AND kind = 'staple') AS staples
        FROM homes WHERE id = :home_id`,
     );
@@ -309,7 +310,12 @@ export function registerRoutes(app: FastifyInstance, db: Db, origin: string): vo
   app.patch('/api/home', (req) => {
     const session = auth(req);
     const changes = z
-      .object({ name: homeNameSchema, metOn: dateSchema.nullable(), shoppingTime: z.string().regex(WEEKLY_TIME) })
+      .object({
+        name: homeNameSchema,
+        metOn: dateSchema.nullable(),
+        shoppingTime: z.string().regex(WEEKLY_TIME),
+        cookingTime: z.string().regex(WEEKLY_TIME),
+      })
       .partial()
       .parse(req.body);
     const scope = homeScope(db, session.homeId);
@@ -322,11 +328,15 @@ export function registerRoutes(app: FastifyInstance, db: Db, origin: string): vo
     if (changes.shoppingTime !== undefined) {
       scope.run('UPDATE homes SET shopping_time = :value WHERE id = :home_id', { value: changes.shoppingTime });
     }
+    if (changes.cookingTime !== undefined) {
+      scope.run('UPDATE homes SET cooking_time = :value WHERE id = :home_id', { value: changes.cookingTime });
+    }
     publish(session.homeId, 'home.updated', session.homeId, changes);
     return { ok: true };
   });
 
   registerItemRoutes(app, db, auth, publish);
+  registerMealRoutes(app, db, auth, publish);
 
   // Any member can invite someone into their own home.
   app.post('/api/invites', (req) => {

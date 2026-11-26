@@ -25,7 +25,7 @@ const STATE_LABEL = {
 };
 
 /** Sections that have a page so far; their circles are buttons. */
-const PAGE: Partial<Record<SectionId, string>> = { shopping: '/shopping' };
+const PAGE: Partial<Record<SectionId, string>> = { meals: '/meals', shopping: '/shopping' };
 
 // Dev-only: a panel that fakes the sections' data. The condition is a build-time
 // constant, so production builds contain neither the panel nor its import.

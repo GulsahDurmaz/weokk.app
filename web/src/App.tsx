@@ -3,6 +3,7 @@ import type { Me } from '@weok/shared';
 import { api } from './api.ts';
 import { Home } from './Home.tsx';
 import { Invite } from './Invite.tsx';
+import { Meals } from './Meals.tsx';
 import { navigate, usePath } from './nav.ts';
 import { Recover } from './Recover.tsx';
 import { Settings } from './Settings.tsx';
@@ -29,5 +30,6 @@ export function App() {
   }
   if (path === '/settings') return <Settings me={me} onChanged={refresh} onSignedOut={enter} />;
   if (path === '/shopping') return <Shopping />;
+  if (path === '/meals') return <Meals />;
   return <Home />;
 }

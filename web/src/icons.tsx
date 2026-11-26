@@ -13,6 +13,8 @@ const GLYPH = {
   forward: ['M5 12h14M13 6l6 6-6 6'],
   plus: ['M12 5v14M5 12h14'],
   share: ['M12 3v12M7 8l5-5 5 5', 'M5 13v7h14v-7'],
+  check: ['M5 12.5l4.5 4.5L19 7'],
+  toShopping: ['M3 9h18l-2 11H5z', 'M8 9l3-5M16 9l-3-5', 'M12 12v5M9.5 14.5h5'],
   ...SECTION_ICON,
 };
 
