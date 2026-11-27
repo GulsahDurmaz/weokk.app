@@ -7,7 +7,7 @@ import { Horizon, useReducedMotion, useViewport } from './Horizon.tsx';
 import type { BallSpec } from './Horizon.tsx';
 import { Icon } from './icons.tsx';
 import { useForeground, useLive } from './live.ts';
-import { navigate } from './nav.ts';
+import { goBack, navigate } from './nav.ts';
 import type { Pose } from './scene.ts';
 import { Sheet } from './Sheet.tsx';
 import { StudioEditor } from './Sports.tsx';
@@ -351,7 +351,7 @@ export function Exercise() {
   return (
     <main className="home exercise">
       <Stage balls={balls}>
-      <button className="back" aria-label="Back" onClick={() => navigate('/')}>
+      <button className="back" aria-label="Back" onClick={() => goBack('/')}>
         <Icon name="back" size={22} />
       </button>
       <button className="page-icon" aria-label="Exercise settings" onClick={() => navigate('/exercise/settings')}>

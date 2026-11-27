@@ -5,7 +5,7 @@ import type { Food, MealPlan, PlannedMeal } from '@weok/shared';
 import { api } from './api.ts';
 import { Icon } from './icons.tsx';
 import { useForeground, useLive } from './live.ts';
-import { navigate } from './nav.ts';
+import { goBack, navigate } from './nav.ts';
 import { WeeklyTimeDivider } from './SettingsRows.tsx';
 import { Sheet } from './Sheet.tsx';
 import { parseWeeklyTime, WEEKDAYS } from './time.ts';
@@ -413,7 +413,7 @@ export function Meals() {
 
   return (
     <main className={drag ? 'screen page dragging' : 'screen page'}>
-      <button className="back" aria-label="Back" onClick={() => navigate('/')}>
+      <button className="back" aria-label="Back" onClick={() => goBack('/')}>
         <Icon name="back" size={22} />
       </button>
       <button className="basket" aria-label="Meals settings" onClick={() => navigate('/meals/settings')}>

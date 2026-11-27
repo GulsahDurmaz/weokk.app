@@ -49,7 +49,7 @@ Work on one milestone at a time, only when asked. Commit to git at the end of ev
 
 - `npm run dev` — server on http://127.0.0.1:3100 (reloads on change) + Vite on http://localhost:5173 (proxies `/health` and `/api` to the server)
 - `npm run typecheck` — type-check all three workspaces
-- `npm test` — all tests (`node --test`, files in `shared/test` and `server/test`; no test library)
+- `npm test` — all tests (`node --test`, files in `shared/test`, `server/test` and `web/test`; no test library). Web tests cover pure modules only (no DOM)
 - `npm run invite` — CLI: creates a single-use new_home invite (valid 7 days) and prints the link
 - `npm run make-admin -- <member id>` — CLI: makes a member a system admin
 - `npm run vapid-key` — CLI: prints a new key for Web Push
@@ -152,6 +152,7 @@ Work on one milestone at a time, only when asked. Commit to git at the end of ev
 - **Shared settings rows** live in `web/src/SettingsRows.tsx` (calendar, we met on, birthday, bought every week, shopping time, weekly time picker) and `ExerciseRows`; the section settings pages (`/exercise/settings`, `/events/settings`; `/shopping/settings` is the shopping time plus "bought this week") and the main settings page all use them. Never copy a row.
 - **Red balls:** a "needs attention" ball is always drawn by `SinkingBall` (`web/src/SinkingBall.tsx`): crisp above the line, a blurred reflection below. Never draw a red ball any other way; `Horizon` uses it for sinking circles and the date night page for a month without one.
 - **Dev panel:** `web/src/DevPanel.tsx` fakes the sections' data and is loaded only when `import.meta.env.DEV`; it must never appear in a production build.
-- **Header:** the date (top left) opens the calendar, whose header has the gear for settings; holding the date for half a second is a shortcut to settings. The partner's initial (top right) is always visible and opens the updates card: filled while something is unread, outlined otherwise.
+- **Header:** the gear (top left) opens settings; a swipe in from the left edge opens the calendar (`web/src/gestures.ts`, tested in `web/test/home.test.ts`); no swipe opens settings. The partner's initial (top right) is always visible and opens the updates card: filled while something is unread, outlined otherwise.
+- **Navigation:** `navigate(path)` goes one step in; a back button calls `goBack(parent)` (`web/src/nav.ts`), which steps back through the history so that no stale entry stays behind for the phone's own back swipe. Never implement a back button with `navigate`.
 - **IDs** are UUIDs in every table: TEXT primary keys from `crypto.randomUUID()`. Never rely on id order; use `rowid` or `created_at` for "oldest first".
 - **Brand assets:** `npm run icons` regenerates `web/public/logo.svg` and the app icons (`icon-*.png`) from `docs/design/weok-design/brand/weok-logo-flat.svg`, and the `favicon-*.png` fallbacks from `web/public/favicon.svg` (a single ink circle, transparent background — the browser tab icon). The logo is for the header and the app icon only.

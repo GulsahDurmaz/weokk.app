@@ -17,7 +17,7 @@
     "typecheck": "tsc -p shared && tsc -p server && tsc -p web",
     "icons": "node scripts/make-icons.mjs",
     "invite": "node server/src/cli.ts invite",
-    "test": "node --test \"shared/test/*.test.ts\" \"server/test/*.test.ts\"",
+    "test": "node --test \"shared/test/*.test.ts\" \"server/test/*.test.ts\" \"web/test/*.test.ts\"",
     "make-admin": "node server/src/cli.ts make-admin",
     "vapid-key": "node server/src/cli.ts vapid-key",
     "calendar-debug": "node server/src/cli.ts calendar-debug",

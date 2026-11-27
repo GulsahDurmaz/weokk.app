@@ -4,7 +4,7 @@ import type { CalendarData, Me } from '@weok/shared';
 import { api } from './api.ts';
 import { Icon } from './icons.tsx';
 import { useForeground, useLive } from './live.ts';
-import { navigate } from './nav.ts';
+import { goBack, navigate } from './nav.ts';
 import { addDays, dayOfMonth, daysBetween, monthName, monthRange, parseWeeklyTime, WEEKDAY_LETTERS, weekdayOf } from './time.ts';
 
 type View = 'W' | 'M' | 'L';
@@ -318,7 +318,7 @@ export function Calendar({ me }: { me: Me }) {
 
   return (
     <main className="screen page calendar">
-      <button className="back" aria-label="Back" onClick={() => navigate('/')}>
+      <button className="back" aria-label="Back" onClick={() => goBack('/')}>
         <Icon name="back" size={22} />
       </button>
       <button className="gear" aria-label="Settings" onClick={() => navigate('/settings')}>

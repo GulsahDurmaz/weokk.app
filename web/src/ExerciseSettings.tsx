@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import type { ExerciseSummary, Me } from '@weok/shared';
 import { api } from './api.ts';
 import { Icon } from './icons.tsx';
-import { navigate } from './nav.ts';
+import { goBack } from './nav.ts';
 import { RecurringEditor } from './Recurring.tsx';
 import { CalendarRow } from './SettingsRows.tsx';
 import { Sheet } from './Sheet.tsx';
@@ -93,7 +93,7 @@ export function ExerciseRows(props: { me: Me; onChanged: () => void; calendar?: 
 export function ExerciseSettings(props: { me: Me; onChanged: () => void }) {
   return (
     <main className="screen">
-      <button className="back" aria-label="Back" onClick={() => navigate('/exercise')}>
+      <button className="back" aria-label="Back" onClick={() => goBack('/exercise')}>
         <Icon name="back" size={22} />
       </button>
       <span className="page-icon" aria-hidden="true">

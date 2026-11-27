@@ -97,21 +97,38 @@ button:disabled {
 }
 
 /* The date on the home screen. (Not ".today": the calendar uses that for today's cell.) */
-.home-date {
+/* The gear at the top left of the home screen: a tap opens settings. */
+.home-gear {
   position: absolute;
   left: 16px;
   top: var(--top);
+  width: 44px;
   height: 44px;
-  min-width: 44px;
-  padding: 0 12px;
-  font-size: 13px;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  /* Held to open settings: no text selection or iOS callout while holding. */
-  user-select: none;
-  -webkit-user-select: none;
-  -webkit-touch-callout: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0.5;
   touch-action: manipulation;
+}
+
+/* There for screen readers and the keyboard, not for the eye (it shows when focused). */
+.visually-hidden {
+  position: absolute;
+  left: 16px;
+  top: calc(var(--top) + 48px);
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.visually-hidden:focus-visible {
+  width: auto;
+  height: 44px;
+  padding: 0 12px;
+  clip-path: none;
+  font-size: 13px;
 }
 
 /* --- Shared pieces --- */

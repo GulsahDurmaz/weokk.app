@@ -1,6 +1,6 @@
 import type { Me } from '@weok/shared';
 import { Icon } from './icons.tsx';
-import { navigate } from './nav.ts';
+import { goBack } from './nav.ts';
 import { BirthdayRow, CalendarRow, MetOnRow } from './SettingsRows.tsx';
 
 /**
@@ -13,7 +13,7 @@ export function DateNightSettings({ me, onChanged }: { me: Me; onChanged: () => 
   const partners = me.members.filter((member) => member.id !== me.member.id);
   return (
     <main className="screen">
-      <button className="back" aria-label="Back" onClick={() => navigate('/events')}>
+      <button className="back" aria-label="Back" onClick={() => goBack('/events')}>
         <Icon name="back" size={22} />
       </button>
       <span className="page-icon" aria-hidden="true">

@@ -1,6 +1,6 @@
 import type { Me } from '@weok/shared';
 import { Icon } from './icons.tsx';
-import { navigate } from './nav.ts';
+import { goBack } from './nav.ts';
 import { CookingTimeRow, DefaultPortionsRow, MealsTargetRow } from './SettingsRows.tsx';
 
 /**
@@ -12,10 +12,10 @@ import { CookingTimeRow, DefaultPortionsRow, MealsTargetRow } from './SettingsRo
 export function MealsSettings({ me, onChanged }: { me: Me; onChanged: () => void }) {
   return (
     <main className="screen">
-      <button className="back" aria-label="Back" onClick={() => navigate('/meals')}>
+      <button className="back" aria-label="Back" onClick={() => goBack('/meals')}>
         <Icon name="back" size={22} />
       </button>
-      <button className="basket on" aria-label="Meals settings – back to meals" aria-pressed="true" onClick={() => navigate('/meals')}>
+      <button className="basket on" aria-label="Meals settings – back to meals" aria-pressed="true" onClick={() => goBack('/meals')}>
         <Icon name="meals" size={20} />
       </button>
       <div className="rows">

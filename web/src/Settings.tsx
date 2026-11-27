@@ -5,7 +5,7 @@ import { ExerciseRows } from './ExerciseSettings.tsx';
 import { BirthdayRow, CalendarRow, CookingTimeRow, MetOnRow, ShoppingTimeRow, StaplesRow } from './SettingsRows.tsx';
 import { Icon } from './icons.tsx';
 import { InviteLink, useInviteLink } from './InviteLink.tsx';
-import { navigate } from './nav.ts';
+import { goBack } from './nav.ts';
 import { pushState, turnOff, turnOn } from './push.ts';
 import type { PushState } from './push.ts';
 import { Sheet } from './Sheet.tsx';
@@ -18,7 +18,7 @@ const today = () => new Date().toISOString().slice(0, 10);
  */
 export function Settings(props: { me: Me; onChanged: () => void; onSignedOut: () => void }) {
   const { me, onChanged } = props;
-  const back = () => history.length > 1 ? history.back() : navigate('/');
+  const back = () => goBack('/');
   const [homes, setHomes] = useState<number | undefined>(undefined);
   const [reminder, setReminder] = useState(me.home.reminderTime);
   const [push, setPush] = useState<PushState | undefined>(undefined);

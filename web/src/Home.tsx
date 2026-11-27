@@ -1,13 +1,16 @@
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import type { TouchEvent } from 'react';
 import type { Circle, Me, SectionId, Updates } from '@weok/shared';
 import { api } from './api.ts';
+import { HOME_GEAR_OPENS, homeSwipeTarget } from './gestures.ts';
+import type { Point } from './gestures.ts';
 import { Horizon } from './Horizon.tsx';
+import { Icon } from './icons.tsx';
 import { useForeground, useLive } from './live.ts';
 import { navigate } from './nav.ts';
 import { targetPose } from './scene.ts';
 import { RED } from './SinkingBall.tsx';
 import { UpdatesCard } from './Updates.tsx';
-import { useLongPress } from './useLongPress.ts';
 
 /** The horizon sits at 460 of 844 px in the designs. */
 const LINE_AT = 460 / 844;
@@ -62,18 +65,31 @@ export function Home({ me }: { me: Me }) {
     loadUpdates(); // now read: the badge goes
   }
 
-  // The date opens the calendar (which has the gear for settings); holding it is a shortcut to settings.
-  const date = useLongPress(
-    () => navigate('/settings'),
-    () => navigate('/calendar'),
-  );
+  // Two ways out of the header. The gear (a tap) opens Settings. A swipe in from the left
+  // edge opens the Calendar, and only that: no swipe ever opens Settings.
+  const touch = useRef<Point | null>(null);
+  const swipe = {
+    onTouchStart: (event: TouchEvent) => {
+      const first = event.touches.length === 1 ? event.touches[0] : undefined;
+      touch.current = first ? { x: first.clientX, y: first.clientY } : null;
+    },
+    onTouchEnd: (event: TouchEvent) => {
+      const [from, last] = [touch.current, event.changedTouches[0]];
+      touch.current = null;
+      const target = from && last ? homeSwipeTarget(from, { x: last.clientX, y: last.clientY }) : null;
+      if (target) navigate(target);
+    },
+    onTouchCancel: () => {
+      touch.current = null;
+    },
+  };
   const circles = faked ?? live;
   // With more than two people the badge shows whoever the newest unread update is from.
   const partner = me.members.find((member) => member.id !== me.member.id);
   const badge = updates?.from ?? partner?.initial ?? '';
 
   return (
-    <main className="home">
+    <main className="home" {...swipe}>
       {circles && (
         <Horizon
           lineAt={LINE_AT}
@@ -97,8 +113,12 @@ export function Home({ me }: { me: Me }) {
           })}
         />
       )}
-      <button className="home-date" aria-label="Open calendar. Hold for settings" {...date}>
-        {new Date().getDate()}
+      <button className="home-gear" aria-label="Settings" onClick={() => navigate(HOME_GEAR_OPENS)}>
+        <Icon name="gear" size={20} />
+      </button>
+      {/* The calendar is a swipe in from the left edge; without swiping, it is this button. */}
+      <button className="visually-hidden" onClick={() => navigate('/calendar')}>
+        Open calendar
       </button>
       {/* The partner's initial is always there and opens the updates card (and its nudges).
           It is filled while they have done or sent something we have not seen. */}

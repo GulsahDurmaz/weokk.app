@@ -3,7 +3,7 @@ import type { Item, Me, ShoppingList } from '@weok/shared';
 import { api } from './api.ts';
 import { Icon } from './icons.tsx';
 import { useForeground, useLive } from './live.ts';
-import { navigate } from './nav.ts';
+import { goBack } from './nav.ts';
 import { ShoppingTimeRow } from './SettingsRows.tsx';
 
 /**
@@ -59,10 +59,10 @@ export function ShoppingSettings({ me, onChanged }: { me: Me; onChanged: () => v
 
   return (
     <main className="screen page">
-      <button className="back" aria-label="Back" onClick={() => navigate('/shopping')}>
+      <button className="back" aria-label="Back" onClick={() => goBack('/shopping')}>
         <Icon name="back" size={22} />
       </button>
-      <button className="basket on" aria-label="Shopping settings – back to shopping" aria-pressed="true" onClick={() => navigate('/shopping')}>
+      <button className="basket on" aria-label="Shopping settings – back to shopping" aria-pressed="true" onClick={() => goBack('/shopping')}>
         <Icon name="shopping" size={20} />
       </button>
 
