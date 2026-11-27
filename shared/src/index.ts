@@ -254,12 +254,21 @@ export interface LinkStatus {
 
 /** Response of GET /api/calendar-links. */
 export interface CalendarLinks {
-  /** The person's own Sport calendar. */
-  sport: LinkStatus;
-  /** The home's Us calendar. */
-  us: LinkStatus;
+  /** The home's one calendar: workouts, the pool and date night are all read from it. */
+  calendar: LinkStatus;
   /** Our own feed for the phone's Calendar app, once it has been created. */
   feedUrl: string | null;
+}
+
+/** Response of POST /api/calendar-links/preview: what a calendar holds, before its link is saved. */
+export interface CalendarPreview {
+  /** Workouts in the last `days` days (today included). */
+  workouts: number;
+  /** Date nights in the whole import window. */
+  dateNights: number;
+  /** Everything in the import window. */
+  events: number;
+  days: number;
 }
 
 /** The one-tap messages a person can send to the others in the home. */

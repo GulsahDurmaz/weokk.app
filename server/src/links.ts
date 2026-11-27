@@ -5,7 +5,7 @@ import type { FastifyInstance, FastifyRequest } from 'fastify';
 import cron from 'node-cron';
 import { z } from 'zod';
 import { APP_NAME, IMPORT_FUTURE_DAYS, IMPORT_PAST_DAYS, SUNDAY } from '@weok/shared';
-import type { CalendarLinks, LinkStatus } from '@weok/shared';
+import type { CalendarLinks, CalendarPreview } from '@weok/shared';
 import { randomToken, sha256 } from './crypto.ts';
 import type { Db } from './db.ts';
 import { HttpError } from './errors.ts';
@@ -39,7 +39,7 @@ interface Link {
   id: string;
   home_id: string;
   member_id: string | null;
-  kind: 'sport' | 'us';
+  kind: string;
   url_encrypted: string;
   etag: string | null;
   last_modified: string | null;
@@ -76,7 +76,7 @@ export function isDue(lastChecked: string | null, home: { weekday: number; minut
 }
 
 /**
- * Sport calendar: events that are workouts (see `detectStudio`) become workouts of the
+ * The calendar's events that are workouts (see `detectStudio`) become workouts of the
  * home. A calendar cannot say whose booking it is, so new ones start in the pool and
  * `autoAssign` hands out those it is sure about. One event is one workout however many
  * people link the same calendar: whichever link saw it first keeps it. Events are told
@@ -84,7 +84,7 @@ export function isDue(lastChecked: string | null, home: { weekday: number; minut
  * workouts, also when they have the same title, sport and start time. Rows of this link
  * are updated when the event changes and removed when it has vanished.
  */
-function syncSport(scope: HomeScope, linkId: string, found: Occurrence[], from: string, to: string): boolean {
+function syncWorkouts(scope: HomeScope, linkId: string, found: Occurrence[], from: string, to: string): { changed: boolean; taken: Set<string> } {
   // Events whose studio the booking app names come first: they may introduce a studio
   // that another event of the same file is then recognised by.
   const ordered = [...found].sort((a, b) => Number(studioFromTitle(b) !== null) - Number(studioFromTitle(a) !== null));
@@ -96,6 +96,8 @@ function syncSport(scope: HomeScope, linkId: string, found: Occurrence[], from: 
     }
   }
 
+  // What this reading takes for workouts; everything else in the calendar is an event.
+  const taken = new Set(wanted.keys());
   const existing = scope.all<{ id: string; uid: string; link: string | null; title: string | null; label: string; studio: string | null; date: string; time: string | null }>(
     `SELECT id, external_uid AS uid, link_id AS link, title, label, studio_id AS studio, date, time FROM workouts
      WHERE home_id = :home_id AND source = 'calendar' AND external_uid IS NOT NULL`,
@@ -130,13 +132,13 @@ function syncSport(scope: HomeScope, linkId: string, found: Occurrence[], from: 
     );
     changed = true;
   }
-  return autoAssign(scope) || changed;
+  return { changed: autoAssign(scope) || changed, taken };
 }
 
 /**
- * Events of a calendar become events of the home: all of them for the Us calendar, only
- * the date nights for a sport calendar. Like workouts, an event is imported once per home
- * (by UID) and belongs to the link that saw it first; that link updates and removes it.
+ * The calendar's other events (date nights among them) become events of the home, for
+ * the calendar page and the date night section. Like workouts, an event is imported once
+ * per home (by UID) and belongs to the link that brought it in, which updates and removes it.
  */
 function syncEvents(scope: HomeScope, linkId: string, found: Occurrence[], from: string, to: string): boolean {
   const wanted = new Map(found.map((occurrence) => [occurrence.uid, occurrence]));
@@ -229,13 +231,12 @@ export function createBridge(
       // A rolling window. Rows that have left it are not touched any more: they are history.
       const { from, to } = importWindow(zone, now);
       const found = parseIcs(text, { zone, from, to });
+      // One calendar holds everything. A date night is an evening together, never a
+      // workout; what is not a workout is an event.
       const changed = db.transaction(() => {
-        if (link.kind === 'us') return syncEvents(scope, link.id, found, from, to);
-        // A sport calendar the home shares may hold the date night too: that is an evening
-        // together, not a workout.
-        const nights = found.filter((occurrence) => isDateNight(occurrence.title));
-        const sport = syncSport(scope, link.id, found.filter((occurrence) => !isDateNight(occurrence.title)), from, to);
-        return syncEvents(scope, link.id, nights, from, to) || sport;
+        const workouts = syncWorkouts(scope, link.id, found.filter((occurrence) => !isDateNight(occurrence.title)), from, to);
+        const events = syncEvents(scope, link.id, found.filter((occurrence) => !workouts.taken.has(occurrence.uid)), from, to);
+        return workouts.changed || events;
       })();
       mark('etag = :etag, last_modified = :modified, failures = 0, last_error = NULL', {
         etag: response.headers.get('etag'),
@@ -295,38 +296,33 @@ function feedUrl(origin: string, secret: string): string {
   return new URL(`/api/ics/${secret}.ics`, origin).toString().replace(/^https:/, 'webcal:');
 }
 
-function linkStatus(scope: HomeScope, cipher: Cipher, origin: string, memberId: string): CalendarLinks {
-  const status = (where: string, params: Record<string, unknown> = {}): LinkStatus => {
-    const link = scope.get<{ last_checked: string | null; failures: number }>(
-      `SELECT last_checked, failures FROM calendar_links WHERE home_id = :home_id AND ${where}`,
-      params,
-    );
-    return { linked: Boolean(link), checkedAt: link?.last_checked ?? null, failing: (link?.failures ?? 0) > 0 };
-  };
+/** The home's calendar link (one per home). */
+function homeLink(scope: HomeScope): Link | undefined {
+  return scope.get<Link>('SELECT * FROM calendar_links WHERE home_id = :home_id ORDER BY rowid LIMIT 1');
+}
+
+function linkStatus(scope: HomeScope, cipher: Cipher, origin: string): CalendarLinks {
+  const link = scope.get<{ last_checked: string | null; failures: number }>(
+    'SELECT last_checked, failures FROM calendar_links WHERE home_id = :home_id ORDER BY rowid LIMIT 1',
+  );
   const home = scope.get<{ secret: string | null }>('SELECT ics_secret_encrypted AS secret FROM homes WHERE id = :home_id');
   return {
-    sport: status("kind = 'sport' AND member_id = :member", { member: memberId }),
-    us: status("kind = 'us'"),
+    calendar: { linked: Boolean(link), checkedAt: link?.last_checked ?? null, failing: (link?.failures ?? 0) > 0 },
     feedUrl: home?.secret ? feedUrl(origin, cipher.decrypt(home.secret)) : null,
   };
 }
 
 /**
- * Sets, replaces or (with null) removes a link. Removing the Us link removes the events
- * it brought in from today on. Removing a sport link hands its workouts to another sport
- * link of the home if there is one (the same shared calendar is usually linked twice),
- * which then keeps or drops them at its next reading; otherwise they go, from today on.
+ * Sets, replaces or (with null) removes the home's calendar link. Either person can do
+ * this; both use the link. Replacing keeps the same link, so what it brought in is checked
+ * against the new calendar at the next reading. Removing it removes what it brought in
+ * from today on; the past stays.
  */
-function setLink(scope: HomeScope, cipher: Cipher, today: string, kind: 'sport' | 'us', memberId: string, url: string | null): void {
-  const owner = kind === 'sport' ? "kind = 'sport' AND member_id = :member" : "kind = 'us'";
-  const old = scope.get<{ id: string }>(
-    `SELECT id FROM calendar_links WHERE home_id = :home_id AND ${owner}`,
-    kind === 'sport' ? { member: memberId } : {},
-  );
+function setLink(scope: HomeScope, cipher: Cipher, today: string, url: string | null): void {
+  const old = homeLink(scope);
   if (url !== null) {
     const encrypted = cipher.encrypt(normalizeCalendarUrl(url));
     if (old) {
-      // The same link with a new address: what it brought in is checked against the new calendar.
       scope.run(
         `UPDATE calendar_links SET url_encrypted = :url, etag = NULL, last_modified = NULL, last_checked = NULL,
                 failures = 0, last_error = NULL WHERE home_id = :home_id AND id = :id`,
@@ -335,33 +331,59 @@ function setLink(scope: HomeScope, cipher: Cipher, today: string, kind: 'sport' 
     } else {
       scope.run(
         `INSERT INTO calendar_links (id, home_id, member_id, kind, url_encrypted)
-         VALUES (:id, :home_id, :member, :kind, :url)`,
-        { id: randomUUID(), member: kind === 'sport' ? memberId : null, kind, url: encrypted },
+         VALUES (:id, :home_id, NULL, 'us', :url)`,
+        { id: randomUUID(), url: encrypted },
       );
     }
     return;
   }
   if (!old) return;
-  if (kind === 'us') {
-    scope.run('DELETE FROM events WHERE home_id = :home_id AND link_id = :id AND date >= :today', { id: old.id, today });
-  } else {
-    const heir = scope.get<{ id: string }>(
-      "SELECT id FROM calendar_links WHERE home_id = :home_id AND kind = 'sport' AND id <> :id ORDER BY rowid LIMIT 1",
-      { id: old.id },
-    );
-    if (heir) {
-      scope.run('UPDATE workouts SET link_id = :heir WHERE home_id = :home_id AND link_id = :id', { id: old.id, heir: heir.id });
-      scope.run('UPDATE events SET link_id = :heir WHERE home_id = :home_id AND link_id = :id', { id: old.id, heir: heir.id });
-      scope.run(
-        'UPDATE calendar_links SET etag = NULL, last_modified = NULL, last_checked = NULL WHERE home_id = :home_id AND id = :heir',
-        { heir: heir.id },
-      );
-    } else {
-      scope.run('DELETE FROM workouts WHERE home_id = :home_id AND link_id = :id AND date >= :today', { id: old.id, today });
-      scope.run('DELETE FROM events WHERE home_id = :home_id AND link_id = :id AND date >= :today', { id: old.id, today });
-    }
+  scope.run('DELETE FROM workouts WHERE home_id = :home_id AND link_id IS NOT NULL AND date >= :today', { today });
+  scope.run('DELETE FROM events WHERE home_id = :home_id AND link_id IS NOT NULL AND date >= :today', { today });
+  scope.run('DELETE FROM calendar_links WHERE home_id = :home_id');
+}
+
+/**
+ * Reads a calendar address once, without saving anything, and says what the app would
+ * find in it: for the "Found: …" line shown before a link is saved. Throws a message a
+ * person can act on when the link cannot be read.
+ */
+export async function previewCalendar(scope: HomeScope, fetcher: Fetcher, input: string, now = new Date()): Promise<CalendarPreview> {
+  const url = normalizeCalendarUrl(input);
+  let text: string;
+  try {
+    const response = await fetcher(url, { headers: { accept: 'text/calendar' }, redirect: 'error', signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
+    if (!response.ok) throw new Error(String(response.status));
+    const bytes = new Uint8Array(await response.arrayBuffer());
+    if (bytes.length > MAX_ICS_BYTES) throw new HttpError(400, 'This calendar is too large to read.');
+    text = decodeIcs(bytes);
+  } catch (error) {
+    if (error instanceof HttpError) throw error;
+    throw new HttpError(400, 'This link could not be read. Check that Public Calendar is turned on, then copy the link again.');
   }
-  scope.run('DELETE FROM calendar_links WHERE home_id = :home_id AND id = :id', { id: old.id });
+  const zone = scope.get<{ timezone: string }>('SELECT timezone FROM homes WHERE id = :home_id')?.timezone ?? 'UTC';
+  const today = localDate(zone, now);
+  const { from, to } = importWindow(zone, now);
+  let found: Occurrence[];
+  try {
+    if (!/BEGIN:VCALENDAR/i.test(text)) throw new Error('not a calendar');
+    found = parseIcs(text, { zone, from, to });
+  } catch {
+    throw new HttpError(400, 'This link does not lead to a calendar. Copy the link from Public Calendar › Share Link.');
+  }
+  // Nothing is written, so a studio that this very file introduces is not in the database
+  // yet: its name is collected here, to recognise the other events that mention it.
+  const introduced = found.flatMap((occurrence) => studioFromTitle(occurrence) ?? []).map((name) => name.toLowerCase());
+  const isWorkout = (occurrence: Occurrence) =>
+    !isDateNight(occurrence.title) &&
+    (detectStudio(scope, occurrence, { create: false }) !== null ||
+      introduced.some((name) => name.length >= 3 && occurrence.title.toLowerCase().includes(name)));
+  return {
+    workouts: found.filter((occurrence) => occurrence.date <= today && isWorkout(occurrence)).length,
+    dateNights: found.filter((occurrence) => isDateNight(occurrence.title)).length,
+    events: found.length,
+    days: IMPORT_PAST_DAYS,
+  };
 }
 
 /** Our feed: events added in the app (not the ones we imported) plus shopping and cooking times. */
@@ -398,30 +420,33 @@ export function registerLinkRoutes(
   app: FastifyInstance,
   db: Db,
   auth: (req: FastifyRequest) => Session,
-  deps: { cipher: Cipher; bridge: Bridge; origin: string; publish: Publish },
+  deps: { cipher: Cipher; bridge: Bridge; origin: string; publish: Publish; fetch?: Fetcher },
 ): void {
   const { cipher, bridge, origin } = deps;
   const link = z.string().trim().min(1).max(2000).nullable().optional();
 
   app.get('/api/calendar-links', (req): CalendarLinks => {
     const session = auth(req);
-    return linkStatus(homeScope(db, session.homeId), cipher, origin, session.memberId);
+    return linkStatus(homeScope(db, session.homeId), cipher, origin);
   });
 
-  // The sport link is the person's own; the us link belongs to the home. Empty removes.
+  // What a calendar holds, before its link is saved: "Found: N workouts …". Saves nothing.
+  app.post('/api/calendar-links/preview', async (req): Promise<CalendarPreview> => {
+    const session = auth(req);
+    const { url } = z.object({ url: z.string().trim().min(1).max(2000) }).parse(req.body);
+    return previewCalendar(homeScope(db, session.homeId), deps.fetch ?? fetch, url);
+  });
+
+  // The home has one calendar link; either person sets it. Null removes it.
   app.put('/api/calendar-links', async (req): Promise<CalendarLinks> => {
     const session = auth(req);
-    const input = z.object({ sport: link, us: link }).parse(req.body);
+    const input = z.object({ calendar: link }).parse(req.body);
     const scope = homeScope(db, session.homeId);
     const zone = scope.get<{ timezone: string }>('SELECT timezone FROM homes WHERE id = :home_id')?.timezone ?? 'UTC';
-    const today = localDate(zone);
-    db.transaction(() => {
-      if (input.sport !== undefined) setLink(scope, cipher, today, 'sport', session.memberId, input.sport);
-      if (input.us !== undefined) setLink(scope, cipher, today, 'us', session.memberId, input.us);
-    })();
+    if (input.calendar !== undefined) db.transaction(() => setLink(scope, cipher, localDate(zone), input.calendar!))();
     deps.publish(session.homeId, 'calendar.synced', session.homeId);
     await bridge.refreshHome(session.homeId, { force: true });
-    return linkStatus(scope, cipher, origin, session.memberId);
+    return linkStatus(scope, cipher, origin);
   });
 
   // Called when the app opens the calendar: read the home's links now.

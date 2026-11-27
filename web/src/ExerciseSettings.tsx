@@ -12,7 +12,7 @@ type Open = 'studios' | 'ignored' | 'repeating' | 'calendar' | null;
 
 /**
  * The sport-related settings rows with their sheets: weekly target, studios, "not
- * workouts", repeating sports and, where asked for, the sport calendar link. They are
+ * workouts", repeating sports and, where asked for, the calendar link. They are
  * written once and shown in two places: the main settings page and the exercise page's
  * own settings.
  */
@@ -71,8 +71,8 @@ export function ExerciseRows(props: { me: Me; onChanged: () => void; calendar?: 
       {props.calendar && (
         <button className="row" onClick={() => setOpen('calendar')}>
           <Icon name="events" />
-          <span className="grow">Sport calendar</span>
-          <span className="value">{links === undefined ? '' : links.sport.linked ? (links.sport.failing ? 'Could not be read' : 'Linked') : 'Not linked'}</span>
+          <span className="grow">Calendar</span>
+          <span className="value">{links === undefined ? '' : links.calendar.linked ? (links.calendar.failing ? 'Could not be read' : 'Linked') : 'Not linked'}</span>
         </button>
       )}
 
@@ -96,14 +96,14 @@ export function ExerciseRows(props: { me: Me; onChanged: () => void; calendar?: 
       )}
       {open === 'calendar' && (
         <Sheet
-          label="Sport calendar"
+          label="Calendar"
           onClose={() => {
             setOpen(null);
             loadLinks();
             loadExercise();
           }}
         >
-          <CalendarLinksForm only="sport" />
+          <CalendarLinksForm />
         </Sheet>
       )}
     </>

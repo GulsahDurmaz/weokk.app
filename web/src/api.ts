@@ -8,6 +8,7 @@ import type {
   Updates,
   CalendarData,
   CalendarLinks,
+  CalendarPreview,
   Circle,
   DateNights,
   ExerciseSummary,
@@ -167,8 +168,10 @@ export const api = {
   calendarLinks: () => request<CalendarLinks>('GET', '/api/calendar-links'),
 
   /** Sets or replaces a calendar link; null removes it. Returns the new status. */
-  saveCalendarLinks: (links: { sport?: string | null; us?: string | null }) =>
-    request<CalendarLinks>('PUT', '/api/calendar-links', links),
+  /** Sets or replaces the home's calendar link; null removes it. */
+  saveCalendarLink: (calendar: string | null) => request<CalendarLinks>('PUT', '/api/calendar-links', { calendar }),
+  /** Reads a calendar link without saving it and says what was found. */
+  previewCalendar: (url: string) => request<CalendarPreview>('POST', '/api/calendar-links/preview', { url }),
 
   /** Asks the server to read the home's calendars now. */
   refreshCalendars: () => request('POST', '/api/calendar-links/refresh'),

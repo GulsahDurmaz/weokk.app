@@ -26,8 +26,8 @@ export async function calendarDebug(db: Db, cipher: Cipher, fetcher: Fetcher = f
 
   for (const home of homes) {
     const scope = homeScope(db, home.id);
-    const homeLinks = scope.all<{ id: string; kind: 'sport' | 'us'; member_id: string | null; url_encrypted: string; last_checked: string | null; failures: number; last_error: string | null }>(
-      'SELECT id, kind, member_id, url_encrypted, last_checked, failures, last_error FROM calendar_links WHERE home_id = :home_id ORDER BY kind, rowid',
+    const homeLinks = scope.all<{ id: string; url_encrypted: string; last_checked: string | null; failures: number; last_error: string | null }>(
+      'SELECT id, url_encrypted, last_checked, failures, last_error FROM calendar_links WHERE home_id = :home_id ORDER BY rowid',
     );
     if (homeLinks.length === 0) continue;
     const members = new Map(
@@ -48,7 +48,7 @@ export async function calendarDebug(db: Db, cipher: Cipher, fetcher: Fetcher = f
 
     for (const link of homeLinks) {
       links += 1;
-      const what = link.kind === 'sport' ? `Sport calendar linked by ${members.get(link.member_id ?? '') ?? '?'}` : 'Us calendar';
+      const what = 'Calendar';
       const state = link.failures > 0 ? `the last ${link.failures} reading(s) failed: ${withoutLinks(link.last_error ?? '')}` : 'last reading ok';
       out.push('', `${what} · last read ${link.last_checked ?? 'never'} · ${state}`);
 
@@ -92,20 +92,19 @@ export async function calendarDebug(db: Db, cipher: Cipher, fetcher: Fetcher = f
       function decide(event: Occurrence): string {
         if (seen.has(event.uid)) return 'skipped: duplicate UID in this file (the same event twice)';
         seen.add(event.uid);
+        const asEvent = () => scope.get('SELECT 1 FROM events WHERE home_id = :home_id AND external_uid = :uid', { uid: event.uid });
         if (event.date < from) {
-          const kept = scope.get(`SELECT 1 FROM ${link.kind === 'sport' ? 'workouts' : 'events'} WHERE home_id = :home_id AND external_uid = :uid`, { uid: event.uid });
+          const kept = asEvent() ?? scope.get('SELECT 1 FROM workouts WHERE home_id = :home_id AND external_uid = :uid', { uid: event.uid });
           return `skipped: outside the import window (before ${from})${kept ? ' · kept in the app from an earlier reading' : ''}`;
         }
-        if (link.kind === 'us' || isDateNight(event.title)) {
-          const what = isDateNight(event.title) ? 'date night' : 'calendar event';
-          const row = scope.get('SELECT 1 FROM events WHERE home_id = :home_id AND external_uid = :uid', { uid: event.uid });
-          return row ? `imported → ${what}` : `not imported yet → ${what} at the next reading`;
-        }
+        // A date night is an evening together, never a workout.
+        if (isDateNight(event.title)) return asEvent() ? 'imported → date night' : 'not imported yet → date night at the next reading';
 
         const detected = detectStudio(scope, event, { create: false });
         if (!detected) {
           const why = event.creator ? `creator ${event.creator} is not a booking app` : 'no creator app';
-          return `skipped: not detected as a workout (no known studio in the title; ${why})`;
+          const reason = `not a workout: no known studio in the title; ${why}`;
+          return asEvent() ? `imported → calendar event (${reason})` : `not imported yet → calendar event at the next reading (${reason})`;
         }
         const key = titleKey(event.title);
         const row = scope.get<{ member: string | null; ignored: number; link: string | null }>(

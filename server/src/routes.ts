@@ -367,7 +367,7 @@ export function registerRoutes(
   const bridge = createBridge(db, extras.cipher, publish, extras.fetcher, () => {
     void alertAdmins({ db, notify: pusher.notify }, 'A calendar link could not be read 3 times in a row.').catch(() => {});
   });
-  registerLinkRoutes(app, db, auth, { cipher: extras.cipher, bridge, origin, publish });
+  registerLinkRoutes(app, db, auth, { cipher: extras.cipher, bridge, origin, publish, fetch: extras.fetcher });
   if (extras.jobs) {
     startPolling(app, bridge);
     startJobs(

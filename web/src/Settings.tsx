@@ -79,7 +79,7 @@ export function Settings(props: { me: Me; onChanged: () => void; onSignedOut: ()
   }
   const loadLinks = () => void api.calendarLinks().then(setLinks, () => {});
   useEffect(loadLinks, []);
-  const linked = links ? Number(links.sport.linked) + Number(links.us.linked) : undefined;
+  const linked = links ? (links.calendar.linked ? (links.calendar.failing ? 'Could not be read' : 'Linked') : 'Not linked') : '';
   const link = useInviteLink();
   const isSystemAdmin = me.member.isSystemAdmin;
 
@@ -155,8 +155,8 @@ export function Settings(props: { me: Me; onChanged: () => void; onSignedOut: ()
         )}
         <button className="row" onClick={() => setLinking(true)}>
           <Icon name="events" />
-          <span className="grow">Calendars</span>
-          <span className="value">{linked === undefined ? '' : `${linked} linked`}</span>
+          <span className="grow">Calendar</span>
+          <span className="value">{linked}</span>
         </button>
         <label className="row">
           <span className="spacer" />
@@ -202,7 +202,7 @@ export function Settings(props: { me: Me; onChanged: () => void; onSignedOut: ()
 
       {linking && (
         <Sheet
-          label="Calendars"
+          label="Calendar"
           onClose={() => {
             setLinking(false);
             loadLinks();

@@ -127,7 +127,7 @@ const base = {
   'GET /api/exercise': exercise(2, 3),
   'GET /api/date-nights': dateNights,
   'GET /api/calendar': (url) => calendar(url.searchParams.get('from') ?? '2026-11-23', url.searchParams.get('to') ?? '2026-11-29'),
-  'GET /api/calendar-links': { sport: { linked: true, checkedAt: null, failing: false }, us: { linked: true, checkedAt: null, failing: false }, feedUrl: null },
+  'GET /api/calendar-links': { calendar: { linked: true, checkedAt: null, failing: false }, feedUrl: null },
   'GET /api/push': { publicKey: '', devices: 0 },
   'GET /api/admin/stats': { homes: 1 },
   'POST /api/invites/check': { kind: 'new_home' },
@@ -206,8 +206,16 @@ const SCREENS = {
   },
   '29': {
     path: '/invite#token',
-    fixtures: { 'GET /api/calendar-links': { sport: { linked: false, checkedAt: null, failing: false }, us: { linked: false, checkedAt: null, failing: false }, feedUrl: null } },
+    fixtures: { 'GET /api/calendar-links': { calendar: { linked: false, checkedAt: null, failing: false }, feedUrl: null } },
     steps: [click('input.initial'), type('G'), { js: `document.querySelector('input[type=date]').focus()` }, { date: '1993-07-08' }, click('.next'), { wait: 1500 }, click('.next'), { wait: 400 }, click('.next'), { wait: 400 }],
+  },
+  '29b': {
+    path: '/invite#token',
+    fixtures: {
+      'GET /api/calendar-links': { calendar: { linked: false, checkedAt: null, failing: false }, feedUrl: null },
+      'POST /api/calendar-links/preview': { workouts: 7, dateNights: 2, events: 31, days: 30 },
+    },
+    steps: [click('input.initial'), type('G'), { js: `document.querySelector('input[type=date]').focus()` }, { date: '1993-07-08' }, click('.next'), { wait: 1500 }, click('.next'), { wait: 400 }, click('.next'), { wait: 400 }, click('.link-field input'), type('webcal://p01-caldav.icloud.com/published/2/abc'), { js: `document.querySelector('.link-field').requestSubmit()` }, { wait: 500 }],
   },
   '30': { path: '/shopping', steps: [click('.add'), { wait: 300 }, type('Lemons')] },
   '32': { path: '/settings' },

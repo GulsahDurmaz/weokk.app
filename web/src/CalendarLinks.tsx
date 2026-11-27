@@ -1,62 +1,28 @@
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
-import type { CalendarLinks, LinkStatus } from '@weok/shared';
+import type { CalendarLinks, CalendarPreview } from '@weok/shared';
 import { api, errorMessage } from './api.ts';
 import { Icon } from './icons.tsx';
 
-/** One link: paste to set or replace it; once linked it can be removed. The address is never shown again. */
-function LinkField(props: { label: string; status: LinkStatus; onSave: (url: string | null) => Promise<void> }) {
-  const { status } = props;
-  const [value, setValue] = useState('');
-  const [busy, setBusy] = useState(false);
+/** Where the link is found on an iPhone, step by step (the English iOS names). */
+const STEPS = ['Calendar', 'Calendars', 'ⓘ next to the calendar', 'Public Calendar', 'Share Link', 'Copy'];
 
-  async function save(url: string | null) {
-    setBusy(true);
-    await props.onSave(url);
-    setValue('');
-    setBusy(false);
-  }
-  function submit(event: FormEvent) {
-    event.preventDefault();
-    if (value.trim()) void save(value.trim());
-  }
-
-  return (
-    <form className="link-field" onSubmit={submit}>
-      <label>
-        <span className="label">{props.label}</span>
-        <input
-          placeholder={status.linked ? 'Linked. Paste a new link to replace it' : 'webcal://…'}
-          value={value}
-          onChange={(event) => setValue(event.target.value)}
-          onBlur={() => value.trim() && void save(value.trim())}
-          autoCapitalize="none"
-          autoCorrect="off"
-          spellCheck={false}
-          inputMode="url"
-          disabled={busy}
-        />
-      </label>
-      {status.linked && (
-        <span className="link-state">
-          <span className={status.failing ? 'mark unbooked' : 'mark dot small'} />
-          <span className="hint">{status.failing ? 'Linked, but it could not be read' : 'Linked'}</span>
-          <button type="button" className="quiet" onClick={() => void save(null)} disabled={busy}>
-            Remove
-          </button>
-        </span>
-      )}
-    </form>
-  );
-}
+const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 /**
- * Calendar links (designs 29 and 32): the person's Sport calendar, the home's Us calendar,
- * and our own feed for the phone's Calendar app. Used in setup and in settings. With
- * `only="sport"` it is just the Sport calendar link (the exercise settings).
+ * The home's calendar (designs 29 and 32): one link for everything. Workouts, the pool
+ * and date night are all read from it; either person can set or change it and both use
+ * it. A web app cannot ask an iPhone for calendar access, so the calendar is made public
+ * and its link pasted here. A pasted link is read at once and what it holds is shown
+ * before it is saved. Below it, our own feed for the phone's Calendar app.
+ * Used in setup and in settings.
  */
-export function CalendarLinksForm(props: { only?: 'sport' } = {}) {
+export function CalendarLinksForm() {
   const [links, setLinks] = useState<CalendarLinks | undefined>(undefined);
+  const [value, setValue] = useState('');
+  /** A link that has been read but not saved yet, with what was found in it. */
+  const [checked, setChecked] = useState<{ url: string; found: CalendarPreview } | null>(null);
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
   useEffect(() => {
@@ -64,15 +30,53 @@ export function CalendarLinksForm(props: { only?: 'sport' } = {}) {
   }, []);
 
   if (!links) return null;
+  const status = links.calendar;
 
-  const save = (kind: 'sport' | 'us') => async (url: string | null) => {
+  /** Reads the calendar behind a link right away, without saving it. */
+  async function check(input: string) {
+    const url = input.trim();
+    if (!url) return;
+    setBusy(true);
     setError('');
+    setChecked(null);
     try {
-      setLinks(await api.saveCalendarLinks({ [kind]: url }));
+      setChecked({ url, found: await api.previewCalendar(url) });
     } catch (caught) {
       setError(errorMessage(caught));
     }
-  };
+    setBusy(false);
+  }
+
+  // The clipboard may only be read after a tap; where that is not possible, the field is there.
+  async function paste() {
+    setError('');
+    try {
+      const text = (await navigator.clipboard.readText()).trim();
+      if (!text) return setError('The clipboard is empty. Copy the calendar’s link first.');
+      setValue(text);
+      await check(text);
+    } catch {
+      setError('The clipboard could not be read. Paste the link into the field instead.');
+    }
+  }
+
+  async function save(url: string | null) {
+    setBusy(true);
+    setError('');
+    try {
+      setLinks(await api.saveCalendarLink(url));
+      setValue('');
+      setChecked(null);
+    } catch (caught) {
+      setError(errorMessage(caught));
+    }
+    setBusy(false);
+  }
+
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    void check(value);
+  }
 
   async function createFeed() {
     const { feedUrl } = await api.createFeed();
@@ -81,13 +85,67 @@ export function CalendarLinksForm(props: { only?: 'sport' } = {}) {
 
   return (
     <div className="calendar-links">
-      <LinkField label="Sport calendar link" status={links.sport} onSave={save('sport')} />
-      {!props.only && <LinkField label="Us calendar link" status={links.us} onSave={save('us')} />}
-      {error && <p className="hint">{error}</p>}
-      <p className="hint">
-        In iPhone Calendar, open the calendar’s info, turn on Public Calendar and copy its link.{props.only ? '' : ' Both are optional.'}
-      </p>
-      {props.only ? null : links.feedUrl ? (
+      <span className="label">Calendar</span>
+      <p className="hint">One shared calendar for everything: workouts and date night are read from it. Either of you can set it.</p>
+      <ol className="link-steps" aria-label="Where to find the link on your iPhone">
+        {STEPS.map((step) => (
+          <li key={step}>{step}</li>
+        ))}
+      </ol>
+
+      <button type="button" className="pill" onClick={() => void paste()} disabled={busy}>
+        Paste link
+      </button>
+      <form className="link-field" onSubmit={submit}>
+        <label>
+          <span className="label">Or paste it here</span>
+          <input
+            aria-label="Calendar link"
+            placeholder={status.linked ? 'Linked. Paste a new link to replace it' : 'webcal:// or https://'}
+            value={value}
+            onChange={(event) => {
+              setValue(event.target.value);
+              setChecked(null);
+            }}
+            onBlur={() => value.trim() && value.trim() !== checked?.url && void check(value)}
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
+            inputMode="url"
+            disabled={busy}
+          />
+        </label>
+      </form>
+
+      {busy && <p className="hint">Reading the calendar…</p>}
+      {error && (
+        <p className="hint link-error" role="alert">
+          {error}
+        </p>
+      )}
+      {checked && (
+        <div className="link-found" role="status">
+          <p>
+            Found: {count(checked.found.workouts, 'workout', 'workouts')} in the last {checked.found.days} days,{' '}
+            {count(checked.found.dateNights, 'date night', 'date nights')}.
+          </p>
+          <button type="button" className="pill" onClick={() => void save(checked.url)} disabled={busy}>
+            {status.linked ? 'Replace the calendar' : 'Use this calendar'}
+          </button>
+        </div>
+      )}
+
+      {status.linked && !checked && (
+        <span className="link-state">
+          <span className={status.failing ? 'mark unbooked' : 'mark dot small'} />
+          <span className="hint">{status.failing ? 'Linked, but it could not be read' : 'Linked'}</span>
+          <button type="button" className="quiet" onClick={() => void save(null)} disabled={busy}>
+            Remove
+          </button>
+        </span>
+      )}
+
+      {links.feedUrl ? (
         <>
           <a className="pill" href={links.feedUrl}>
             <Icon name="events" />

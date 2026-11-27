@@ -121,7 +121,7 @@ function fakeCalendars() {
   return { state, fetcher };
 }
 
-test('polling: sport events become workouts in the pool, the Us calendar becomes events together', async () => {
+test('polling: workouts go to the pool, everything else in a calendar becomes an event', async () => {
   const db = freshDb();
   const g = newHome(db, 'G');
   const e = join(db, g, 'E');
@@ -167,6 +167,7 @@ test('polling: sport events become workouts in the pool, the Us calendar becomes
     [null, 'Bouldering', '2026-12-05', '11:00', false],
   ]);
   assert.deepEqual(calendar(scope, { from: '2026-12-01', to: '2026-12-31' }, NOW).events.map((ev) => [ev.title, ev.date, ev.time, ev.together]), [
+    ['Dentist', '2026-12-02', '09:00', true], // not a workout: an event, like everything else in a calendar
     ['Dinner out', '2026-12-05', '20:00', true],
     ['Lisbon', '2026-12-18', null, true],
   ]);
@@ -340,11 +341,11 @@ test('real booking titles: upper case, long folded lines, two classes at the sam
   assert.match(report, /Home of G and E · Europe\/Berlin/);
   assert.match(report, /studios: Beat81 \(\d+\)/);
   assert.match(report, /import window: 2026-10-31 to 2027-02-28/);
-  assert.match(report, /Sport calendar linked by G · last read .* · last reading ok/);
+  assert.match(report, /Calendar · last read .* · last reading ok/);
   assert.match(decision('1', BUILD, '2026-11-02'), /^imported → pool \(unassigned\) · studio: Beat81 \(the title contains the known studio "beat81"\)$/);
   assert.match(decision('2', WELLHUB, '2026-11-02'), /^ignored: "not a workout" \(its exact title is on the list\); see Settings → Not workouts · studio: Beat81 \(named in the booking app's title\)$/);
   assert.match(decision('4', BUILD, '2026-11-23'), /^imported → [GE] · studio: Beat81 \(the title contains the known studio "beat81"\)$/);
-  assert.match(decision('6', 'Dentist', '2026-11-24'), /^skipped: not detected as a workout \(no known studio in the title; no creator app\)$/);
+  assert.match(decision('6', 'Dentist', '2026-11-24'), /^imported → calendar event \(not a workout: no known studio in the title; no creator app\)$/);
   assert.match(decision('7', BUILD, '2026-10-01'), /^skipped: outside the import window \(before 2026-10-31\)$/);
   assert.match(report, /\[com\.gympass\.gympass\]/);
   // No address and no secret in it.
@@ -377,53 +378,83 @@ test('a changed calendar window is read again in full; a title with non-ASCII ca
   assert.deepEqual(db.prepare('SELECT etag, last_modified, last_checked FROM calendar_links').get(), { etag: null, last_modified: null, last_checked: null });
 });
 
-test('date nights come from any linked calendar: by title, once, and never as a workout', async () => {
+test('one calendar for everything: workouts, date nights and the rest are read from the same link', async () => {
   const db = freshDb();
   const g = newHome(db, 'G');
-  const e = join(db, g, 'E');
+  join(db, g, 'E');
   const scope = homeScope(db, g.homeId);
   ensureStudio(scope, 'Yoga');
   const cipher = createCipher(randomBytes(32));
   const { state, fetcher } = fakeCalendars();
   const bridge = createBridge(db, cipher, () => {}, fetcher);
-  const [SHARED, US] = ['https://cal.example.com/shared.ics', 'https://cal.example.com/us.ics'];
-  const insert = db.prepare('INSERT INTO calendar_links (id, home_id, member_id, kind, url_encrypted) VALUES (?, ?, ?, ?, ?)');
-  insert.run('sport-g', g.homeId, g.memberId, 'sport', cipher.encrypt(SHARED));
-  insert.run('sport-e', g.homeId, e.memberId, 'sport', cipher.encrypt(SHARED)); // both link the calendar they share
-  insert.run('us', g.homeId, null, 'us', cipher.encrypt(US));
+  const SHARED = 'https://cal.example.com/shared.ics';
+  db.prepare("INSERT INTO calendar_links (id, home_id, kind, url_encrypted) VALUES ('home', ?, 'us', ?)").run(g.homeId, cipher.encrypt(SHARED));
   const at = (uid: string, title: string, start: string) => event([`UID:${uid}`, `SUMMARY:${title}`, `DTSTART;TZID=Europe/Berlin:${start}`]);
   state.body[SHARED] = ics(
     BERLIN,
     at('n1', 'DATE NIGHT – Restaurant Lucia', '20261219T200000'),
     at('n2', 'Date night yoga for two', '20261128T180000'), // a date night, although it names a studio
+    at('n3', 'date night at home', '20261230T190000'),
     at('y1', 'Yoga', '20261203T180000'),
-    at('d1', 'Dinner with friends', '20261205T190000'), // not a date night: a sport calendar brings nothing else
+    at('d1', 'Dinner with friends', '20261205T190000'),
+    at('u1', 'Lisbon', '20261212T100000'),
   );
-  state.body[US] = ics(BERLIN, at('n3', 'date night at home', '20261230T190000'), at('u1', 'Lisbon', '20261212T100000'), at('n1', 'DATE NIGHT – Restaurant Lucia', '20261219T200000'));
 
   await bridge.refreshDue(NOW);
-  const events = () => db.prepare('SELECT title, date, link_id AS link FROM events ORDER BY date').all();
-  assert.deepEqual(events(), [
-    { title: 'Date night yoga for two', date: '2026-11-28', link: 'sport-g' },
-    { title: 'Lisbon', date: '2026-12-12', link: 'us' },
-    // In two calendars and read through three links: one event, by its UID.
-    { title: 'DATE NIGHT – Restaurant Lucia', date: '2026-12-19', link: 'sport-g' },
-    { title: 'date night at home', date: '2026-12-30', link: 'us' },
-  ]);
+  const events = () => db.prepare('SELECT title, date FROM events ORDER BY date').all().map((row) => [(row as { title: string }).title, (row as { date: string }).date]);
+  // A workout is a workout and nothing else; everything else is an event, once.
   assert.deepEqual(db.prepare('SELECT title FROM workouts').pluck().all(), ['Yoga']);
-  // November's has been (it is 30 November); December's next one is Lucia.
+  assert.deepEqual(events(), [
+    ['Date night yoga for two', '2026-11-28'],
+    ['Dinner with friends', '2026-12-05'],
+    ['Lisbon', '2026-12-12'],
+    ['DATE NIGHT – Restaurant Lucia', '2026-12-19'],
+    ['date night at home', '2026-12-30'],
+  ]);
+  // The date night section takes only the date nights: November's has been (it is
+  // 30 November); December's next one is Lucia.
   assert.deepEqual([dateNights(scope, NOW).night?.title, dateNights(scope, NOW).done], ['Date night yoga for two', true]);
   const december = dateNights(scope, new Date('2026-12-02T09:00:00Z'));
   assert.deepEqual([december.night?.title, december.night?.time, december.months[10], december.months[11]], ['DATE NIGHT – Restaurant Lucia', '20:00', 'done', 'planned']);
+  // The calendar page shows the workout and the events, each once.
+  const week = calendar(scope, { from: '2026-11-30', to: '2026-12-06' }, NOW);
+  assert.deepEqual([week.workouts.map((w) => w.title), week.events.map((ev) => ev.title)], [['Yoga'], ['Dinner with friends']]);
 
-  // Moved in the calendar: it moves here. Removed from it: it goes.
-  state.body[SHARED] = ics(BERLIN, at('n1', 'DATE NIGHT – Restaurant Lucia', '20261220T193000'), at('y1', 'Yoga', '20261203T180000'));
+  // Moved in the calendar: it moves here. Removed from it: it goes. An event that
+  // becomes a workout (the home now knows the studio) stops being an event.
+  ensureStudio(scope, 'Lisbon');
+  state.body[SHARED] = ics(BERLIN, at('n1', 'DATE NIGHT – Restaurant Lucia', '20261220T193000'), at('y1', 'Yoga', '20261203T180000'), at('u1', 'Lisbon', '20261212T100000'));
   await bridge.refreshHome(g.homeId, { force: true, now: new Date(NOW.getTime() + 61_000) });
-  assert.deepEqual(events().map((row) => [(row as { title: string }).title, (row as { date: string }).date]), [
-    ['Lisbon', '2026-12-12'],
-    ['DATE NIGHT – Restaurant Lucia', '2026-12-20'],
-    ['date night at home', '2026-12-30'],
+  assert.deepEqual(events(), [['DATE NIGHT – Restaurant Lucia', '2026-12-20']]);
+  assert.deepEqual(db.prepare('SELECT title FROM workouts ORDER BY date').pluck().all(), ['Yoga', 'Lisbon']);
+});
+
+test('migration: of a home\'s links one is kept, the one most recently read successfully', () => {
+  const db = freshDb();
+  const g = newHome(db, 'G');
+  const e = join(db, g, 'E');
+  const lonely = newHome(db, 'X');
+  const none = newHome(db, 'Y');
+  // The shape before the migration: a sport link per person and an us link per home.
+  db.exec('CREATE UNIQUE INDEX calendar_links_sport ON calendar_links (member_id) WHERE kind = \'sport\'');
+  const insert = db.prepare('INSERT INTO calendar_links (id, home_id, member_id, kind, url_encrypted, etag, last_checked, failures) VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
+  insert.run('g-sport', g.homeId, g.memberId, 'sport', 'x', 'tag', '2026-11-27T10:00:00.000Z', 0);
+  insert.run('e-sport', g.homeId, e.memberId, 'sport', 'x', 'tag', '2026-11-27T12:00:00.000Z', 0); // read last, successfully
+  insert.run('us', g.homeId, null, 'us', 'x', 'tag', '2026-11-27T13:00:00.000Z', 2); // read later, but failing
+  insert.run('x-sport', lonely.homeId, lonely.memberId, 'sport', 'x', null, null, 0); // never read: still the one to keep
+  db.prepare("INSERT INTO workouts (id, home_id, label, date, source, external_uid, link_id) VALUES ('w', ?, 'Yoga', '2026-12-01', 'calendar', 'u1', 'g-sport')").run(g.homeId);
+  db.prepare("INSERT INTO events (id, home_id, title, date, source, external_uid, link_id) VALUES ('ev', ?, 'Date night', '2026-12-05', 'calendar', 'u2', 'us')").run(g.homeId);
+  db.prepare("INSERT INTO events (id, home_id, title, date, source) VALUES ('manual', ?, 'Added by hand', '2026-12-06', 'manual')").run(g.homeId);
+
+  db.exec(fs.readFileSync(path.resolve(import.meta.dirname, '..', 'migrations', '018_one_calendar.sql'), 'utf8'));
+  assert.deepEqual(db.prepare('SELECT id, home_id, member_id, kind, etag, last_checked FROM calendar_links ORDER BY id').all(), [
+    { id: 'e-sport', home_id: g.homeId, member_id: null, kind: 'us', etag: null, last_checked: null },
+    { id: 'x-sport', home_id: lonely.homeId, member_id: null, kind: 'us', etag: null, last_checked: null },
   ]);
+  // What the dropped links brought in belongs to the kept one now; nothing is lost.
+  assert.deepEqual(db.prepare('SELECT id, link_id FROM workouts').all(), [{ id: 'w', link_id: 'e-sport' }]);
+  assert.deepEqual(db.prepare('SELECT id, link_id FROM events ORDER BY id').all(), [{ id: 'ev', link_id: 'e-sport' }, { id: 'manual', link_id: null }]);
+  assert.equal(db.prepare('SELECT count(*) FROM calendar_links WHERE home_id = ?').pluck().get(none.homeId), 0);
 });
 
 test('our own feed: events added in the app plus shopping and cooking, behind an unguessable address', async () => {
@@ -494,61 +525,87 @@ test('our own feed: events added in the app plus shopping and cooking, behind an
   await app.close();
 });
 
-test('calendar links API: your own sport link, the home\'s us link, nothing across homes', async () => {
+test('calendar link API: one link per home, a preview before saving, nothing across homes', async () => {
   const db = freshDb();
   const g = newHome(db, 'G');
   const e = join(db, g, 'E');
   const other = newHome(db, 'X');
-  ensureStudio(homeScope(db, g.homeId), 'Pilates');
   const { state, fetcher } = fakeCalendars();
   const app = buildApp(db, { origin: ORIGIN, logger: false, fetch: fetcher });
   const call = (memberId: string, method: 'GET' | 'PUT' | 'POST', url: string, payload?: object) =>
     app.inject({ method, url, headers: as(db, memberId), payload });
   const links = async (memberId: string) => (await call(memberId, 'GET', '/api/calendar-links')).json<CalendarLinks>();
+  const preview = (memberId: string, url: string) => call(memberId, 'POST', '/api/calendar-links/preview', { url });
+  const today = (await call(g.memberId, 'GET', '/api/exercise')).json<{ today: string }>().today;
+  const day = (offset: number) => `DTSTART;VALUE=DATE:${new Date(Date.parse(`${today}T00:00:00Z`) + offset * 86_400_000).toISOString().slice(0, 10).replaceAll('-', '')}`;
 
-  state.body['https://cal.example.com/g.ics'] = ics(BERLIN, event(['UID:p1', 'SUMMARY:Pilates', `DTSTART;VALUE=DATE:${tomorrow().replaceAll('-', '')}`]));
-  state.body['https://cal.example.com/us.ics'] = ics(event(['UID:u1', 'SUMMARY:Dinner', `DTSTART;VALUE=DATE:${tomorrow().replaceAll('-', '')}`]));
+  state.body['https://cal.example.com/shared.ics'] = ics(
+    event(['UID:w1', 'SUMMARY:Wellhub - BEAT81 - Kudamm HYBRID - BUILD', day(-3), 'X-APPLE-CREATOR-IDENTITY:com.gympass.gympass']),
+    event(['UID:w2', 'SUMMARY:BUILD: Control - BEAT81 - BEAT81 - Kudamm HYBRID', day(-2)]), // recognised by the studio the first one names
+    event(['UID:w3', 'SUMMARY:Wellhub - BEAT81 - Kudamm HYBRID - BURN', day(1), 'X-APPLE-CREATOR-IDENTITY:com.gympass.gympass']), // booked: not "in the last 30 days"
+    event(['UID:n1', 'SUMMARY:Date night', day(1)]),
+    event(['UID:n2', 'SUMMARY:Date Night at home', day(-10)]),
+    event(['UID:d1', 'SUMMARY:Dinner', day(1)]),
+    event(['UID:o1', 'SUMMARY:Wellhub - BEAT81 - Kudamm HYBRID - Long ago', day(-200), 'X-APPLE-CREATOR-IDENTITY:com.gympass.gympass']),
+  );
+  state.body['https://cal.example.com/page.html'] = '<html><body>Not a calendar</body></html>';
 
-  const saved = await call(g.memberId, 'PUT', '/api/calendar-links', { sport: 'webcal://cal.example.com/g.ics', us: 'https://cal.example.com/us.ics' });
+  // Before saving: read it right away and say what was found. Nothing is written.
+  const found = await preview(g.memberId, ' webcal://cal.example.com/shared.ics ');
+  assert.equal(found.statusCode, 200);
+  assert.deepEqual(found.json(), { workouts: 2, dateNights: 2, events: 6, days: 30 });
+  assert.deepEqual([(await links(g.memberId)).calendar.linked, db.prepare('SELECT count(*) FROM studios').pluck().get(), db.prepare('SELECT count(*) FROM workouts').pluck().get()], [false, 0, 0]);
+  // A link that cannot be read, or is no calendar, says so in words a person can act on.
+  const messages = async (url: string) => {
+    const response = await preview(g.memberId, url);
+    return [response.statusCode, response.json<{ error?: string; message?: string }>().error ?? response.json<{ message?: string }>().message];
+  };
+  assert.deepEqual(await messages('https://cal.example.com/missing.ics'), [400, 'This link could not be read. Check that Public Calendar is turned on, then copy the link again.']);
+  assert.deepEqual(await messages('https://cal.example.com/page.html'), [400, 'This link does not lead to a calendar. Copy the link from Public Calendar › Share Link.']);
+  assert.equal((await preview(g.memberId, 'http://cal.example.com/shared.ics')).statusCode, 400);
+  assert.equal((await preview(g.memberId, 'https://localhost/x.ics')).statusCode, 400);
+  assert.equal((await preview(g.memberId, '')).statusCode, 400);
+
+  // Saving reads the calendar at once.
+  const saved = await call(g.memberId, 'PUT', '/api/calendar-links', { calendar: 'webcal://cal.example.com/shared.ics' });
   assert.equal(saved.statusCode, 200);
-  // Saving reads the calendars at once.
-  assert.deepEqual(saved.json<CalendarLinks>().sport.linked, true);
-  assert.ok(saved.json<CalendarLinks>().sport.checkedAt);
-  assert.equal(saved.json<CalendarLinks>().sport.failing, false);
-  const range = `?from=${tomorrow()}&to=${tomorrow()}`;
-  const shared = (await call(e.memberId, 'GET', `/api/calendar${range}`)).json<CalendarData>();
-  assert.deepEqual(shared.workouts.map((w) => [w.initial, w.sport]), [[null, 'Pilates']]);
-  assert.deepEqual(shared.events.map((ev) => ev.title), ['Dinner']);
+  assert.deepEqual([saved.json<CalendarLinks>().calendar.linked, saved.json<CalendarLinks>().calendar.failing, Boolean(saved.json<CalendarLinks>().calendar.checkedAt)], [true, false, true]);
+  const range = `?from=${today}&to=${new Date(Date.parse(`${today}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10)}`;
+  const shared = async (memberId: string) => (await call(memberId, 'GET', `/api/calendar${range}`)).json<CalendarData>();
+  assert.deepEqual((await shared(e.memberId)).workouts.map((w) => [w.initial, w.sport]), [[null, 'Beat81']]);
+  assert.deepEqual((await shared(e.memberId)).events.map((ev) => ev.title).sort(), ['Date night', 'Dinner']);
+  assert.equal(db.prepare('SELECT count(*) FROM workouts').pluck().get(), 3); // the one from 200 days ago is outside the window
 
-  // The partner sees the home's us link as linked, but G's sport link is not theirs.
-  assert.deepEqual([(await links(e.memberId)).us.linked, (await links(e.memberId)).sport.linked], [true, false]);
-  // Another home has no links and gets nothing from them.
-  assert.deepEqual([(await links(other.memberId)).us.linked, (await links(other.memberId)).sport.linked], [false, false]);
-  assert.deepEqual((await call(other.memberId, 'GET', `/api/calendar${range}`)).json<CalendarData>().workouts, []);
+  // It is the home's link: the partner sees it as linked and may replace it. One link, never two.
+  assert.equal((await links(e.memberId)).calendar.linked, true);
+  assert.equal((await call(e.memberId, 'PUT', '/api/calendar-links', { calendar: 'https://cal.example.com/shared.ics' })).json<CalendarLinks>().calendar.failing, false);
+  assert.equal(db.prepare('SELECT count(*) FROM calendar_links').pluck().get(), 1);
+  assert.equal(db.prepare('SELECT count(*) FROM workouts').pluck().get(), 3);
+  // Another home has no link and gets nothing from this one; its preview knows none of our studios.
+  assert.equal((await links(other.memberId)).calendar.linked, false);
+  assert.deepEqual([(await shared(other.memberId)).workouts, (await shared(other.memberId)).events], [[], []]);
   // The address itself never comes back out of the API.
   assert.ok(!JSON.stringify(await links(g.memberId)).includes('cal.example.com'));
+  assert.ok(!JSON.stringify(db.prepare('SELECT * FROM calendar_links').all()).includes('cal.example.com'));
 
-  // Bad addresses are refused; a broken calendar shows as failing.
-  assert.equal((await call(g.memberId, 'PUT', '/api/calendar-links', { sport: 'http://cal.example.com/g.ics' })).statusCode, 400);
-  assert.equal((await call(g.memberId, 'PUT', '/api/calendar-links', { us: 'https://localhost/x.ics' })).statusCode, 400);
-  assert.equal((await links(g.memberId)).sport.linked, true); // the refused change did not remove the old link
-  const broken = (await call(e.memberId, 'PUT', '/api/calendar-links', { sport: 'https://cal.example.com/missing.ics' })).json<CalendarLinks>();
-  assert.deepEqual([broken.sport.linked, broken.sport.failing], [true, true]);
+  // Bad addresses are refused and leave the link alone; a broken calendar shows as failing.
+  assert.equal((await call(g.memberId, 'PUT', '/api/calendar-links', { calendar: 'http://cal.example.com/shared.ics' })).statusCode, 400);
+  assert.equal((await call(g.memberId, 'PUT', '/api/calendar-links', { calendar: 'https://localhost/x.ics' })).statusCode, 400);
+  assert.equal((await links(g.memberId)).calendar.linked, true);
+  const broken = (await call(e.memberId, 'PUT', '/api/calendar-links', { calendar: 'https://cal.example.com/missing.ics' })).json<CalendarLinks>();
+  assert.deepEqual([broken.calendar.linked, broken.calendar.failing], [true, true]);
+  assert.equal(db.prepare('SELECT count(*) FROM workouts').pluck().get(), 3); // a failed reading changes nothing
 
-  // E links the same shared calendar instead: still one workout. When G then removes
-  // their link, E's link keeps it; removing the last link removes what it brought in.
-  const workouts = async () => (await call(e.memberId, 'GET', `/api/calendar${range}`)).json<CalendarData>().workouts;
-  assert.equal((await call(e.memberId, 'PUT', '/api/calendar-links', { sport: 'https://cal.example.com/g.ics' })).json<CalendarLinks>().sport.failing, false);
-  assert.equal((await workouts()).length, 1);
-  assert.equal((await call(g.memberId, 'PUT', '/api/calendar-links', { sport: null })).json<CalendarLinks>().sport.linked, false);
-  assert.equal((await workouts()).length, 1);
-  assert.equal((await call(e.memberId, 'PUT', '/api/calendar-links', { sport: null })).json<CalendarLinks>().sport.linked, false);
-  assert.deepEqual(await workouts(), []);
-  assert.equal((await call(e.memberId, 'GET', `/api/calendar${range}`)).json<CalendarData>().events.length, 1); // the us link is still there
+  // Removing the link removes what it brought in from today on; the past stays.
+  assert.equal((await call(g.memberId, 'PUT', '/api/calendar-links', { calendar: null })).json<CalendarLinks>().calendar.linked, false);
+  assert.deepEqual([(await shared(e.memberId)).workouts, (await shared(e.memberId)).events], [[], []]);
+  assert.equal(db.prepare('SELECT count(*) FROM workouts').pluck().get(), 2);
+  assert.equal(db.prepare('SELECT count(*) FROM calendar_links').pluck().get(), 0);
 
   assert.equal((await call(g.memberId, 'POST', '/api/calendar-links/refresh')).statusCode, 200);
   assert.equal((await app.inject({ url: '/api/calendar-links' })).statusCode, 401);
   assert.equal((await app.inject({ method: 'PUT', url: '/api/calendar-links', payload: {} })).statusCode, 401);
+  assert.equal((await app.inject({ method: 'POST', url: '/api/calendar-links/preview', payload: { url: 'https://cal.example.com/shared.ics' } })).statusCode, 401);
   await app.close();
 });
 

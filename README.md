@@ -44,8 +44,9 @@ Red is used for nothing else.
   my life*: a hundred years of weeks, the ones together in black.
 - **Two people, one home**: changes appear on the other phone at once, initials show who
   added or did what, and four one-tap nudges ("Going shopping – add anything?") arrive as notifications.
-- **Calendar bridges**: public iCloud calendars are read for sport bookings and shared
-  plans, and the app publishes its own calendar feed.
+- **One calendar**: the couple's shared iCloud calendar is read for sport bookings and date
+  nights (a public link, pasted once, with a preview of what was found), and the app
+  publishes its own calendar feed.
 
 ## Principles
 
