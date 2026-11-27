@@ -7,18 +7,15 @@ import type { ExerciseSummary, StatsPeriod, Workout } from '@weok/shared';
 import { buildApp } from '../src/app.ts';
 import { calendar } from '../src/events.ts';
 import {
-  addSport,
   assignWorkout,
   autoAssign,
-  deleteSport,
   exerciseInput,
   exerciseSummary,
   ignoreWorkout,
   periodStarts,
-  sportNames,
   trackedWeek,
-  workoutLabel,
 } from '../src/exercise.ts';
+import { deleteStudio, detectStudio, ensureStudio, listStudios, mergeStudios, renameStudio, setWorkoutStudio, tidyName } from '../src/studios.ts';
 import { homeInput } from '../src/home.ts';
 import { homeScope } from '../src/scope.ts';
 import { as, freshDb, join, newHome, ORIGIN, workout } from './helpers.ts';
@@ -49,11 +46,11 @@ function bySport(workouts: Workout[]): [string, number][] {
   return [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
 }
 
-test('sports are personal; a workout is done on its day; each ball is a list of workouts', () => {
+test('studios belong to the home; a workout is done on its day; each ball is a list of workouts', () => {
   const { g, e, scope, add } = couple();
-  const pilates = addSport(scope, g.memberId, 'Pilates');
-  assert.equal(addSport(scope, g.memberId, 'pilates'), pilates);
-  const beat = addSport(scope, e.memberId, 'Beat81');
+  const pilates = ensureStudio(scope, 'Pilates').id;
+  assert.equal(ensureStudio(scope, 'pilates').id, pilates);
+  ensureStudio(scope, 'Beat81');
 
   add(g.memberId, 'Pilates', '2026-11-27'); // last week
   add(g.memberId, 'Pilates', '2026-11-30');
@@ -63,7 +60,8 @@ test('sports are personal; a workout is done on its day; each ball is a list of 
 
   const mine = exerciseSummary(scope, g.memberId, 'W', THURSDAY);
   assert.deepEqual([mine.me.initial, mine.me.target, mine.period], ['G', 2, 'W']);
-  assert.deepEqual(mine.me.sports, [{ id: pilates, name: 'Pilates' }]);
+  // Studios belong to the home, with how many workouts each has, busiest first.
+  assert.deepEqual(mine.studios, [{ id: pilates, name: 'Pilates', count: 4 }, { id: mine.studios[1]!.id, name: 'Beat81', count: 1 }]);
   // Today's workout counts as done; Saturday's is only booked and in no ball yet.
   assert.deepEqual(mine.me.now.map((w) => [w.date, w.time, w.title, w.done, w.owner, w.ownerId]), [
     ['2026-11-30', null, 'Pilates', true, 'G', g.memberId],
@@ -72,18 +70,17 @@ test('sports are personal; a workout is done on its day; each ball is a list of 
   assert.deepEqual(mine.me.before.map((w) => w.date), ['2026-11-27']);
   assert.equal(exerciseSummary(scope, g.memberId, 'W', at('2026-12-02T18:00:00Z')).me.now.length, 1);
   assert.equal(exerciseSummary(scope, g.memberId, 'W', SATURDAY).me.now.length, 3);
-  // The partner's ball is a list too, with titles and owner, but their sports stay theirs.
+  // The partner's ball is a list too, with titles and owner.
   assert.deepEqual(mine.others.map(({ now, ...rest }) => rest), [{ id: e.memberId, initial: 'E', target: 2 }]);
   assert.deepEqual(mine.others[0]!.now.map((w) => [w.date, w.title, w.owner, w.fromCalendar]), [['2026-12-01', 'Beat81', 'E', true]]);
   // The same model from the other phone: there E is "me".
   const theirs = exerciseSummary(scope, e.memberId, 'W', THURSDAY);
-  assert.deepEqual(theirs.me.sports, [{ id: beat, name: 'Beat81' }]);
+  assert.deepEqual(theirs.studios, mine.studios);
   assert.deepEqual([theirs.me.now.length, theirs.others[0]!.initial, theirs.others[0]!.now.length], [1, 'G', 2]);
 
-  // Only its owner can delete a sport; what was done with it keeps its name.
-  assert.equal(deleteSport(scope, e.memberId, pilates), false);
-  assert.equal(deleteSport(scope, g.memberId, pilates), true);
-  assert.deepEqual(bySport(exerciseSummary(scope, g.memberId, 'W', THURSDAY).me.now), [['Pilates', 2]]);
+  // Renaming a studio renames what was done there.
+  assert.equal(renameStudio(scope, pilates, 'Reformer Loft'), pilates);
+  assert.deepEqual(bySport(exerciseSummary(scope, g.memberId, 'W', THURSDAY).me.now), [['Reformer Loft', 2]]);
 });
 
 test('every compare mode works for week, month and year', () => {
@@ -124,7 +121,7 @@ test('every compare mode works for week, month and year', () => {
 
 test('unassigned workouts count for no person: not in any ball, view or period', () => {
   const { db, g, e, scope, add } = couple();
-  addSport(scope, g.memberId, 'Beat81');
+  ensureStudio(scope, 'Beat81');
   // The only calendar link is G's. That does not make its workouts G's.
   db.prepare("INSERT INTO calendar_links (id, home_id, member_id, kind, url_encrypted) VALUES ('link', ?, ?, 'sport', 'x')").run(g.homeId, g.memberId);
   const pooled = [
@@ -193,7 +190,7 @@ test('the home screen tracks the current week, and the coming week on Sunday; th
   assert.equal(exerciseInput(scope, MONDAY), null); // no sports, no workouts: empty ring
   assert.equal(circle(MONDAY).state, 'empty');
 
-  addSport(scope, g.memberId, 'Run');
+  ensureStudio(scope, 'Run');
   // Sports exist but nothing is done yet: red.
   assert.deepEqual(exerciseInput(scope, MONDAY), {
     daysLeft: 7,
@@ -226,22 +223,93 @@ test('the home screen tracks the current week, and the coming week on Sunday; th
   assert.equal(circle(SUNDAY).state, 'sinking');
 });
 
-test('what is a workout: a booking app made it, or its title names one of the home\'s sports', () => {
-  const { g, e, scope } = couple();
-  addSport(scope, g.memberId, 'Yoga');
-  addSport(scope, e.memberId, 'Hot Yoga');
-  addSport(scope, e.memberId, 'yoga'); // the same name once more, from the partner
-  const names = sportNames(scope);
-  const label = (title: string, creator: string | null = null) => workoutLabel({ title, creator }, names);
-  // The sport of the ball is the name found in the title, the longest one first.
-  assert.equal(label('Morning yoga flow')?.toLowerCase(), 'yoga');
-  assert.equal(label('HOT YOGA 60'), 'Hot Yoga');
-  assert.equal(label('Dentist'), null);
-  // A booking app's event is a workout whatever it is called: then the title is the name.
-  assert.equal(label('Bouldering Basement', 'com.urbansportclub.UrbanSportsClub'), 'Bouldering Basement');
-  assert.equal(label('Yoga Vinyasa', 'com.gympass.gympass')?.toLowerCase(), 'yoga');
-  assert.equal(label('Lunch', 'com.apple.mobilecal'), null);
-  assert.deepEqual([...SPORT_BOOKING_APPS], ['com.urbansportclub.UrbanSportsClub', 'com.gympass.gympass', 'com.classpass.classpass']);
+test('studios are detected from the event: Wellhub and Urban Sports Club titles, known names, location', () => {
+  const { scope } = couple();
+  const [USC, WELLHUB_APP] = SPORT_BOOKING_APPS as [string, string];
+  const studio = (title: string, creator: string | null = null, location: string | null = null) =>
+    detectStudio(scope, { title, creator, location })?.studio.name ?? null;
+
+  // Tidy casing: a shouted word gets one capital, an abbreviation stays, mixed case stays.
+  assert.deepEqual(['BEAT81', 'YTTP', 'yoga', 'CrossFit Mitte', 'HOT YOGA  berlin'].map(tidyName), ['Beat81', 'YTTP', 'Yoga', 'CrossFit Mitte', 'Hot Yoga Berlin']);
+
+  // Nothing is known yet, and no list was typed in: the booking apps' titles are enough.
+  assert.deepEqual(listStudios(scope), []);
+  assert.equal(studio('Dentist'), null);
+  // Wellhub: "Wellhub - <STUDIO> - <branch> - <class>…".
+  assert.equal(studio('Wellhub - BEAT81 - Kudamm HYBRID - BUILD: Control (3 Sets) with Melina [EN] - BEAT81', WELLHUB_APP), 'Beat81');
+  // Urban Sports Club: "<class> - <category> - <venue>"; the venue may contain " - ".
+  assert.equal(studio('BUILD: Control (3 Sets) 🇬🇧 - BEAT81 - BEAT81 - Kudamm HYBRID', USC), 'Beat81');
+  assert.equal(studio('YTTP MODERN REFORMER - Strength - YTTP Reformer Charlottenburg', USC), 'YTTP');
+  // The same studio from both apps is one studio, whatever the case.
+  assert.deepEqual(listStudios(scope).map((entry) => entry.name).sort(), ['Beat81', 'YTTP']);
+
+  // Other events: a known studio name in the title makes it a workout there...
+  assert.equal(studio('beat81 outdoor with friends'), 'Beat81');
+  assert.equal(studio('Lunch', 'com.apple.mobilecal'), null);
+  // ...a booking app's event in an unknown format takes the venue from its location...
+  assert.equal(studio('Vinyasa Flow', 'com.classpass.classpass', 'LOTUS LOFT\nTorstraße 1, 10119 Berlin'), 'Lotus Loft');
+  assert.equal(studio('Open Gym', USC, 'Boulderklub Kreuzberg, Ohlauer Str. 38'), 'Boulderklub Kreuzberg');
+  // ...and without one, its whole title.
+  assert.equal(studio('Bouldering Basement', USC), 'Bouldering Basement');
+  // A Wellhub title is recognised by its form, also when the calendar names no creator.
+  assert.equal(studio('Wellhub - Holmes Place - Gendarmenmarkt - Pilates'), 'Holmes Place');
+  // Looking at an event without writing anything (the debug command) creates no studio.
+  assert.equal(detectStudio(scope, { title: 'Wellhub - URBAN HEROES - Mitte - Ride', creator: WELLHUB_APP }, { create: false })?.studio.name, 'Urban Heroes');
+  assert.ok(!listStudios(scope).some((entry) => entry.name === 'Urban Heroes'));
+});
+
+test('correcting studios: rename, merge and one event\'s studio are remembered for future events', () => {
+  const { db, g, scope, add } = couple();
+  const [USC, WELLHUB_APP] = SPORT_BOOKING_APPS as [string, string];
+  const detect = (title: string, creator: string | null = null) => detectStudio(scope, { title, creator })!.studio;
+  const beat = detect('Wellhub - BEAT81 - Kudamm HYBRID - BUILD', WELLHUB_APP);
+  const yttp = detect('YTTP MODERN REFORMER - Strength - YTTP Reformer Charlottenburg', USC);
+  const first = add(g.memberId, 'Beat81', '2026-11-30', '07:35', 'Wellhub - BEAT81 - Kudamm HYBRID - BUILD');
+  const reformer = add(g.memberId, 'YTTP', '2026-12-01', '18:00', 'YTTP MODERN REFORMER - Strength - YTTP Reformer Charlottenburg');
+  const names = () => listStudios(scope).map((entry) => [entry.name, entry.count]);
+  const mine = () => bySport(exerciseSummary(scope, g.memberId, 'W', THURSDAY).me.now);
+  assert.deepEqual(names(), [['Beat81', 1], ['YTTP', 1]]);
+
+  // Rename: the workouts follow, and the next event detected as "BEAT81" still finds it.
+  assert.equal(renameStudio(scope, beat.id, 'Beat 81 Kudamm'), beat.id);
+  assert.deepEqual(mine(), [['Beat 81 Kudamm', 1], ['YTTP', 1]]);
+  assert.deepEqual(detect('Wellhub - BEAT81 - Mitte - BURN', WELLHUB_APP), { id: beat.id, name: 'Beat 81 Kudamm' });
+  assert.deepEqual(detect('BURN 🇬🇧 - HIIT - BEAT81 - Mitte', USC), { id: beat.id, name: 'Beat 81 Kudamm' });
+
+  // Merge: a second name for the same place. Everything of it moves, and it stays merged.
+  const other = detect('Wellhub - Beat81 Studio Berlin - Mitte - BURN', WELLHUB_APP);
+  const second = add(g.memberId, other.name, '2026-12-02', '07:35', 'Wellhub - Beat81 Studio Berlin - Mitte - BURN');
+  assert.notEqual(other.id, beat.id);
+  assert.equal(mergeStudios(scope, other.id, beat.id), true);
+  assert.deepEqual(names(), [['Beat 81 Kudamm', 2], ['YTTP', 1]]);
+  assert.equal(detect('Wellhub - BEAT81 STUDIO BERLIN - Mitte - BUILD', WELLHUB_APP).id, beat.id);
+  // Renaming a studio to the name of another one is a merge too.
+  const typo = detect('Wellhub - Y.T.T.P - Charlottenburg - Reformer', WELLHUB_APP);
+  assert.equal(renameStudio(scope, typo.id, 'yttp'), yttp.id);
+  assert.deepEqual(names(), [['Beat 81 Kudamm', 2], ['YTTP', 1]]);
+  assert.equal(detect('Wellhub - Y.T.T.P - Mitte - Mat', WELLHUB_APP).id, yttp.id);
+
+  // One event's studio: remembered for exactly that title, now and later.
+  assert.equal(setWorkoutStudio(scope, second, { name: 'beat81 mitte' }), true);
+  assert.deepEqual(mine(), [['Beat 81 Kudamm', 1], ['Beat81 Mitte', 1], ['YTTP', 1]]);
+  assert.equal(detect('wellhub - beat81 studio berlin - mitte - burn', WELLHUB_APP).name, 'Beat81 Mitte');
+  assert.equal(detect('Wellhub - Beat81 Studio Berlin - Mitte - BUILD', WELLHUB_APP).id, beat.id); // another title: as detected
+  // To an existing studio, and back.
+  assert.equal(setWorkoutStudio(scope, reformer, { studioId: beat.id }), true);
+  assert.deepEqual(mine(), [['Beat 81 Kudamm', 2], ['Beat81 Mitte', 1]]);
+  setWorkoutStudio(scope, reformer, { studioId: yttp.id });
+  assert.equal(setWorkoutStudio(scope, 'nothing', { studioId: beat.id }), false);
+  assert.throws(() => setWorkoutStudio(scope, first, { studioId: 'nothing' }), /No such studio/);
+
+  // A studio with workouts cannot be removed, an empty one can; nothing crosses homes.
+  assert.throws(() => deleteStudio(scope, beat.id), /merge/);
+  const empty = ensureStudio(scope, 'Typed in long ago').id;
+  assert.equal(deleteStudio(scope, empty), true);
+  const stranger = homeScope(db, newHome(db, 'X').homeId);
+  assert.deepEqual(listStudios(stranger), []);
+  assert.equal(renameStudio(stranger, beat.id, 'Theirs'), null);
+  assert.equal(mergeStudios(stranger, beat.id, yttp.id), false);
+  assert.equal(detectStudio(stranger, { title: 'beat81 outdoor', creator: null }), null); // our studios are not known there
 });
 
 test('the pool: assigning teaches the title; the same title at the same time is one each', () => {
@@ -297,7 +365,7 @@ test('the pool: assigning teaches the title; the same title at the same time is 
 
 test('the full title is shown and learned: two titles with the same sport go to different people', () => {
   const { g, e, scope, add: addWorkout } = couple();
-  addSport(scope, g.memberId, 'Beat81');
+  ensureStudio(scope, 'Beat81');
   const add = (title: string, date: string, time: string) => addWorkout(null, 'Beat81', date, time, title);
   const [hers, his] = [add('Beat81 Mitte', '2026-12-01', '07:00'), add('Wellhub: Beat81 Mitte', '2026-12-01', '18:00')];
   // Both are "Beat81" for counting, but the pool shows the calendar's own titles.
@@ -338,7 +406,7 @@ test('the full title is shown and learned: two titles with the same sport go to 
 
 test('not a workout: it leaves the pool and every count, with all of its title, and stays away', () => {
   const { g, scope, add } = couple();
-  addSport(scope, g.memberId, 'Run');
+  ensureStudio(scope, 'Run');
   const [brunch, , run] = [add(null, 'Brunch with Mia', '2026-12-01', '11:00'), add(null, 'brunch with mia', '2026-12-03', '11:00'), add(null, 'Run', '2026-12-02')];
   const pool = (date = MONDAY) => exerciseSummary(scope, g.memberId, 'W', date).pool.map((w) => w.id);
   const mine = () => exerciseSummary(scope, g.memberId, 'W', THURSDAY).me.now.length;
@@ -392,14 +460,14 @@ test('exercise API: homes stay apart, nothing is logged by hand, anyone in the h
   const summary = async (memberId: string, period = '') => (await call(memberId, 'GET', `/api/exercise${period}`)).json<ExerciseSummary>();
   const today = (await summary(g.memberId)).today;
 
-  const sport = (await call(g.memberId, 'POST', '/api/sports', { name: ' Yoga ' })).json<{ id: string }>().id;
+  const sport = ensureStudio(homeScope(db, g.homeId), 'Yoga').id;
   // There is no way to log or remove a workout by hand any more.
   assert.equal((await call(g.memberId, 'POST', '/api/workouts', { sportId: sport })).statusCode, 404);
   const waiting = add(null, 'Yoga', today, '08:00');
   assert.equal((await call(g.memberId, 'DELETE', `/api/workouts/${waiting}`)).statusCode, 404);
 
   // Both see the pool; either may say whose it is.
-  const row = { id: waiting, date: today, time: '08:00', sport: 'Yoga', title: 'Yoga', done: true, fromCalendar: true };
+  const row = { id: waiting, date: today, time: '08:00', sport: 'Yoga', studioId: sport, title: 'Yoga', done: true, fromCalendar: true };
   assert.deepEqual((await summary(e.memberId)).pool, [{ ...row, ownerId: null, owner: null }]);
   assert.deepEqual([(await summary(g.memberId)).me.now, (await summary(e.memberId)).others[0]!.now], [[], []]);
   assert.equal((await call(e.memberId, 'POST', `/api/workouts/${waiting}/assign`, { memberId: g.memberId })).statusCode, 200);
@@ -411,8 +479,18 @@ test('exercise API: homes stay apart, nothing is logged by hand, anyone in the h
   // The partner sees G's ball as a list, but not G's sports, and cannot remove G's sport.
   const partner = await summary(e.memberId);
   assert.deepEqual(partner.others, [{ id: g.memberId, initial: 'G', target: 2, now: [{ ...row, ownerId: g.memberId, owner: 'G' }] }]);
-  assert.deepEqual([partner.me.sports, partner.me.now, partner.me.recurring], [[], [], []]);
-  assert.equal((await call(e.memberId, 'DELETE', `/api/sports/${sport}`)).statusCode, 404);
+  assert.deepEqual([partner.me.now, partner.me.recurring], [[], []]);
+  // Studios are the home's: the partner may correct one, another home cannot touch it.
+  const patch = (memberId: string, payload: object) => app.inject({ method: 'PATCH', url: `/api/studios/${sport}`, headers: as(db, memberId), payload });
+  assert.equal((await patch(other.memberId, { name: 'Mine' })).statusCode, 404);
+  assert.equal((await call(other.memberId, 'POST', `/api/workouts/${waiting}/studio`, { name: 'Mine' })).statusCode, 404);
+  assert.equal((await call(other.memberId, 'DELETE', `/api/studios/${sport}`)).statusCode, 404);
+  assert.equal((await patch(e.memberId, { name: '' })).statusCode, 400);
+  assert.equal((await patch(e.memberId, { name: 'Yoga' })).statusCode, 200);
+  assert.equal((await call(e.memberId, 'POST', `/api/workouts/${waiting}/studio`, {})).statusCode, 400);
+  assert.equal((await call(e.memberId, 'DELETE', `/api/studios/${sport}`)).statusCode, 409); // it has a workout
+  assert.deepEqual((await call(e.memberId, 'GET', '/api/studios')).json(), { studios: [{ id: sport, name: 'Yoga', count: 1 }] });
+  assert.deepEqual((await call(other.memberId, 'GET', '/api/studios')).json(), { studios: [] });
 
   // Another home sees nothing at all, cannot take the workout and cannot be given it.
   const stranger = await summary(other.memberId, '?period=Y');
@@ -428,7 +506,6 @@ test('exercise API: homes stay apart, nothing is logged by hand, anyone in the h
   assert.deepEqual([(await summary(g.memberId)).ignored, (await summary(other.memberId)).ignored], [[{ id: waiting, sport: 'Yoga', count: 1 }], []]);
   assert.equal((await call(g.memberId, 'POST', `/api/workouts/${waiting}/assign`, { memberId: g.memberId })).statusCode, 200);
   assert.equal((await call(g.memberId, 'POST', `/api/workouts/${waiting}/assign`, {})).statusCode, 400);
-  assert.equal((await call(g.memberId, 'POST', '/api/sports', { name: '' })).statusCode, 400);
   assert.equal((await app.inject({ url: '/api/exercise' })).statusCode, 401);
   await app.close();
 });

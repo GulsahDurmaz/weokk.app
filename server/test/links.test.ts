@@ -6,7 +6,8 @@ import { test } from 'node:test';
 import type { CalendarData, CalendarLinks, EventList, LiveEvent } from '@weok/shared';
 import { buildApp } from '../src/app.ts';
 import { addEvent, calendar, listEvents } from '../src/events.ts';
-import { addSport, assignWorkout, exerciseInput, exerciseSummary, ignoreWorkout } from '../src/exercise.ts';
+import { assignWorkout, exerciseInput, exerciseSummary, ignoreWorkout } from '../src/exercise.ts';
+import { ensureStudio } from '../src/studios.ts';
 import { calendarDebug } from '../src/calendarDebug.ts';
 import { buildFeed, decodeIcs, parseIcs } from '../src/ics.ts';
 import { createBridge, homeFeed, isDue, normalizeCalendarUrl } from '../src/links.ts';
@@ -126,10 +127,10 @@ test('polling: sport events become workouts in the pool, the Us calendar becomes
   const stranger = newHome(db, 'X');
   db.prepare('UPDATE members SET weekly_target = 2').run();
   const scope = homeScope(db, g.homeId);
-  addSport(scope, g.memberId, 'Pilates');
-  addSport(scope, g.memberId, 'Yoga');
-  addSport(scope, e.memberId, 'Swim');
-  addSport(homeScope(db, stranger.homeId), stranger.memberId, 'Pilates');
+  ensureStudio(scope, 'Pilates');
+  ensureStudio(scope, 'Yoga');
+  ensureStudio(scope, 'Swim');
+  ensureStudio(homeScope(db, stranger.homeId), 'Pilates');
 
   const cipher = createCipher(randomBytes(32));
   const { state, fetcher } = fakeCalendars();
@@ -224,7 +225,7 @@ test('the import looks back 30 days and ahead 90; what was imported earlier stay
   const db = freshDb();
   const g = newHome(db, 'G');
   const scope = homeScope(db, g.homeId);
-  addSport(scope, g.memberId, 'Pilates');
+  ensureStudio(scope, 'Pilates');
   const cipher = createCipher(randomBytes(32));
   const { state, fetcher } = fakeCalendars();
   const bridge = createBridge(db, cipher, () => {}, fetcher);
@@ -281,7 +282,6 @@ test('real booking titles: upper case, long folded lines, two classes at the sam
   const g = newHome(db, 'G');
   const e = join(db, g, 'E');
   const scope = homeScope(db, g.homeId);
-  addSport(scope, g.memberId, 'beat81'); // written in lower case; the titles say BEAT81
   const cipher = createCipher(randomBytes(32));
   const { state, fetcher } = fakeCalendars();
   const bridge = createBridge(db, cipher, () => {}, fetcher);
@@ -307,15 +307,16 @@ test('real booking titles: upper case, long folded lines, two classes at the sam
 
   await bridge.refreshDue(NOW);
   const stored = () => db.prepare('SELECT date, time, title, label, member_id IS NULL AS pool, ignored FROM workouts ORDER BY date, external_uid').all();
-  // Every booking is there, with its whole title; the sport is found whatever the case.
+  // Every booking is there, with its whole title. Nobody typed in a studio: the Wellhub
+  // titles name "BEAT81", and the other events of the file are then recognised by it.
   assert.deepEqual(stored(), [
-    { date: '2026-11-02', time: '07:35', title: BUILD, label: 'beat81', pool: 1, ignored: 0 },
-    { date: '2026-11-02', time: '07:35', title: WELLHUB, label: 'beat81', pool: 1, ignored: 0 },
-    { date: '2026-11-23', time: '07:35', title: WELLHUB, label: 'beat81', pool: 1, ignored: 0 },
+    { date: '2026-11-02', time: '07:35', title: BUILD, label: 'Beat81', pool: 1, ignored: 0 },
+    { date: '2026-11-02', time: '07:35', title: WELLHUB, label: 'Beat81', pool: 1, ignored: 0 },
+    { date: '2026-11-23', time: '07:35', title: WELLHUB, label: 'Beat81', pool: 1, ignored: 0 },
     // One UID, one workout: nothing is merged because title, sport and time are equal.
     // (The same title at the same time, one per person, is handed out one each.)
-    { date: '2026-11-23', time: '07:35', title: BUILD, label: 'beat81', pool: 0, ignored: 0 },
-    { date: '2026-11-23', time: '07:35', title: BUILD, label: 'beat81', pool: 0, ignored: 0 },
+    { date: '2026-11-23', time: '07:35', title: BUILD, label: 'Beat81', pool: 0, ignored: 0 },
+    { date: '2026-11-23', time: '07:35', title: BUILD, label: 'Beat81', pool: 0, ignored: 0 },
   ]);
   assert.equal(exerciseSummary(scope, g.memberId, 'M', NOW).pool.length, 3);
   assert.deepEqual([exerciseSummary(scope, g.memberId, 'M', NOW).me.now.length, exerciseSummary(scope, e.memberId, 'M', NOW).me.now.length], [1, 1]);
@@ -336,13 +337,13 @@ test('real booking titles: upper case, long folded lines, two classes at the sam
     return rows[at + 1]!.trim();
   };
   assert.match(report, /Home of G and E · Europe\/Berlin/);
-  assert.match(report, /sports: beat81/);
+  assert.match(report, /studios: Beat81 \(\d+\)/);
   assert.match(report, /import window: 2026-10-31 to 2027-02-28/);
   assert.match(report, /Sport calendar linked by G · last read .* · last reading ok/);
-  assert.match(decision('1', BUILD, '2026-11-02'), /^imported → pool \(unassigned\) · sport: beat81$/);
-  assert.match(decision('2', WELLHUB, '2026-11-02'), /^ignored: "not a workout" \(its exact title is on the list\); see Settings → Not workouts · sport: beat81$/);
-  assert.match(decision('4', BUILD, '2026-11-23'), /^imported → [GE] · sport: beat81$/);
-  assert.match(decision('6', 'Dentist', '2026-11-24'), /^skipped: not detected as a workout \(no sport name in the title; no creator app\)$/);
+  assert.match(decision('1', BUILD, '2026-11-02'), /^imported → pool \(unassigned\) · studio: Beat81 \(the title contains the known studio "beat81"\)$/);
+  assert.match(decision('2', WELLHUB, '2026-11-02'), /^ignored: "not a workout" \(its exact title is on the list\); see Settings → Not workouts · studio: Beat81 \(named in the booking app's title\)$/);
+  assert.match(decision('4', BUILD, '2026-11-23'), /^imported → [GE] · studio: Beat81 \(the title contains the known studio "beat81"\)$/);
+  assert.match(decision('6', 'Dentist', '2026-11-24'), /^skipped: not detected as a workout \(no known studio in the title; no creator app\)$/);
   assert.match(decision('7', BUILD, '2026-10-01'), /^skipped: outside the import window \(before 2026-10-31\)$/);
   assert.match(report, /\[com\.gympass\.gympass\]/);
   // No address and no secret in it.
@@ -447,7 +448,7 @@ test('calendar links API: your own sport link, the home\'s us link, nothing acro
   const g = newHome(db, 'G');
   const e = join(db, g, 'E');
   const other = newHome(db, 'X');
-  addSport(homeScope(db, g.homeId), g.memberId, 'Pilates');
+  ensureStudio(homeScope(db, g.homeId), 'Pilates');
   const { state, fetcher } = fakeCalendars();
   const app = buildApp(db, { origin: ORIGIN, logger: false, fetch: fetcher });
   const call = (memberId: string, method: 'GET' | 'PUT' | 'POST', url: string, payload?: object) =>

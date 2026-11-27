@@ -37,11 +37,10 @@ export const JUMP_LIFT_PER_EXTRA = 28;
  * says. The value is what the app writes into X-APPLE-CREATOR-IDENTITY (its bundle id).
  * Add Beat81's id here once we have seen it in a calendar.
  */
-export const SPORT_BOOKING_APPS: readonly string[] = [
-  'com.urbansportclub.UrbanSportsClub',
-  'com.gympass.gympass',
-  'com.classpass.classpass',
-];
+export const URBAN_SPORTS_CLUB = 'com.urbansportclub.UrbanSportsClub';
+/** Wellhub, formerly Gympass. */
+export const WELLHUB = 'com.gympass.gympass';
+export const SPORT_BOOKING_APPS: readonly string[] = [URBAN_SPORTS_CLUB, WELLHUB, 'com.classpass.classpass'];
 
 /**
  * Calendars are imported from this many days back (rolling, counted from today) to this

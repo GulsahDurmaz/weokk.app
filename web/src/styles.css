@@ -1054,6 +1054,11 @@ button.pool-ball.held {
   overflow-wrap: anywhere;
 }
 
+.studio-row {
+  width: 100%;
+  margin-top: 18px;
+}
+
 .not-a-workout {
   margin-top: 22px;
 }

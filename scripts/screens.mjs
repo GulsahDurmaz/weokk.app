@@ -86,17 +86,18 @@ const done = (owner, count, from = '2026-11-23') =>
   Array.from({ length: count }, (_, index) => {
     const sport = SPORTS[index % SPORTS.length];
     const date = new Date(Date.parse(`${from}T00:00:00Z`) + (index % 4) * 86_400_000).toISOString().slice(0, 10);
-    return { id: `${owner}${from}${index}`, date, time: index % 2 ? '18:30' : null, sport, title: owner === 'E' ? `Wellhub: ${sport} Mitte` : `${sport} Mitte`, done: true, fromCalendar: true, ownerId: owner.toLowerCase(), owner };
+    return { id: `${owner}${from}${index}`, studioId: sport, date, time: index % 2 ? '18:30' : null, sport, title: owner === 'E' ? `Wellhub: ${sport} Mitte` : `${sport} Mitte`, done: true, fromCalendar: true, ownerId: owner.toLowerCase(), owner };
   });
 const exercise = (mine, theirs, last = 0) => ({
   today: THURSDAY,
   period: 'W',
-  me: { id: 'g', initial: 'G', target: 4, sports: ['Pilates', 'Yoga', 'Beat81'].map((name) => ({ id: name, name })), recurring: [{ id: 'r1', sportId: 'Pilates', sport: 'Pilates', weekday: 4, time: '18:30' }], now: done('G', mine), before: done('G', last, '2026-11-16') },
+  me: { id: 'g', initial: 'G', target: 4, recurring: [{ id: 'r1', sportId: 'Pilates', sport: 'Pilates', weekday: 4, time: '18:30' }], now: done('G', mine), before: done('G', last, '2026-11-16') },
   others: [{ id: 'e', initial: 'E', target: 4, now: done('E', theirs) }],
+  studios: SPORTS.map((name, index) => ({ id: name, name, count: 9 - 3 * index })),
   pool: [],
   ignored: [],
 });
-const pool = [['Beat81 Park', '2026-11-27', '07:00'], ['Reformer Mitte', '2026-11-24', '18:00'], ['Bouldering', '2026-11-25', '19:00']].map(([sport, date, time]) => ({ id: sport, sport, title: sport === 'Beat81 Park' ? 'Wellhub: Beat81 Park Workout' : sport, date, time, done: date <= THURSDAY, fromCalendar: true, ownerId: null, owner: null }));
+const pool = [['Beat81 Park', '2026-11-27', '07:00'], ['Reformer Mitte', '2026-11-24', '18:00'], ['Bouldering', '2026-11-25', '19:00']].map(([sport, date, time]) => ({ id: sport, sport, studioId: null, title: sport === 'Beat81 Park' ? 'Wellhub: Beat81 Park Workout' : sport, date, time, done: date <= THURSDAY, fromCalendar: true, ownerId: null, owner: null }));
 const eventList = {
   today: THURSDAY,
   togetherSoon: false,
@@ -182,6 +183,8 @@ const SCREENS = {
   '18': { path: '/exercise', fixtures: { 'GET /api/exercise': exercise(2, 3, 0) }, steps: [click('.tabs.compare .tab:nth-child(2)')] },
   '19': { path: '/exercise', steps: [click('.tabs.compare .tab:nth-child(3)')] },
   '20': { path: '/exercise', fixtures: { 'GET /api/exercise': exercise(4, 3) } },
+  '19b': { path: '/exercise', steps: [click('.tabs.compare .tab:nth-child(3)'), { wait: 300 }, { js: `(() => { const ball = document.querySelector('svg.horizon g[role="button"]'); ball.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); })()` }, { wait: 700 }] },
+  '32b': { path: '/settings', steps: [{ js: `[...document.querySelectorAll('button.row')].find((row) => row.textContent.includes('Studios')).click()` }, { wait: 300 }] },
   '21b': { path: '/exercise', steps: [click('svg.horizon g[role="button"]:nth-of-type(2)')] },
   '21c': { path: '/exercise', fixtures: { 'GET /api/exercise': { ...exercise(2, 3), pool } }, steps: [{ wait: 1200 }, click('.pool-ball')] },
   '21': { path: '/exercise', fixtures: { 'GET /api/exercise': exercise(2, 2) }, steps: [click('svg.horizon g[role="button"]')] },

@@ -146,8 +146,8 @@ export function calendar(scope: HomeScope, range: { from?: string; to?: string }
       )
       .map((workout) => ({ ...workout, done: workout.done === 1 })),
     recurring: scope.all<CalendarData['recurring'][number]>(
-      `SELECT r.id, r.member_id AS memberId, m.initial, r.sport_id AS sportId, s.name AS sport, r.weekday, r.time
-       FROM recurring_sports r JOIN members m ON m.id = r.member_id JOIN sports s ON s.id = r.sport_id
+      `SELECT r.id, r.member_id AS memberId, m.initial, r.studio_id AS sportId, s.name AS sport, r.weekday, r.time
+       FROM recurring_sports r JOIN members m ON m.id = r.member_id JOIN studios s ON s.id = r.studio_id
        WHERE r.home_id = :home_id
        ORDER BY r.weekday, r.time`,
     ),

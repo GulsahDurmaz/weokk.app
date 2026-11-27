@@ -92,10 +92,15 @@ export interface MealPlan {
   foods: Food[];
 }
 
-/** A sport a person does. Sports are personal: each person creates their own. */
-export interface Sport {
+/**
+ * A studio: where workouts take place. Studios belong to the home and are detected from
+ * the calendar events; people rename and merge them. `count` is how many workouts the
+ * home has there.
+ */
+export interface Studio {
   id: string;
   name: string;
+  count: number;
 }
 
 /** A workout: a day, optionally a time, and what it was. No duration. */
@@ -103,8 +108,9 @@ export interface Workout {
   id: string;
   date: string;
   time: string | null;
-  /** The sport name found in the calendar event's title, otherwise the title. For counting. */
+  /** The studio's name. The Sports view groups by it. */
   sport: string;
+  studioId: string | null;
   /** What is shown: the calendar event's full title (the sport, for old hand-logged ones). */
   title: string;
   /** False while it is only booked (a later day). */
@@ -116,7 +122,7 @@ export interface Workout {
   owner: string | null;
 }
 
-/** "Every week I do this sport on this day." weekday: 1 = Monday. */
+/** "Every week I go to this studio on this day." sportId and sport are the studio's id and name. weekday: 1 = Monday. */
 export interface RecurringSport {
   id: string;
   sportId: string;
@@ -142,7 +148,6 @@ export interface ExerciseSummary {
     id: string;
     initial: string;
     target: number | null;
-    sports: Sport[];
     recurring: RecurringSport[];
     /** Done in this week, month or year, oldest first. */
     now: Workout[];
@@ -151,6 +156,8 @@ export interface ExerciseSummary {
   };
   /** Everyone else in the home, for the same period. */
   others: { id: string; initial: string; target: number | null; now: Workout[] }[];
+  /** The home's studios, busiest first. */
+  studios: Studio[];
   /** Workouts waiting to be given to someone, oldest first, of any day. The whole home sees them. */
   pool: Workout[];
   /**
@@ -270,8 +277,7 @@ export type LiveEvent =
         | 'meal.updated'
         | 'meal.eaten'
         | 'meal.removed'
-        | 'sport.created'
-        | 'sport.deleted'
+        | 'studio.updated'
         | 'workout.assigned'
         | 'recurring.created'
         | 'recurring.deleted'

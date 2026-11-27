@@ -8,7 +8,8 @@ import type { Updates } from '@weok/shared';
 import { buildApp } from '../src/app.ts';
 import type { Db } from '../src/db.ts';
 import { addEvent } from '../src/events.ts';
-import { addSport } from '../src/exercise.ts';
+import { } from '../src/exercise.ts';
+import { ensureStudio } from '../src/studios.ts';
 import { addItem, listItems, setItemState } from '../src/items.ts';
 import { BACKUPS_KEPT, createJobs, lastOccurrence } from '../src/jobs.ts';
 import { createBridge } from '../src/links.ts';
@@ -163,7 +164,6 @@ test('updates and nudges: the others\' activity is unread until seen; only a nud
   state.sent.length = 0;
 
   // E does things; ordinary additions never push.
-  await call(e.memberId, 'POST', '/api/sports', { name: 'Beat81' });
   await call(e.memberId, 'POST', '/api/items', { name: 'Tomatoes', kind: 'oneoff' });
   const tomorrow = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
   await call(e.memberId, 'POST', '/api/events', { title: 'Housewarming', date: tomorrow });
@@ -247,7 +247,7 @@ test('the latest occurrence of a daily or weekly time', () => {
 
 test('planning reminder: Sunday at the reminder time, only to those who still have planning to do', async () => {
   const { db, g, e, scope, sent, jobs } = jobSetup();
-  addSport(scope, e.memberId, 'Swim');
+  ensureStudio(scope, 'Swim');
   // E has next week planned; G has not.
   workout(db, g.homeId, e.memberId, 'Swim', '2026-12-08');
   workout(db, g.homeId, e.memberId, 'Swim', '2026-12-10');

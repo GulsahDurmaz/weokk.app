@@ -12,6 +12,8 @@ export interface Occurrence {
   time: string | null; // HH:MM, null for all-day events
   /** The app that created the event (X-APPLE-CREATOR-IDENTITY, a bundle id), if it says so. */
   creator: string | null;
+  /** LOCATION, if the event has one. */
+  location: string | null;
 }
 
 /**
@@ -86,7 +88,7 @@ export function parseIcs(text: string, options: { zone: string; from: string; to
     const when = inZone(start, zone);
     if (when.date > to || when.date < from) return;
     const creator = item.component.getFirstPropertyValue('x-apple-creator-identity');
-    found.push({ uid, title: item.summary || 'Untitled', ...when, creator: typeof creator === 'string' && creator ? creator : null });
+    found.push({ uid, title: item.summary || 'Untitled', ...when, creator: typeof creator === 'string' && creator ? creator : null, location: item.location || null });
   };
 
   for (const orphan of orphans) {

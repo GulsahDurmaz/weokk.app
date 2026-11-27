@@ -21,6 +21,7 @@ import type { Db } from './db.ts';
 import { HttpError } from './errors.ts';
 import { registerEventRoutes } from './events.ts';
 import { registerExerciseRoutes } from './exercise.ts';
+import { registerStudioRoutes } from './studios.ts';
 import { createFlowStore } from './flows.ts';
 import { homeInput } from './home.ts';
 import { createInvite, findValidInvite, inviteUrl } from './invites.ts';
@@ -355,6 +356,7 @@ export function registerRoutes(
   registerItemRoutes(app, db, auth, publish);
   registerMealRoutes(app, db, auth, publish);
   registerExerciseRoutes(app, db, auth, publish);
+  registerStudioRoutes(app, db, auth, publish);
   registerEventRoutes(app, db, auth, publish);
 
   const pusher = createPusher(db, extras.cipher, { privateKey: extras.vapidKey, subject: extras.vapidSubject, fetcher: extras.fetcher });

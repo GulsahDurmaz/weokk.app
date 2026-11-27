@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { FormEvent } from 'react';
-import type { ExerciseSummary, Sport } from '@weok/shared';
+import type { ExerciseSummary, Studio } from '@weok/shared';
 import { api } from './api.ts';
 import { Icon } from './icons.tsx';
 
@@ -32,45 +32,92 @@ export function IgnoredEditor(props: { ignored: ExerciseSummary['ignored']; onCh
 }
 
 /**
- * A person's own sports: the list, and a row to add one. Calendar events whose title
- * contains one of these names are workouts. Used in settings.
+ * One studio, to correct: a new name, or merge it into another studio. Both are
+ * remembered: events detected under the old name keep going to the right studio.
+ * Used from the studios list and from a studio's ball in the Sports view.
  */
-export function SportsEditor(props: { sports: Sport[]; onChanged: () => void }) {
-  const [name, setName] = useState('');
+export function StudioEditor(props: { studio: Studio; studios: Studio[]; onDone: () => void }) {
+  const { studio } = props;
+  const [name, setName] = useState(studio.name);
+  const [note, setNote] = useState('');
+  const others = props.studios.filter((other) => other.id !== studio.id);
 
-  async function add(event: FormEvent) {
+  const run = async (request: Promise<unknown>) => {
+    try {
+      await request;
+      props.onDone();
+    } catch {
+      setNote('That did not work.');
+    }
+  };
+  function rename(event: FormEvent) {
     event.preventDefault();
     const trimmed = name.trim();
-    if (!trimmed) return;
-    setName('');
-    await api.addSport(trimmed).catch(() => {});
-    props.onChanged();
-  }
-
-  async function remove(id: string) {
-    await api.deleteSport(id).catch(() => {});
-    props.onChanged();
+    if (!trimmed || trimmed === studio.name) return props.onDone();
+    void run(api.renameStudio(studio.id, trimmed));
   }
 
   return (
-    <div className="rows flush">
-      {props.sports.map((sport) => (
-        <div key={sport.id} className="row short">
-          <Icon name="exercise" />
-          <span className="grow">{sport.name}</span>
-          <button className="quiet" aria-label={`Remove ${sport.name}`} onClick={() => void remove(sport.id)}>
-            Remove
-          </button>
-        </div>
-      ))}
-      <form className="sheet-row" onSubmit={add}>
+    <>
+      <form className="sheet-row" onSubmit={rename}>
         <Icon name="exercise" size={20} />
-        <input aria-label="Sport" placeholder="Pilates, Yoga …" value={name} onChange={(event) => setName(event.target.value)} maxLength={24} enterKeyHint="done" />
-        <button className="ring small" aria-label="Add a sport">
-          <Icon name="plus" size={14} />
-        </button>
+        <input aria-label="Studio name" value={name} onChange={(event) => setName(event.target.value)} maxLength={60} enterKeyHint="done" />
+        <button className="quiet">Rename</button>
       </form>
-      <p className="hint">A calendar event with one of these names in its title is a workout.</p>
+      {others.length > 0 && (
+        <>
+          <p className="hint">Or it is the same place as:</p>
+          <div className="chips">
+            {others.map((other) => (
+              <button key={other.id} className="chip" aria-label={`Merge ${studio.name} into ${other.name}`} onClick={() => void run(api.mergeStudio(studio.id, other.id))}>
+                {other.name}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+      {studio.count === 0 && (
+        <button className="quiet not-a-workout" onClick={() => void run(api.deleteStudio(studio.id))}>
+          Remove
+        </button>
+      )}
+      {note && <p className="hint">{note}</p>}
+    </>
+  );
+}
+
+/**
+ * The home's studios, as detected from the calendar, with how many workouts each has.
+ * Tap one to rename it or to merge it into another. Used in settings.
+ */
+export function StudiosEditor(props: { studios: Studio[]; onChanged: () => void }) {
+  const [editing, setEditing] = useState<string | null>(null);
+  const studio = props.studios.find((entry) => entry.id === editing);
+
+  if (studio) {
+    return (
+      <StudioEditor
+        key={studio.id}
+        studio={studio}
+        studios={props.studios}
+        onDone={() => {
+          setEditing(null);
+          props.onChanged();
+        }}
+      />
+    );
+  }
+  return (
+    <div className="rows flush">
+      {props.studios.map((entry) => (
+        <button key={entry.id} className="row short" aria-label={`${entry.name}: ${entry.count} workouts. Rename or merge`} onClick={() => setEditing(entry.id)}>
+          <Icon name="exercise" />
+          <span className="grow">{entry.name}</span>
+          <span className="value">{entry.count}</span>
+        </button>
+      ))}
+      {props.studios.length === 0 && <p className="hint">None yet. Studios are found in your sport calendar: link it under Calendars.</p>}
+      {props.studios.length > 0 && <p className="hint">Found in your calendar. Tap one to rename it or to merge it into another.</p>}
     </div>
   );
 }

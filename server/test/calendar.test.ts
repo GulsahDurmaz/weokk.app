@@ -4,7 +4,8 @@ import { homeState } from '@weok/shared';
 import type { CalendarData, EventList, ExerciseSummary } from '@weok/shared';
 import { buildApp } from '../src/app.ts';
 import { addEvent, calendar, deleteEvent, eventsInput, listEvents } from '../src/events.ts';
-import { addRecurring, addSport, deleteRecurring, exerciseInput, exerciseSummary } from '../src/exercise.ts';
+import { addRecurring, deleteRecurring, exerciseInput, exerciseSummary } from '../src/exercise.ts';
+import { ensureStudio } from '../src/studios.ts';
 import { homeInput } from '../src/home.ts';
 import { homeScope } from '../src/scope.ts';
 import { as, freshDb, join, newHome, ORIGIN, workout } from './helpers.ts';
@@ -84,15 +85,15 @@ test('a later day is booked; a booking counts as done from its own day on', () =
 
 test('the shared calendar shows everyone\'s workouts and repeating sports', () => {
   const { db, g, e, scope } = couple();
-  const pilates = addSport(scope, g.memberId, 'Pilates');
-  const beat = addSport(scope, e.memberId, 'Beat81');
+  const pilates = ensureStudio(scope, 'Pilates').id;
+  const beat = ensureStudio(scope, 'Beat81').id;
   workout(db, g.homeId, g.memberId, 'Pilates', '2026-11-30');
   workout(db, g.homeId, e.memberId, 'Beat81', '2026-12-04', '07:00');
   workout(db, g.homeId, null, 'Bouldering', '2026-12-05', '11:00'); // nobody's yet
   const thursdays = addRecurring(scope, g.memberId, { sportId: pilates, weekday: 4, time: '18:30' });
   addRecurring(scope, e.memberId, { sportId: beat, weekday: 5, time: '07:00' });
-  // A repeating sport can only be made from your own sport, and only removed by you.
-  assert.throws(() => addRecurring(scope, e.memberId, { sportId: pilates, weekday: 1 }), /No such sport/);
+  // A repeating slot needs one of the home's studios, and is only removed by its owner.
+  assert.throws(() => addRecurring(scope, e.memberId, { sportId: 'nothing', weekday: 1 }), /No such studio/);
   assert.equal(deleteRecurring(scope, e.memberId, thursdays), false);
   addEvent(scope, g.memberId, { title: 'Housewarming', date: '2026-12-05', time: '19:00' });
   addEvent(scope, g.memberId, { title: 'Next week', date: '2026-12-08' });
@@ -135,7 +136,8 @@ test('calendar and events API: shared inside a home, invisible outside; the spor
     app.inject({ method, url, headers: as(db, memberId), payload });
   const json = async <T>(memberId: string, url: string) => (await call(memberId, 'GET', url)).json<T>();
 
-  const sport = (await call(g.memberId, 'POST', '/api/sports', { name: 'Yoga' })).json<{ id: string }>().id;
+  const sport = ensureStudio(homeScope(db, g.homeId), 'Yoga').id;
+  const elsewhere = ensureStudio(homeScope(db, other.homeId), 'Yoga').id;
   const tomorrow = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
   workout(db, g.homeId, g.memberId, 'Yoga', tomorrow, '18:30');
   const recurring = (await call(g.memberId, 'POST', '/api/recurring', { sportId: sport, weekday: 4, time: '18:30' })).json<{ id: string }>().id;
@@ -150,12 +152,12 @@ test('calendar and events API: shared inside a home, invisible outside; the spor
   assert.deepEqual(shared.recurring.map((r) => [r.initial, r.sport]), [['G', 'Yoga']]);
   assert.deepEqual(shared.events.map((ev) => [ev.title, ev.together]), [['Dinner', true]]);
   assert.equal((await json<EventList>(e.memberId, '/api/events')).togetherSoon, true);
-  // But the list of sports and the repeating sports are not handed to the partner as theirs.
+  // But G's repeating slot is not handed to the partner as theirs.
   const partner = await json<ExerciseSummary>(e.memberId, '/api/exercise');
-  assert.deepEqual([partner.me.sports, partner.me.recurring, partner.me.now], [[], [], []]);
+  assert.deepEqual([partner.me.recurring, partner.me.now], [[], []]);
   // And the partner still cannot change G's things.
   assert.equal((await call(e.memberId, 'DELETE', `/api/recurring/${recurring}`)).statusCode, 404);
-  assert.equal((await call(e.memberId, 'POST', '/api/recurring', { sportId: sport, weekday: 1 })).statusCode, 404);
+  assert.equal((await call(e.memberId, 'POST', '/api/recurring', { sportId: elsewhere, weekday: 1 })).statusCode, 404); // another home's studio
 
   // Another home sees none of it and cannot remove the event.
   const outside = await json<CalendarData>(other.memberId, `/api/calendar${range}`);

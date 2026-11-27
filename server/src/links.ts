@@ -9,7 +9,7 @@ import type { CalendarLinks, LinkStatus } from '@weok/shared';
 import { randomToken, sha256 } from './crypto.ts';
 import type { Db } from './db.ts';
 import { HttpError } from './errors.ts';
-import { autoAssign, sportNames, workoutLabel } from './exercise.ts';
+import { autoAssign } from './exercise.ts';
 import { buildFeed, decodeIcs, parseIcs } from './ics.ts';
 import type { Occurrence } from './ics.ts';
 import type { Publish } from './live.ts';
@@ -17,6 +17,7 @@ import { homeScope } from './scope.ts';
 import type { HomeScope } from './scope.ts';
 import type { Cipher } from './secrets.ts';
 import type { Session } from './sessions.ts';
+import { detectStudio, studioFromTitle } from './studios.ts';
 import { addDays, localDate, parseWeekly, zonedTime } from './time.ts';
 
 /** How often a link is read: normally, and on Sunday evening when the week is planned. */
@@ -74,7 +75,7 @@ export function isDue(lastChecked: string | null, home: { weekday: number; minut
 }
 
 /**
- * Sport calendar: events that are workouts (see `workoutLabel`) become workouts of the
+ * Sport calendar: events that are workouts (see `detectStudio`) become workouts of the
  * home. A calendar cannot say whose booking it is, so new ones start in the pool and
  * `autoAssign` hands out those it is sure about. One event is one workout however many
  * people link the same calendar: whichever link saw it first keeps it. Events are told
@@ -83,15 +84,19 @@ export function isDue(lastChecked: string | null, home: { weekday: number; minut
  * are updated when the event changes and removed when it has vanished.
  */
 function syncSport(scope: HomeScope, linkId: string, found: Occurrence[], from: string, to: string): boolean {
-  const names = sportNames(scope);
-  const wanted = new Map<string, { title: string; label: string; date: string; time: string | null }>();
-  for (const occurrence of found) {
-    const label = workoutLabel(occurrence, names);
-    if (label) wanted.set(occurrence.uid, { title: occurrence.title, label, date: occurrence.date, time: occurrence.time });
+  // Events whose studio the booking app names come first: they may introduce a studio
+  // that another event of the same file is then recognised by.
+  const ordered = [...found].sort((a, b) => Number(studioFromTitle(b) !== null) - Number(studioFromTitle(a) !== null));
+  const wanted = new Map<string, { title: string; label: string; studio: string; date: string; time: string | null }>();
+  for (const occurrence of ordered) {
+    const detected = detectStudio(scope, occurrence);
+    if (detected) {
+      wanted.set(occurrence.uid, { title: occurrence.title, label: detected.studio.name, studio: detected.studio.id, date: occurrence.date, time: occurrence.time });
+    }
   }
 
-  const existing = scope.all<{ id: string; uid: string; link: string | null; title: string | null; label: string; date: string; time: string | null }>(
-    `SELECT id, external_uid AS uid, link_id AS link, title, label, date, time FROM workouts
+  const existing = scope.all<{ id: string; uid: string; link: string | null; title: string | null; label: string; studio: string | null; date: string; time: string | null }>(
+    `SELECT id, external_uid AS uid, link_id AS link, title, label, studio_id AS studio, date, time FROM workouts
      WHERE home_id = :home_id AND source = 'calendar' AND external_uid IS NOT NULL`,
   );
   let changed = false;
@@ -105,9 +110,12 @@ function syncSport(scope: HomeScope, linkId: string, found: Occurrence[], from: 
         scope.run('DELETE FROM workouts WHERE home_id = :home_id AND id = :id', { id: row.id });
         changed = true;
       }
-    } else if (row.link !== linkId || next.title !== row.title || next.label !== row.label || next.date !== row.date || next.time !== row.time) {
+    } else if (
+      row.link !== linkId || next.title !== row.title || next.label !== row.label || next.studio !== row.studio || next.date !== row.date || next.time !== row.time
+    ) {
       scope.run(
-        'UPDATE workouts SET link_id = :link, title = :title, label = :label, date = :date, time = :time WHERE home_id = :home_id AND id = :id',
+        `UPDATE workouts SET link_id = :link, title = :title, label = :label, studio_id = :studio, date = :date, time = :time
+         WHERE home_id = :home_id AND id = :id`,
         { id: row.id, link: linkId, ...next },
       );
       changed = true;
@@ -115,8 +123,8 @@ function syncSport(scope: HomeScope, linkId: string, found: Occurrence[], from: 
   }
   for (const [uid, next] of wanted) {
     scope.run(
-      `INSERT INTO workouts (id, home_id, member_id, label, title, date, time, source, external_uid, link_id)
-       VALUES (:id, :home_id, NULL, :label, :title, :date, :time, 'calendar', :uid, :link)`,
+      `INSERT INTO workouts (id, home_id, member_id, label, studio_id, title, date, time, source, external_uid, link_id)
+       VALUES (:id, :home_id, NULL, :label, :studio, :title, :date, :time, 'calendar', :uid, :link)`,
       { id: randomUUID(), uid, link: linkId, ...next },
     );
     changed = true;

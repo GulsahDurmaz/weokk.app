@@ -3,7 +3,7 @@
 // link address and no secret.
 import { SPORT_BOOKING_APPS } from '@weok/shared';
 import type { Db } from './db.ts';
-import { sportNames, titleKey, workoutLabel } from './exercise.ts';
+import { detectStudio, listStudios, titleKey } from './studios.ts';
 import { decodeIcs, parseIcs } from './ics.ts';
 import type { Occurrence } from './ics.ts';
 import { importWindow } from './links.ts';
@@ -32,7 +32,7 @@ export async function calendarDebug(db: Db, cipher: Cipher, fetcher: Fetcher = f
     const members = new Map(
       scope.all<{ id: string; initial: string }>('SELECT id, initial FROM members WHERE home_id = :home_id ORDER BY rowid').map((member) => [member.id, member.initial]),
     );
-    const names = sportNames(scope);
+    const studios = listStudios(scope);
     const { from, to } = importWindow(home.timezone, now);
     const ignoredTitles = new Set(scope.all<{ title: string }>('SELECT title FROM ignored_titles WHERE home_id = :home_id').map((entry) => entry.title));
     const learned = new Map(
@@ -40,7 +40,7 @@ export async function calendarDebug(db: Db, cipher: Cipher, fetcher: Fetcher = f
     );
 
     out.push(`Home of ${[...members.values()].join(' and ')} · ${home.timezone}`);
-    out.push(`  sports: ${names.length ? names.join(', ') : '(none: only events made by a booking app are workouts)'}`);
+    out.push(`  studios: ${studios.length ? studios.map((studio) => `${studio.name} (${studio.count})`).join(', ') : '(none yet: only events made by a booking app are workouts)'}`);
     out.push(`  booking apps: ${SPORT_BOOKING_APPS.join(', ')}`);
     out.push(`  import window: ${from} to ${to}`);
     out.push(`  "not a workout" titles: ${ignoredTitles.size}, learned titles: ${learned.size}`);
@@ -100,17 +100,17 @@ export async function calendarDebug(db: Db, cipher: Cipher, fetcher: Fetcher = f
           return row ? 'imported → event together' : 'not imported yet → event together at the next reading';
         }
 
-        const label = workoutLabel(event, names);
-        if (!label) {
+        const detected = detectStudio(scope, event, { create: false });
+        if (!detected) {
           const why = event.creator ? `creator ${event.creator} is not a booking app` : 'no creator app';
-          return `skipped: not detected as a workout (no sport name in the title; ${why})`;
+          return `skipped: not detected as a workout (no known studio in the title; ${why})`;
         }
         const key = titleKey(event.title);
         const row = scope.get<{ member: string | null; ignored: number; link: string | null }>(
           'SELECT member_id AS member, ignored, link_id AS link FROM workouts WHERE home_id = :home_id AND external_uid = :uid',
           { uid: event.uid },
         );
-        const sport = ` · sport: ${label}`;
+        const sport = ` · studio: ${detected.studio.name} (${detected.reason})`;
         if (!row) {
           if (ignoredTitles.has(key)) return `not imported yet: will be put aside, its exact title is on the "not a workout" list${sport}`;
           const owner = learned.get(key);

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { CSSProperties, PointerEvent } from 'react';
+import type { CSSProperties, FormEvent, PointerEvent } from 'react';
 import { JUMP_BASE_LIFT, JUMP_LIFT_PER_EXTRA } from '@weok/shared';
 import type { ExerciseSummary, StatsPeriod, Workout } from '@weok/shared';
 import { api } from './api.ts';
@@ -10,6 +10,7 @@ import { useForeground, useLive } from './live.ts';
 import { navigate } from './nav.ts';
 import type { Pose } from './scene.ts';
 import { Sheet } from './Sheet.tsx';
+import { StudioEditor } from './Sports.tsx';
 import { formatWhen, shortDate, WEEKDAYS, weekdayOf } from './time.ts';
 import { useLongPress } from './useLongPress.ts';
 
@@ -184,11 +185,36 @@ function WorkoutRow({ workout, dated, onHold }: { workout: Workout; dated: boole
   );
 }
 
+/** A studio that is not in the list yet: typed in. */
+function NewStudio({ onSubmit }: { onSubmit: (name: string) => void }) {
+  const [name, setName] = useState('');
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    if (name.trim()) onSubmit(name.trim());
+  };
+  return (
+    <form className="sheet-row" onSubmit={submit}>
+      <Icon name="exercise" size={20} />
+      <input aria-label="Another studio" placeholder="Another studio" value={name} onChange={(event) => setName(event.target.value)} maxLength={60} enterKeyHint="done" />
+      <button className="ring small" aria-label="Use this studio">
+        <Icon name="plus" size={14} />
+      </button>
+    </form>
+  );
+}
+
 type Compare = { kind: 'person'; id: string } | { kind: 'last' } | { kind: 'sports' };
 /** Something countable on the page: a ball, or the pool. A tap lists exactly these workouts. */
 type Counted = { title: string; workouts: Workout[]; dated: boolean };
 /** `list` names what is listed (a key of the page's lists); `back` is the list a sheet returns to. */
-type Open = { sheet: 'list'; list: string } | { sheet: 'assign'; workout: Workout; back: string } | null;
+type Open =
+  | { sheet: 'list'; list: string }
+  | { sheet: 'assign'; workout: Workout; back: string }
+  /** One workout's studio. */
+  | { sheet: 'place'; workout: Workout; back: string }
+  /** A studio itself: rename or merge. */
+  | { sheet: 'studio'; id: string }
+  | null;
 
 export function Exercise() {
   const [data, setData] = useState<ExerciseSummary | undefined>(undefined);
@@ -203,7 +229,7 @@ export function Exercise() {
   useEffect(() => void api.refreshCalendars().catch(() => {}), []);
   useForeground(() => void load());
   useLive((event) => {
-    if (event.type.startsWith('workout.') || event.type.startsWith('sport.') || event.type === 'member.updated' || event.type === 'calendar.synced') void load();
+    if (event.type.startsWith('workout.') || event.type.startsWith('studio.') || event.type === 'member.updated' || event.type === 'calendar.synced') void load();
   });
 
   if (!data) return <main className="screen page" />;
@@ -223,6 +249,7 @@ export function Exercise() {
   };
   const assign = (id: string, memberId: string) => void change(api.assignWorkout(id, memberId), id);
   const ignore = (id: string) => void change(api.ignoreWorkout(id), id);
+  const place = (id: string, to: { studioId: string } | { name: string }) => void change(api.setWorkoutStudio(id, to), '');
 
   // Everything that carries a number, by key. A ball's number is the length of its list.
   const lists: Record<string, Counted> = { pool: { title: 'Unassigned', workouts: pool, dated: true } };
@@ -235,21 +262,23 @@ export function Exercise() {
 
   let balls: BallSpec[];
   if (current.kind === 'sports') {
-    // One ball per sport of your own workouts in the period, the most frequent first.
+    // One ball per studio of your own workouts in the period, the most frequent first.
     const bySport = new Map<string, Workout[]>();
     for (const workout of me.now) {
-      const key = workout.sport.toLowerCase();
+      const key = workout.studioId ?? workout.sport.toLowerCase();
       bySport.set(key, [...(bySport.get(key) ?? []), workout]);
     }
     const top = [...bySport.values()].sort((a, b) => b.length - a.length || a[0]!.sport.localeCompare(b[0]!.sport)).slice(0, MAX_SPORTS);
     const sized = poses(top.map((workouts) => workouts.length));
     balls = top.map((workouts, index) => {
-      const name = workouts[0]!.sport;
+      const { sport: name, studioId } = workouts[0]!;
       return {
-        ...counted(`sport:${name.toLowerCase()}`, `${name} · ${THIS[shown]}`, workouts),
+        ...counted(`sport:${studioId ?? name.toLowerCase()}`, `${name} · ${THIS[shown]}`, workouts),
         pose: sized[index]!,
-        label: `${name}: ${workouts.length} ${THIS[shown].toLowerCase()} – tap to see them`,
+        label: `${name}: ${workouts.length} ${THIS[shown].toLowerCase()} – tap to see them, hold to rename or merge the studio`,
         caption: name,
+        // Holding a studio's ball corrects the studio itself.
+        onHold: studioId ? () => setOpen({ sheet: 'studio', id: studioId }) : undefined,
       };
     });
   } else if (other) {
@@ -347,6 +376,11 @@ export function Exercise() {
                 </button>
               ))}
           </div>
+          <button className="row short studio-row" onClick={() => setOpen({ sheet: 'place', workout: open.workout, back: open.back })}>
+            <Icon name="exercise" />
+            <span className="grow">Studio</span>
+            <span className="value">{open.workout.sport}</span>
+          </button>
           <button
             className="quiet not-a-workout"
             onClick={() => {
@@ -358,6 +392,50 @@ export function Exercise() {
           </button>
         </Sheet>
       )}
+      {open?.sheet === 'place' && (
+        <Sheet label="Which studio?" onClose={() => setOpen({ sheet: 'list', list: open.back })}>
+          <p className="sheet-title full">{open.workout.title}</p>
+          <p className="hint">Now at {open.workout.sport}. Choose another studio; every event with this title follows.</p>
+          <div className="chips">
+            {data.studios
+              .filter((studio) => studio.id !== open.workout.studioId)
+              .map((studio) => (
+                <button
+                  key={studio.id}
+                  className="chip"
+                  aria-label={`It was at ${studio.name}`}
+                  onClick={() => {
+                    setOpen({ sheet: 'list', list: open.back });
+                    place(open.workout.id, { studioId: studio.id });
+                  }}
+                >
+                  {studio.name}
+                </button>
+              ))}
+          </div>
+          <NewStudio
+            onSubmit={(name) => {
+              setOpen({ sheet: 'list', list: open.back });
+              place(open.workout.id, { name });
+            }}
+          />
+        </Sheet>
+      )}
+      {open?.sheet === 'studio' &&
+        (() => {
+          const studio = data.studios.find((entry) => entry.id === open.id);
+          if (!studio) return null;
+          const done = () => {
+            setOpen(null);
+            void load();
+          };
+          return (
+            <Sheet label={studio.name} onClose={() => setOpen(null)}>
+              <p className="sheet-title">{studio.name}</p>
+              <StudioEditor key={studio.id} studio={studio} studios={data.studios} onDone={done} />
+            </Sheet>
+          );
+        })()}
     </main>
   );
 }

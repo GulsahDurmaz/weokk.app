@@ -13,7 +13,7 @@ const DEFAULT_TARGET = 4;
 
 /**
  * Setup, opened from an invite link (designs 27–29):
- * 1 you and your home, then the passkey and the recovery code, 2 sports and weekly
+ * 1 you and your home, then the passkey and the recovery code, 2 weekly
  * target, 3 calendar links (design 29).
  */
 export function Invite({ onDone }: { onDone: () => void }) {
@@ -30,22 +30,8 @@ export function Invite({ onDone }: { onDone: () => void }) {
   const [recoveryCode, setRecoveryCode] = useState('');
   const link = useInviteLink();
   const [exercise, setExercise] = useState<ExerciseSummary | undefined>(undefined);
-  const [sport, setSport] = useState('');
   const loadExercise = () => void api.exercise().then(setExercise, () => {});
-  const sports = exercise?.me.sports ?? [];
-
-  async function addSport(event: FormEvent) {
-    event.preventDefault();
-    const name = sport.trim();
-    if (!name) return;
-    setSport('');
-    try {
-      await api.addSport(name);
-      loadExercise();
-    } catch (caught) {
-      setError(errorMessage(caught));
-    }
-  }
+  const sports = exercise?.studios ?? [];
 
   useEffect(() => {
     api.checkInvite(token).then(
@@ -108,23 +94,6 @@ export function Invite({ onDone }: { onDone: () => void }) {
   if (step === 'target') {
     return (
       <main className="screen">
-        <span className="label">Your sports</span>
-        {sports.length > 0 && (
-          <div className="item-grid">
-            {sports.map((entry) => (
-              <span key={entry.id} className="item">
-                <span className="item-circle filled" />
-                <span className="item-name">{entry.name}</span>
-              </span>
-            ))}
-          </div>
-        )}
-        <form className="sheet-row setup-sport" onSubmit={addSport}>
-          <input aria-label="Sport" placeholder="Pilates, Yoga …" value={sport} onChange={(event) => setSport(event.target.value)} maxLength={24} />
-          <button className="ring" aria-label="Add a sport">
-            <Icon name="plus" size={18} />
-          </button>
-        </form>
         <span className="label">Days a week</span>
         <div className="stepper-row">
           <span className="dot small">{initial}</span>

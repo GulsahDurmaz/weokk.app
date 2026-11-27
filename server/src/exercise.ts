@@ -1,14 +1,15 @@
 import { randomUUID } from 'node:crypto';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
-import { SPORT_BOOKING_APPS, SUNDAY } from '@weok/shared';
-import type { ExerciseSummary, HomeInput, RecurringSport, Sport, StatsPeriod, Workout } from '@weok/shared';
+import { SUNDAY } from '@weok/shared';
+import type { ExerciseSummary, HomeInput, RecurringSport, StatsPeriod, Workout } from '@weok/shared';
 import type { Db } from './db.ts';
 import { HttpError } from './errors.ts';
 import type { Publish } from './live.ts';
 import { homeScope } from './scope.ts';
 import type { HomeScope } from './scope.ts';
 import type { Session } from './sessions.ts';
+import { listStudios, titleKey } from './studios.ts';
 import { addDays, localDate, weekStartDate, zonedTime } from './time.ts';
 
 export const timeZone = (scope: HomeScope) =>
@@ -47,7 +48,7 @@ export function periodStarts(period: StatsPeriod, zone: string, now: Date): { st
 
 /**
  * What the exercise page shows to one person, for this week, month or year: their own
- * sports and repeating sports; for themselves and everyone else in the home the done
+ * repeating slots; the home's studios; for themselves and everyone else in the home the done
  * workouts of the period (each ball is the length of such a list); and the pool.
  *
  * A workout is in a person's list only if it is theirs (`member_id` is that person).
@@ -60,7 +61,7 @@ export function exerciseSummary(scope: HomeScope, memberId: string, period: Stat
   const list = (where: string, params: Record<string, unknown> = {}) =>
     scope
       .all<Omit<Workout, 'done' | 'fromCalendar'> & { done: number; fromCalendar: number }>(
-        `SELECT w.id, w.date, w.time, w.label AS sport, coalesce(w.title, w.label) AS title, ${DONE} AS done,
+        `SELECT w.id, w.date, w.time, w.label AS sport, w.studio_id AS studioId, coalesce(w.title, w.label) AS title, ${DONE} AS done,
                 w.source = 'calendar' AS fromCalendar, w.member_id AS ownerId, m.initial AS owner
          FROM workouts w LEFT JOIN members m ON m.id = w.member_id
          WHERE w.home_id = :home_id AND w.ignored = 0 AND ${where}
@@ -82,13 +83,9 @@ export function exerciseSummary(scope: HomeScope, memberId: string, period: Stat
     period,
     me: {
       ...me,
-      sports: scope.all<Sport>(
-        'SELECT id, name FROM sports WHERE home_id = :home_id AND member_id = :member ORDER BY rowid',
-        { member: memberId },
-      ),
       recurring: scope.all<RecurringSport>(
-        `SELECT r.id, r.sport_id AS sportId, s.name AS sport, r.weekday, r.time
-         FROM recurring_sports r JOIN sports s ON s.id = r.sport_id
+        `SELECT r.id, r.studio_id AS sportId, s.name AS sport, r.weekday, r.time
+         FROM recurring_sports r JOIN studios s ON s.id = r.studio_id
          WHERE r.home_id = :home_id AND r.member_id = :member
          ORDER BY r.weekday, r.time`,
         { member: memberId },
@@ -97,6 +94,7 @@ export function exerciseSummary(scope: HomeScope, memberId: string, period: Stat
       before: done(memberId, before, start),
     },
     others: members.filter((member) => member.id !== memberId).map((member) => ({ ...member, now: done(member.id, start) })),
+    studios: listStudios(scope),
     pool: list('w.member_id IS NULL'),
     ignored: scope.all<{ id: string; sport: string; count: number }>(
       `SELECT min(id) AS id, min(coalesce(title, label)) AS sport, count(*) AS count FROM workouts
@@ -105,76 +103,6 @@ export function exerciseSummary(scope: HomeScope, memberId: string, period: Stat
     ),
   };
 }
-
-function ownSport(scope: HomeScope, memberId: string, sportId: string): void {
-  const sport = scope.get('SELECT 1 FROM sports WHERE home_id = :home_id AND member_id = :member AND id = :id', {
-    member: memberId,
-    id: sportId,
-  });
-  if (!sport) throw new HttpError(404, 'No such sport');
-}
-
-/**
- * Which calendar events are workouts depends on the home's sport names, so after a change
- * every sport calendar is read again in full (no conditional request) at its next turn.
- */
-function rereadSportCalendars(scope: HomeScope): void {
-  scope.run("UPDATE calendar_links SET etag = NULL, last_modified = NULL WHERE home_id = :home_id AND kind = 'sport'");
-}
-
-/** A person's own sport. The same name twice returns the existing one. */
-export function addSport(scope: HomeScope, memberId: string, name: string): string {
-  const existing = scope.get<{ id: string }>(
-    'SELECT id FROM sports WHERE home_id = :home_id AND member_id = :member AND lower(name) = lower(:name)',
-    { member: memberId, name },
-  );
-  if (existing) return existing.id;
-  const id = randomUUID();
-  scope.run('INSERT INTO sports (id, home_id, member_id, name) VALUES (:id, :home_id, :member, :name)', {
-    id,
-    member: memberId,
-    name,
-  });
-  rereadSportCalendars(scope);
-  return id;
-}
-
-/** Only its owner can delete a sport. Workouts already found with its name are kept. */
-export function deleteSport(scope: HomeScope, memberId: string, id: string): boolean {
-  const deleted =
-    scope.run('DELETE FROM sports WHERE home_id = :home_id AND member_id = :member AND id = :id', {
-      member: memberId,
-      id,
-    }).changes === 1;
-  if (deleted) rereadSportCalendars(scope);
-  return deleted;
-}
-
-/** Every sport name anyone in the home has, longest first ("Hot yoga" before "Yoga"). */
-export function sportNames(scope: HomeScope): string[] {
-  return scope
-    .all<{ name: string }>('SELECT DISTINCT name FROM sports WHERE home_id = :home_id')
-    .map((sport) => sport.name)
-    .sort((a, b) => b.length - a.length);
-}
-
-/**
- * Decides whether a calendar event is a workout, and what its ball is called. It is one
- * when a sports booking app created it, or when its title contains one of the home's
- * sport names. The label is the sport name found in the title, otherwise the title.
- */
-export function workoutLabel(event: { title: string; creator: string | null }, names: string[]): string | null {
-  const title = event.title.toLowerCase();
-  const sport = names.find((name) => title.includes(name.toLowerCase()));
-  if (sport) return sport;
-  return event.creator !== null && SPORT_BOOKING_APPS.includes(event.creator) ? event.title : null;
-}
-
-/**
- * How a title is compared: exactly, but ignoring case. Done here and not with SQLite's
- * lower(), which only knows ASCII: "KÖRPER" and "körper" must be the same title.
- */
-export const titleKey = (title: string) => title.normalize('NFC').toLowerCase();
 
 /**
  * Gives pool workouts to a person where that is certain, and leaves the rest in the pool:
@@ -299,16 +227,16 @@ export function ignoreWorkout(scope: HomeScope, id: string): boolean {
   return true;
 }
 
-/** "Every week I do this sport on this day": an expectation the calendar checks bookings against. */
+/** "Every week I go to this studio on this day": an expectation the calendar checks bookings against. */
 export function addRecurring(
   scope: HomeScope,
   memberId: string,
   input: { sportId: string; weekday: number; time?: string | null },
 ): string {
-  ownSport(scope, memberId, input.sportId);
+  if (!scope.get('SELECT 1 FROM studios WHERE home_id = :home_id AND id = :id', { id: input.sportId })) throw new HttpError(404, 'No such studio');
   const id = randomUUID();
   scope.run(
-    `INSERT INTO recurring_sports (id, home_id, member_id, sport_id, weekday, time)
+    `INSERT INTO recurring_sports (id, home_id, member_id, studio_id, weekday, time)
      VALUES (:id, :home_id, :member, :sport, :weekday, :time)`,
     { id, member: memberId, sport: input.sportId, weekday: input.weekday, time: input.time ?? null },
   );
@@ -346,10 +274,10 @@ export function poolProgress(scope: HomeScope, weekStart: string, today: string)
   )!;
 }
 
-/** The exercise part of the home screen input; null while nobody has a sport or a workout. */
+/** The exercise part of the home screen input; null while the home has no studio and no workout. */
 export function exerciseInput(scope: HomeScope, date = new Date()): HomeInput['exercise'] {
   const any = scope.get<{ n: number }>(
-    `SELECT (SELECT count(*) FROM sports WHERE home_id = :home_id)
+    `SELECT (SELECT count(*) FROM studios WHERE home_id = :home_id)
           + (SELECT count(*) FROM workouts WHERE home_id = :home_id AND ignored = 0) AS n`,
   );
   if (!any || any.n === 0) return null;
@@ -378,22 +306,6 @@ export function registerExerciseRoutes(
     const { session, scope } = context(req);
     const { period } = z.object({ period: z.enum(['W', 'M', 'Y']).default('W') }).parse(req.query);
     return exerciseSummary(scope, session.memberId, period);
-  });
-
-  app.post('/api/sports', (req) => {
-    const { session, scope } = context(req);
-    const { name } = z.object({ name: z.string().trim().min(1).max(24) }).parse(req.body);
-    const id = addSport(scope, session.memberId, name);
-    publish(session.homeId, 'sport.created', id);
-    return { id };
-  });
-
-  app.delete('/api/sports/:id', (req) => {
-    const { session, scope } = context(req);
-    const { id } = idSchema.parse(req.params);
-    if (!deleteSport(scope, session.memberId, id)) throw new HttpError(404, 'No such sport');
-    publish(session.homeId, 'sport.deleted', id);
-    return { ok: true };
   });
 
   // Workouts are never created or removed here: they come from the calendars. The one

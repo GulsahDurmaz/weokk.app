@@ -1,15 +1,15 @@
 import { useState } from 'react';
 import type { FormEvent } from 'react';
-import type { RecurringSport, Sport } from '@weok/shared';
+import type { RecurringSport, Studio } from '@weok/shared';
 import { api } from './api.ts';
 import { Icon } from './icons.tsx';
 import { WEEKDAYS } from './time.ts';
 
 /**
- * A person's repeating sports ("every week": designs 28 and 32): the list, and a row to
- * add one from their own sports. Used in setup and in settings.
+ * A person's repeating slots ("every week": designs 28 and 32): the list, and a row to
+ * add one at one of the home's studios. Used in setup and in settings.
  */
-export function RecurringEditor(props: { sports: Sport[]; recurring: RecurringSport[]; onChanged: () => void }) {
+export function RecurringEditor(props: { sports: Studio[]; recurring: RecurringSport[]; onChanged: () => void }) {
   const [sportId, setSportId] = useState('');
   const [weekday, setWeekday] = useState(1);
   const [time, setTime] = useState('');
@@ -42,10 +42,10 @@ export function RecurringEditor(props: { sports: Sport[]; recurring: RecurringSp
         </div>
       ))}
       {props.sports.length === 0 ? (
-        <p className="hint">Create a sport first; then it can repeat every week.</p>
+        <p className="hint">Studios appear here once your sport calendar has been read; then one can repeat every week.</p>
       ) : (
         <form className="row short repeat-add" onSubmit={add}>
-          <select className="value" aria-label="Sport" value={chosen} onChange={(event) => setSportId(event.target.value)}>
+          <select className="value" aria-label="Studio" value={chosen} onChange={(event) => setSportId(event.target.value)}>
             {props.sports.map((sport) => (
               <option key={sport.id} value={sport.id}>
                 {sport.name}

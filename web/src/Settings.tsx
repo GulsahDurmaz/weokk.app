@@ -9,7 +9,7 @@ import { pushState, turnOff, turnOn } from './push.ts';
 import type { PushState } from './push.ts';
 import { RecurringEditor } from './Recurring.tsx';
 import { Sheet } from './Sheet.tsx';
-import { IgnoredEditor, SportsEditor } from './Sports.tsx';
+import { IgnoredEditor, StudiosEditor } from './Sports.tsx';
 import { parseWeeklyTime, WEEKDAYS } from './time.ts';
 
 const today = () => new Date().toISOString().slice(0, 10);
@@ -135,8 +135,8 @@ export function Settings(props: { me: Me; onChanged: () => void; onSignedOut: ()
         </div>
         <button className="row" onClick={() => setSporting(true)}>
           <Icon name="exercise" />
-          <span className="grow">Your sports</span>
-          <span className="value">{exercise?.me.sports.length ?? ''}</span>
+          <span className="grow">Studios</span>
+          <span className="value">{exercise?.studios.length ?? ''}</span>
         </button>
         <button className="row" onClick={() => setIgnoring(true)}>
           <span className="spacer" />
@@ -246,9 +246,9 @@ export function Settings(props: { me: Me; onChanged: () => void; onSignedOut: ()
       <InviteLink link={link} />
 
       {sporting && exercise && (
-        <Sheet label="Your sports" onClose={() => setSporting(false)}>
-          <p className="sheet-title">Your sports</p>
-          <SportsEditor sports={exercise.me.sports} onChanged={loadExercise} />
+        <Sheet label="Studios" onClose={() => setSporting(false)}>
+          <p className="sheet-title">Studios</p>
+          <StudiosEditor studios={exercise.studios} onChanged={loadExercise} />
         </Sheet>
       )}
 
@@ -262,7 +262,7 @@ export function Settings(props: { me: Me; onChanged: () => void; onSignedOut: ()
       {repeating && exercise && (
         <Sheet label="Repeating sports" onClose={() => setRepeating(false)}>
           <p className="sheet-title">Every week</p>
-          <RecurringEditor sports={exercise.me.sports} recurring={exercise.me.recurring} onChanged={loadExercise} />
+          <RecurringEditor sports={exercise.studios} recurring={exercise.me.recurring} onChanged={loadExercise} />
         </Sheet>
       )}
 

@@ -123,9 +123,14 @@ export const api = {
   exercise: (period: StatsPeriod = 'W') => request<ExerciseSummary>('GET', `/api/exercise?period=${period}`),
 
 
-  addSport: (name: string) => request<{ id: string }>('POST', '/api/sports', { name }),
+  /** Renames a studio; a name another studio has merges the two. */
+  renameStudio: (id: string, name: string) => request<{ id: string }>('PATCH', `/api/studios/${id}`, { name }),
+  mergeStudio: (id: string, into: string) => request<{ id: string }>('POST', `/api/studios/${id}/merge`, { into }),
+  /** Only a studio without workouts can be removed. */
+  deleteStudio: (id: string) => request('DELETE', `/api/studios/${id}`),
+  /** Changes one workout's studio, to an existing studio or to a name. Remembered for its title. */
+  setWorkoutStudio: (id: string, to: { studioId: string } | { name: string }) => request('POST', `/api/workouts/${id}/studio`, to),
 
-  deleteSport: (id: string) => request('DELETE', `/api/sports/${id}`),
 
   /** Says whose a calendar workout is; null puts it back into the pool. */
   assignWorkout: (id: string, memberId: string | null) => request('POST', `/api/workouts/${id}/assign`, { memberId }),
