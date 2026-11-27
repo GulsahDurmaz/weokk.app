@@ -5,7 +5,7 @@ Put this folder in the repo as `docs/design/`. It holds everything decided in de
 - `system-design.md` – architecture, data model, API, jobs, home screen physics, security, decisions.
 - `screens/` – the final screen designs, numbered in reading order (see the index below).
 - `brand/weok-logo.svg` – final logo (expressive: red dot sinks into a short line, soft reflection below). Use at large sizes.
-- `brand/weok-logo-flat.svg` – flat logo (no line, no reflection). Use for small sizes, the app icon and the header.
+- `brand/weok-logo-flat.svg` – flat logo (no line, no reflection). Use for small sizes and the header. The app icon is not the wordmark: it is a single ink dot on the cream square, static, without a badge.
 
 Both logos are outlined paths: no font needs to be loaded.
 

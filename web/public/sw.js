@@ -2,8 +2,8 @@
 //   1. App shell cache: pages are network-first (falling back to the cached shell when
 //      offline), other same-origin GETs are cache-first. API calls are never cached.
 //   2. Web Push: shows the notifications the server sends and opens the app when one is tapped.
-const CACHE = 'weok-v5';
-const SHELL = ['/', '/manifest.webmanifest', '/favicon.svg', '/logo.svg', '/icon-180.png', '/icon-192.png'];
+const CACHE = 'weok-v6';
+const SHELL = ['/', '/manifest.webmanifest', '/favicon.svg', '/logo.svg', '/icon-dot-180.png', '/icon-dot-192.png'];
 // On localhost (development) nothing is cached, so the dev server is never served stale;
 // the worker is still registered there so that push can be tried in desktop Chrome.
 const LOCAL = self.location.hostname === 'localhost' || self.location.hostname === '127.0.0.1';
@@ -69,7 +69,7 @@ self.addEventListener('push', (event) => {
     self.registration.showNotification(message.title, {
       body: message.body,
       tag: message.tag,
-      icon: '/icon-192.png',
+      icon: '/icon-dot-192.png',
       badge: '/favicon-48.png',
       data: { url: message.url || '/' },
     }),

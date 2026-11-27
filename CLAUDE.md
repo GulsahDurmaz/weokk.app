@@ -55,7 +55,7 @@ Work on one milestone at a time, only when asked. Commit to git at the end of ev
 - `npm run vapid-key` — CLI: prints a new key for Web Push
 - `npm run calendar-debug` — CLI: reads every linked calendar like the sync and prints, per event, what the sync makes of it and why (no links or secrets in the output). The first thing to run when a workout "is missing"
 - `npm run build` — production build of `web/` into `web/dist`
-- `npm run icons` — regenerate the logo and app icons in `web/public` from the brand SVG
+- `npm run icons` — regenerate the logo, the app icons (an ink dot on cream) and the favicon fallbacks in `web/public`
 
 ## Deploy
 
@@ -155,4 +155,4 @@ Work on one milestone at a time, only when asked. Commit to git at the end of ev
 - **Header:** the gear (top left) opens settings; a swipe in from the left edge opens the calendar (`web/src/gestures.ts`, tested in `web/test/home.test.ts`); no swipe opens settings. The calendar page mirrors it: a swipe in from its right edge returns home (`calendarSwipeTarget`; the page follows the finger), while swipes starting elsewhere keep their meaning (the M view changes the month). The partner's initial (top right) is always visible and opens the updates card: filled while something is unread, outlined otherwise.
 - **Navigation:** `navigate(path)` goes one step in; a back button calls `goBack(parent)` (`web/src/nav.ts`), which steps back through the history so that no stale entry stays behind for the phone's own back swipe. Never implement a back button with `navigate`.
 - **IDs** are UUIDs in every table: TEXT primary keys from `crypto.randomUUID()`. Never rely on id order; use `rowid` or `created_at` for "oldest first".
-- **Brand assets:** `npm run icons` regenerates `web/public/logo.svg` and the app icons (`icon-*.png`) from `docs/design/weok-design/brand/weok-logo-flat.svg`, and the `favicon-*.png` fallbacks from `web/public/favicon.svg` (a single ink circle, transparent background — the browser tab icon). The logo is for the header and the app icon only.
+- **Brand assets:** `npm run icons` copies `web/public/logo.svg` from `docs/design/weok-design/brand/weok-logo-flat.svg`, draws the app icons (`icon-dot-*.png`: a single ink dot on a cream square; no app badge, no `navigator.setAppBadge`). When the icon changes, give the files new names and update `index.html`, the manifest and `sw.js`: iOS reuses a cached icon by its address, and the `favicon-*.png` fallbacks from `web/public/favicon.svg` (a single ink circle, transparent background — the browser tab icon). The logo is for the header only.
