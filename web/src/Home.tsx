@@ -87,7 +87,7 @@ export function Home({ me }: { me: Me }) {
           })}
         />
       )}
-      <button className="today" aria-label="Open calendar. Hold for settings" {...date}>
+      <button className="home-date" aria-label="Open calendar. Hold for settings" {...date}>
         {new Date().getDate()}
       </button>
       {/* The partner's initial is always there and opens the updates card (and its nudges).

@@ -61,7 +61,8 @@ button:disabled {
   display: block;
 }
 
-.today {
+/* The date on the home screen. (Not ".today": the calendar uses that for today's cell.) */
+.home-date {
   position: absolute;
   left: 16px;
   top: var(--top);
