@@ -77,6 +77,10 @@ export function Home({ me }: { me: Me }) {
       {circles && (
         <Horizon
           lineAt={LINE_AT}
+          // The circles never shrink: when they are wider than the screen the row scrolls,
+          // and it opens on the first circle that needs attention, if there is one.
+          scroll
+          reveal={circles.find((circle) => circle.state === 'sinking')?.section}
           balls={circles.map((circle) => {
             const page = PAGE[circle.section];
             return {

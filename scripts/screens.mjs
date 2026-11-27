@@ -153,6 +153,8 @@ const type = (text) => ({ type: text });
 /** Screen number → where to go, what to change, what to do before the picture. */
 const SCREENS = {
   '01': home('01'),
+  '05b': { path: '/', fixtures: { 'GET /api/home': { circles: [{ section: 'meals', size: 1, state: 'pressing', lift: 0 }, { section: 'shopping', size: 1, state: 'pressing', lift: 0 }, { section: 'exercise', size: 1, state: 'jumping', lift: 90 }, { section: 'events', size: 0, state: 'sinking', lift: 0 }] } }, steps: [{ wait: 2600 }] },
+  '05c': { path: '/', fixtures: { 'GET /api/home': { circles: [{ section: 'meals', size: 1, state: 'pressing', lift: 0 }, { section: 'shopping', size: 1, state: 'pressing', lift: 0 }, { section: 'exercise', size: 1, state: 'jumping', lift: 90 }, { section: 'events', size: 0.7, state: 'normal', lift: 0 }] } }, steps: [{ wait: 2600 }] },
   '02': { ...home('02'), fixtures: { 'GET /api/home': { circles: scenario('02') }, 'GET /api/me': { ...me, members: [me.members[0]] } } },
   '03': { ...home('03'), date: '2026-11-29' },
   '04': home('04'),

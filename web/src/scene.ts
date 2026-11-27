@@ -18,7 +18,7 @@ const SINKING_RADIUS = 30;
 const RADIUS_PER_EXTRA = 4;
 const MAX_EXTRA_RADIUS = 16;
 
-const GAP = 14;
+export const GAP = 14;
 // (How far below the line a sunk circle's centre sits is the SinkingBall's SINK_DROP_RATIO.)
 /** The line starts to dip under circles larger than this, by this much per pixel of radius. */
 const PRESS_FROM_RADIUS = 28;
@@ -83,7 +83,8 @@ const pressDepth = (r: number) => Math.max(0, (r - PRESS_FROM_RADIUS) * PRESS_PE
 
 /**
  * Lays the circles out on the horizon at `lineY`, centred in `width` with a fixed gap.
- * A growing circle pushes the others aside (off the edges if need be), never shrinks them.
+ * A growing circle pushes the others aside and never shrinks them. When they are wider
+ * than the screen, `Horizon` makes the row a strip that scrolls (it passes a wider `width`).
  * A ball with lift bounces exactly once: it leaves the line, lands, the line gives way
  * under it and springs back, and then it rests. `since` says for each ball how many ms
  * ago its bounce began. `calm` is Reduce Motion: no bounce at all.

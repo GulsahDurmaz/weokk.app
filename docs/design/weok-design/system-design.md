@@ -183,7 +183,7 @@ Output per circle: `size` (0–1), `state` (`empty` / `sinking` / `normal` / `pr
 - **Empty:** if a section has no data at all (day one), the circle waits as an empty ring.
 - **Press depth:** `depth = max(0, (r − 28) × 0.38)` pixels; a jumping circle sinks an extra `0.32 × lift` on landing.
 - **Sinking:** the circle turns red and its centre drops 6 px below the line, with a blurred reflection underneath.
-- **Layout:** the four circles are centred with 14 px between them; if the total width exceeds the screen, the outer ones run half off the edge.
+- **Layout:** the four circles stand in a fixed order (Meals, Shopping, Exercise, Date night), centred with 14 px between them, and never shrink to fit. When they fit the screen there is no scrolling. When they do not (shopping overflowing, exercise above target, a date night close), the row becomes a strip that scrolls sideways, like the Sports view: the circles, the horizon line and its dips move together, with the browser's own scrolling, gentle snapping at each circle and no scrollbar, and the gap is chosen so that a sliver of the next circle shows at the right edge. On opening, the strip stands so that the first red, sinking circle is fully visible; with none it starts at the left. Tapping a circle opens its section as before, and the exercise circle's one bounce plays as before.
 - **Reduce Motion:** when on, jumping stops and the ball stays still in the air; growing and sinking transitions stay soft.
 - Thresholds (3 meals, 15 items, 2 hours before shopping, the date night sizes) live as constants in a single file (`shared/src/constants.ts`), ready to move into home settings.
 
