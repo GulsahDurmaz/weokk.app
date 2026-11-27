@@ -38,7 +38,7 @@ const staple = (name, home, forMeal = false) => item(name, home ? 'home' : 'need
 const food = (name, favorite, ingredients = [], recipeNote = '') => ({ id: name, name, favorite, ingredients, recipeNote });
 const meal = (name, portionsLeft, portionsTotal) => ({ id: `meal-${name}`, foodId: name, name, portionsLeft, portionsTotal });
 const event = (title, date, time = null, note = '', together = false) => ({ id: title, title, date, time, note, together, fromCalendar: false });
-const workout = (initial, date, sport, time, done) => ({ id: `${initial}${date}${sport}`, memberId: initial.toLowerCase(), initial, date, time, sport, done });
+const workout = (initial, date, sport, time, done) => ({ id: `${initial}${date}${sport}`, memberId: initial.toLowerCase(), initial, date, time, sport, title: sport, done });
 
 const me = {
   member: { id: 'g', initial: 'G', role: 'owner', isSystemAdmin: false, birthday: '1993-07-08', weeklyTarget: 4 },
@@ -88,8 +88,8 @@ const exercise = (mine, theirs, last = 0) => ({
   pool: [],
   ignored: [],
 });
-const pool = [['Reformer Mitte', '2026-11-24', '18:00'], ['Bouldering', '2026-11-25', '19:00'], ['Beat81 Park', '2026-11-27', '07:00']].map(([sport, date, time]) => ({ id: sport, sport, date, time }));
-const week = [['2026-11-23', 'Pilates', null, true], ['2026-11-25', 'Yoga', null, true], ['2026-11-27', 'Beat81', '07:00', false]].map(([date, sport, time, done]) => ({ id: date, date, time, sport, done, fromCalendar: true }));
+const pool = [['Beat81 Park', '2026-11-27', '07:00'], ['Reformer Mitte', '2026-11-24', '18:00'], ['Bouldering', '2026-11-25', '19:00']].map(([sport, date, time]) => ({ id: sport, sport, title: sport === 'Beat81 Park' ? 'Wellhub: Beat81 Park Workout' : sport, date, time }));
+const week = [['2026-11-23', 'Pilates', null, true], ['2026-11-25', 'Yoga', null, true], ['2026-11-27', 'Beat81', '07:00', false]].map(([date, sport, time, done]) => ({ id: date, date, time, sport, title: `${sport} Mitte`, done, fromCalendar: true }));
 const stats = { sports: [['Pilates', 5], ['Beat81', 4], ['Yoga', 3]].map(([name, count]) => ({ name, count })) };
 const eventList = {
   today: THURSDAY,

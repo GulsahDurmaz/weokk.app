@@ -41,17 +41,17 @@ export function join(db: Db, home: { homeId: string; memberId: string }, initial
 }
 
 /**
- * Puts a workout into a home the way its sport calendar would have: the title is the
- * sport. Without a member it is in the pool.
+ * Puts a workout into a home the way its sport calendar would have. The event's title is
+ * the sport unless another one is given. Without a member it is in the pool.
  */
-export function workout(db: Db, homeId: string, memberId: string | null, sport: string, date: string, time: string | null = null): string {
+export function workout(db: Db, homeId: string, memberId: string | null, sport: string, date: string, time: string | null = null, title = sport): string {
   const id = randomUUID();
   db.prepare("INSERT INTO workouts (id, home_id, member_id, label, title, date, time, source) VALUES (?, ?, ?, ?, ?, ?, ?, 'calendar')").run(
     id,
     homeId,
     memberId,
     sport,
-    sport,
+    title,
     date,
     time,
   );

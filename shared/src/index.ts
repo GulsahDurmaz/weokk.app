@@ -103,8 +103,10 @@ export interface Workout {
   id: string;
   date: string;
   time: string | null;
-  /** The sport name found in the calendar event's title, otherwise the title. */
+  /** The sport name found in the calendar event's title, otherwise the title. For counting. */
   sport: string;
+  /** What is shown: the calendar event's full title (the sport, for old hand-logged ones). */
+  title: string;
   /** False while it is only booked (a later day). */
   done: boolean;
   /** Came from a calendar, so it can be given to someone else. */
@@ -115,6 +117,8 @@ export interface Workout {
 export interface PoolWorkout {
   id: string;
   sport: string;
+  /** The calendar event's full title: what tells two bookings of the same sport apart. */
+  title: string;
   date: string;
   time: string | null;
 }
@@ -203,7 +207,10 @@ export interface CalendarData {
     initial: string | null;
     date: string;
     time: string | null;
+    /** The matched sport name, for comparing with repeating sports. */
     sport: string;
+    /** The calendar event's full title: what is shown. */
+    title: string;
     done: boolean;
   }[];
   recurring: (RecurringSport & { memberId: string; initial: string })[];

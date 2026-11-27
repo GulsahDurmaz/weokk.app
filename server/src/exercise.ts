@@ -69,7 +69,7 @@ export function exerciseSummary(scope: HomeScope, memberId: string, now = new Da
       ),
       workouts: scope
         .all<Omit<Workout, 'done' | 'fromCalendar'> & { done: number; fromCalendar: number }>(
-          `SELECT w.id, w.date, w.time, w.label AS sport, ${DONE} AS done, w.source = 'calendar' AS fromCalendar
+          `SELECT w.id, w.date, w.time, w.label AS sport, coalesce(w.title, w.label) AS title, ${DONE} AS done, w.source = 'calendar' AS fromCalendar
            FROM workouts w
            WHERE w.home_id = :home_id AND w.member_id = :member AND w.date >= :start AND w.date < :end
            ORDER BY w.date, w.time, w.rowid`,
@@ -81,7 +81,7 @@ export function exerciseSummary(scope: HomeScope, memberId: string, now = new Da
       .filter((member) => member.id !== memberId)
       .map(({ id, initial, target, thisWeek: count }) => ({ id, initial, target, thisWeek: count })),
     pool: scope.all<PoolWorkout>(
-      `SELECT id, label AS sport, date, time FROM workouts
+      `SELECT id, label AS sport, coalesce(title, label) AS title, date, time FROM workouts
        WHERE home_id = :home_id AND member_id IS NULL AND ignored = 0 ORDER BY date, time IS NULL, time, rowid`,
     ),
     ignored: scope.all<{ id: string; sport: string; count: number }>(

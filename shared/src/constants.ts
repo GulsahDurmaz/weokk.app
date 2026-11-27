@@ -43,6 +43,12 @@ export const SPORT_BOOKING_APPS: readonly string[] = [
   'com.classpass.classpass',
 ];
 
+/**
+ * Calendars are imported from this many days before the home was created, and never
+ * from further back: the app is about the time since the home started using it.
+ */
+export const IMPORT_DAYS_BEFORE_HOME = 7;
+
 // Events
 /** Nothing together within this many days is "needs attention"; closer events are bigger. */
 export const EVENTS_HORIZON_DAYS = 14;

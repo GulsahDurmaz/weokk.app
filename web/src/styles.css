@@ -1043,6 +1043,16 @@ button.pool-ball.held {
   background: color-mix(in srgb, var(--ink) 12%, var(--cream));
 }
 
+.pool-caption.when {
+  margin-top: 2px;
+  opacity: 0.5;
+}
+
+/* A long event title in a sheet is shown in full. */
+.sheet-title.full {
+  overflow-wrap: anywhere;
+}
+
 .not-a-workout {
   margin-top: 22px;
 }

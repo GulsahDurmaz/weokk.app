@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import cron from 'node-cron';
 import { z } from 'zod';
-import { APP_NAME, SUNDAY } from '@weok/shared';
+import { APP_NAME, IMPORT_DAYS_BEFORE_HOME, SUNDAY } from '@weok/shared';
 import type { CalendarLinks, LinkStatus } from '@weok/shared';
 import { randomToken, sha256 } from './crypto.ts';
 import type { Db } from './db.ts';
@@ -19,8 +19,7 @@ import type { Cipher } from './secrets.ts';
 import type { Session } from './sessions.ts';
 import { addDays, localDate, parseWeekly, zonedTime } from './time.ts';
 
-/** Only events from this far back to this far ahead are kept. */
-const PAST_DAYS = 60;
+/** Events are imported up to this far ahead; how far back is `importFrom`. */
 const FUTURE_DAYS = 90;
 /** How often a link is read: normally, and on Sunday evening when the week is planned. */
 const POLL_MINUTES = 30;
@@ -161,6 +160,22 @@ function syncUs(scope: HomeScope, found: Occurrence[], from: string, to: string)
   return changed;
 }
 
+/**
+ * The first day a home imports from its calendars: a week before the home was created
+ * (in its own time zone). Nothing older is ever imported.
+ */
+export function importFrom(scope: HomeScope): string {
+  const home = scope.get<{ timezone: string; created: string }>('SELECT timezone, created_at AS created FROM homes WHERE id = :home_id')!;
+  return addDays(localDate(home.timezone, new Date(home.created)), -IMPORT_DAYS_BEFORE_HOME);
+}
+
+/** Removes what was imported from before that day (by an earlier, wider window). */
+function dropTooOld(scope: HomeScope, from: string): boolean {
+  const workouts = scope.run("DELETE FROM workouts WHERE home_id = :home_id AND source = 'calendar' AND date < :from", { from });
+  const events = scope.run("DELETE FROM events WHERE home_id = :home_id AND source = 'calendar' AND date < :from", { from });
+  return workouts.changes + events.changes > 0;
+}
+
 export interface Bridge {
   /** Reads one home's links (all of them when forced, otherwise only those that are due). */
   refreshHome(homeId: string, options?: { force?: boolean; now?: Date }): Promise<void>;
@@ -185,6 +200,9 @@ export function createBridge(
         now: now.toISOString(),
         ...params,
       });
+    // Learned and ignored titles are not touched by this: only the imported rows go.
+    const from = importFrom(scope);
+    const dropped = dropTooOld(scope, from);
     try {
       // Conditional request: an unchanged calendar answers 304 and costs nothing.
       const headers: Record<string, string> = { accept: 'text/calendar' };
@@ -197,15 +215,14 @@ export function createBridge(
       });
       if (response.status === 304) {
         mark('failures = 0, last_error = NULL', {});
-        return false;
+        return dropped;
       }
       if (!response.ok) throw new Error(`The calendar answered ${response.status}`);
       const text = await response.text();
       if (text.length > MAX_ICS_BYTES) throw new Error('The calendar is too large');
 
       const zone = scope.get<{ timezone: string }>('SELECT timezone FROM homes WHERE id = :home_id')?.timezone ?? 'UTC';
-      const today = localDate(zone, now);
-      const [from, to] = [addDays(today, -PAST_DAYS), addDays(today, FUTURE_DAYS)];
+      const to = addDays(localDate(zone, now), FUTURE_DAYS);
       const found = parseIcs(text, { zone, from, to });
       const changed = db.transaction(() =>
         link.kind === 'sport' ? syncSport(scope, link.id, found, from, to) : syncUs(scope, found, from, to),
@@ -214,12 +231,12 @@ export function createBridge(
         etag: response.headers.get('etag'),
         modified: response.headers.get('last-modified'),
       });
-      return changed;
+      return changed || dropped;
     } catch (error) {
       mark('failures = failures + 1, last_error = :error', { error: String((error as Error).message).slice(0, 200) });
       const failures = scope.get<{ failures: number }>('SELECT failures FROM calendar_links WHERE home_id = :home_id AND id = :id', { id: link.id });
       if (failures?.failures === 3) onRepeatedFailure();
-      return false;
+      return dropped;
     }
   }
 

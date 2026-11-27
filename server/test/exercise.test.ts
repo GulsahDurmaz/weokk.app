@@ -202,6 +202,47 @@ test('the pool: assigning teaches the title; the same title at the same time is 
   assert.equal(assignWorkout(scope, 'nothing', g.memberId), false);
 });
 
+test('the full title is shown and learned: two titles with the same sport go to different people', () => {
+  const { db, g, e, scope } = couple();
+  addSport(scope, g.memberId, 'Beat81');
+  const add = (title: string, date: string, time: string) => workout(db, g.homeId, null, 'Beat81', date, time, title);
+  const [hers, his] = [add('Beat81 Mitte', '2026-12-01', '07:00'), add('Wellhub: Beat81 Mitte', '2026-12-01', '18:00')];
+  // Both are "Beat81" for counting, but the pool shows the calendar's own titles.
+  assert.deepEqual(exerciseSummary(scope, g.memberId, MONDAY).pool.map((w) => [w.sport, w.title]), [
+    ['Beat81', 'Beat81 Mitte'],
+    ['Beat81', 'Wellhub: Beat81 Mitte'],
+  ]);
+  assignWorkout(scope, hers, g.memberId);
+  // Learning is by the exact full title: the Wellhub one is not G's because of "Beat81".
+  assert.deepEqual(exerciseSummary(scope, g.memberId, MONDAY).pool.map((w) => w.id), [his]);
+  assignWorkout(scope, his, e.memberId);
+
+  // From now on each title finds its person, also when both are at the same time.
+  add('Beat81 Mitte', '2026-12-03', '07:00');
+  add('Wellhub: Beat81 Mitte', '2026-12-03', '07:00');
+  add('wellhub: beat81 mitte', '2026-12-04', '18:00');
+  add('Beat81 Mitte', '2026-12-05', '09:00');
+  assert.equal(autoAssign(scope), true);
+  const week = (memberId: string) => exerciseSummary(scope, memberId, MONDAY).me.workouts.map((w) => [w.date, w.title, w.sport]);
+  assert.deepEqual(week(g.memberId), [
+    ['2026-12-01', 'Beat81 Mitte', 'Beat81'],
+    ['2026-12-03', 'Beat81 Mitte', 'Beat81'],
+    ['2026-12-05', 'Beat81 Mitte', 'Beat81'],
+  ]);
+  assert.deepEqual(week(e.memberId), [
+    ['2026-12-01', 'Wellhub: Beat81 Mitte', 'Beat81'],
+    ['2026-12-03', 'Wellhub: Beat81 Mitte', 'Beat81'],
+    ['2026-12-04', 'wellhub: beat81 mitte', 'Beat81'],
+  ]);
+  assert.deepEqual(exerciseSummary(scope, g.memberId, MONDAY).pool, []);
+  // The shared calendar shows the titles too; the Sports view counts by sport.
+  assert.deepEqual(calendar(scope, {}, MONDAY).workouts.slice(0, 2).map((w) => [w.initial, w.title, w.sport]), [
+    ['G', 'Beat81 Mitte', 'Beat81'],
+    ['E', 'Wellhub: Beat81 Mitte', 'Beat81'],
+  ]);
+  assert.deepEqual(sportStats(scope, e.memberId, 'W', SATURDAY), [{ name: 'Beat81', count: 3 }]);
+});
+
 test('not a workout: it leaves the pool and every count, with all of its title, and stays away', () => {
   const { g, scope, add } = couple();
   addSport(scope, g.memberId, 'Run');
@@ -264,7 +305,7 @@ test('exercise API: personal data stays personal, homes stay apart, nothing is l
   assert.equal((await call(g.memberId, 'DELETE', `/api/workouts/${waiting}`)).statusCode, 404);
 
   // Both see the pool; either may say whose it is.
-  assert.deepEqual((await summary(e.memberId)).pool, [{ id: waiting, sport: 'Yoga', date: today, time: '08:00' }]);
+  assert.deepEqual((await summary(e.memberId)).pool, [{ id: waiting, sport: 'Yoga', title: 'Yoga', date: today, time: '08:00' }]);
   assert.equal((await call(e.memberId, 'POST', `/api/workouts/${waiting}/assign`, { memberId: g.memberId })).statusCode, 200);
   assert.deepEqual([(await summary(g.memberId)).me.thisWeek, (await summary(g.memberId)).pool], [1, []]);
   assert.deepEqual((await call(g.memberId, 'GET', '/api/exercise/stats?period=W')).json<{ sports: SportStat[] }>().sports, [{ name: 'Yoga', count: 1 }]);

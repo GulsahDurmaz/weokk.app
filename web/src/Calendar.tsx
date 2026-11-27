@@ -33,7 +33,7 @@ function dayEntries(data: CalendarData, day: string): Entry[] {
       node: (
         <>
           <span className="mark ring" />
-          <span>{workout.sport}</span>
+          <span>{workout.title}</span>
           {workout.time && <span className="at">{workout.time}</span>}
           {workout.initial && <span className="who">{workout.initial}</span>}
         </>

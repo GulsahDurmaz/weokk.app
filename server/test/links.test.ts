@@ -6,7 +6,7 @@ import { buildApp } from '../src/app.ts';
 import { addEvent, calendar, listEvents } from '../src/events.ts';
 import { addSport, assignWorkout, exerciseInput } from '../src/exercise.ts';
 import { buildFeed, parseIcs } from '../src/ics.ts';
-import { createBridge, homeFeed, isDue, normalizeCalendarUrl } from '../src/links.ts';
+import { createBridge, homeFeed, importFrom, isDue, normalizeCalendarUrl } from '../src/links.ts';
 import { homeScope } from '../src/scope.ts';
 import { createCipher } from '../src/secrets.ts';
 import { as, freshDb, join, newHome, ORIGIN } from './helpers.ts';
@@ -214,6 +214,58 @@ test('polling: sport events become workouts in the pool, the Us calendar becomes
     { failures: 1, last_error: 'network down' },
   ]);
   assert.equal(week().workouts.length, 3);
+});
+
+test('the import starts a week before the home was created; older imports are removed, what was learned stays', async () => {
+  const db = freshDb();
+  const g = newHome(db, 'G');
+  const scope = homeScope(db, g.homeId);
+  addSport(scope, g.memberId, 'Pilates');
+  // Created on 20 November, late in the evening in Berlin: the first day is the 13th.
+  db.prepare("UPDATE homes SET created_at = '2026-11-20T22:30:00.000Z' WHERE id = ?").run(g.homeId);
+  assert.equal(importFrom(scope), '2026-11-13');
+
+  const cipher = createCipher(randomBytes(32));
+  const { state, fetcher } = fakeCalendars();
+  const bridge = createBridge(db, cipher, () => {}, fetcher);
+  const [SPORT, US] = ['https://cal.example.com/sport.ics', 'https://cal.example.com/us.ics'];
+  const insert = db.prepare('INSERT INTO calendar_links (id, home_id, member_id, kind, url_encrypted) VALUES (?, ?, ?, ?, ?)');
+  insert.run('sport-link', g.homeId, g.memberId, 'sport', cipher.encrypt(SPORT));
+  insert.run('us-link', g.homeId, null, 'us', cipher.encrypt(US));
+  const day = (date: string) => `DTSTART;VALUE=DATE:${date.replaceAll('-', '')}`;
+  state.body[SPORT] = ics(
+    event(['UID:a', 'SUMMARY:Pilates long ago', day('2026-08-01')]),
+    event(['UID:b', 'SUMMARY:Pilates the day before', day('2026-11-12')]),
+    event(['UID:c', 'SUMMARY:Pilates first day', day('2026-11-13')]),
+    event(['UID:d', 'SUMMARY:Pilates later', day('2026-12-02')]),
+    event(['UID:e', 'SUMMARY:Pilates too far ahead', day('2027-06-01')]), // more than 90 days ahead
+  );
+  state.body[US] = ics(event(['UID:u1', 'SUMMARY:Old dinner', day('2026-11-01')]), event(['UID:u2', 'SUMMARY:Dinner', day('2026-11-14')]));
+
+  // What an earlier, wider import left behind: a workout of G's, one in the pool, one put
+  // aside, an imported event; and an event added in the app, which is not an import.
+  const old = db.prepare("INSERT INTO workouts (id, home_id, member_id, label, title, date, source, external_uid, link_id, ignored) VALUES (?, ?, ?, 'Pilates', ?, ?, 'calendar', ?, 'sport-link', ?)");
+  old.run('old-mine', g.homeId, g.memberId, 'Pilates Reformer', '2026-10-05', 'x1', 0);
+  old.run('old-pool', g.homeId, null, 'Pilates Mat', '2026-11-12', 'x2', 0);
+  old.run('old-aside', g.homeId, null, 'Pilates documentary', '2026-10-20', 'x3', 1);
+  db.prepare("INSERT INTO events (id, home_id, title, date, together, source, external_uid) VALUES ('old-event', ?, 'Imported long ago', '2026-10-01', 1, 'calendar', 'x4')").run(g.homeId);
+  addEvent(scope, g.memberId, { title: 'Added by hand', date: '2026-10-01' });
+  db.prepare("INSERT INTO workout_titles (home_id, title, member_id) VALUES (?, 'pilates reformer', ?)").run(g.homeId, g.memberId);
+  db.prepare("INSERT INTO ignored_titles (home_id, title) VALUES (?, 'pilates documentary')").run(g.homeId);
+
+  await bridge.refreshDue(NOW);
+  const titles = (table: string) => db.prepare(`SELECT title FROM ${table} ORDER BY date`).pluck().all();
+  assert.deepEqual(titles('workouts'), ['Pilates first day', 'Pilates later']);
+  assert.deepEqual(titles('events'), ['Added by hand', 'Dinner']);
+  // What the home taught us is kept.
+  assert.equal(db.prepare('SELECT count(*) FROM workout_titles').pluck().get(), 1);
+  assert.equal(db.prepare('SELECT count(*) FROM ignored_titles').pluck().get(), 1);
+
+  // The clean-up does not wait for the calendar to change: it also runs on a 304.
+  old.run('old-again', g.homeId, null, 'Pilates Mat', '2026-11-01', 'x5', 0);
+  await bridge.refreshDue(new Date(NOW.getTime() + 31 * 60_000));
+  assert.ok(state.requests.at(-1)!.headers['if-none-match']);
+  assert.deepEqual(titles('workouts'), ['Pilates first day', 'Pilates later']);
 });
 
 test('our own feed: events added in the app plus shopping and cooking, behind an unguessable address', async () => {

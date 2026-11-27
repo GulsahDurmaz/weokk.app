@@ -137,7 +137,7 @@ function Pool(props: {
                 <button
                   className={held ? 'pool-ball held' : 'pool-ball'}
                   style={{ transform: `translate(${drag.x}px, ${drag.y}px)` }}
-                  aria-label={`${count} ${count === 1 ? 'workout' : 'workouts'} to sort. ${item.sport}, ${when(item, props.today)}. Swipe left for ${props.left.initial}${props.right ? `, right for ${props.right.initial}` : ''}, up if it is not a workout, or tap to choose`}
+                  aria-label={`${count} ${count === 1 ? 'workout' : 'workouts'} to sort. ${item.title}, ${when(item, props.today)}. Swipe left for ${props.left.initial}${props.right ? `, right for ${props.right.initial}` : ''}, up if it is not a workout, or tap to choose`}
                   {...handlers}
                 >
                   {count}
@@ -150,7 +150,9 @@ function Pool(props: {
         </div>
         <span className={props.right && leaning === props.right ? 'pool-side on' : 'pool-side'}>{props.right?.initial}</span>
       </div>
-      <p className="pool-caption">{leavingUp ? 'Not a workout' : `${front.sport} · ${when(front, props.today)}`}</p>
+      {/* The event's own title: it is what tells two bookings of the same sport apart. */}
+      <p className="pool-caption">{leavingUp ? 'Not a workout' : front.title}</p>
+      <p className="pool-caption when">{when(front, props.today)}</p>
     </div>
   );
 }
@@ -161,7 +163,7 @@ function WorkoutRow({ workout, today, onHold }: { workout: Workout; today: strin
     <div className="row" {...(onHold ? press : {})}>
       <span className="value day">{WEEKDAYS[weekdayOf(workout.date) - 1]}</span>
       <span className="grow">
-        {workout.sport}
+        {workout.title}
         {!workout.done && <span className="value"> · booked {when(workout, today).toLowerCase()}</span>}
       </span>
     </div>
@@ -323,8 +325,11 @@ export function Exercise() {
       )}
       {open?.sheet === 'assign' && (
         <Sheet label="Whose workout is it?" onClose={() => setOpen(open.from === 'week' ? { sheet: 'week' } : null)}>
-          <p className="sheet-title">{open.workout.sport}</p>
-          <p className="hint">{when(open.workout, data.today)}</p>
+          <p className="sheet-title full">{open.workout.title}</p>
+          <p className="hint">
+            {open.workout.sport !== open.workout.title && `${open.workout.sport} · `}
+            {when(open.workout, data.today)}
+          </p>
           <div className="chips">
             {people
               .filter((person) => open.from === 'pool' || person.id !== me.id)
