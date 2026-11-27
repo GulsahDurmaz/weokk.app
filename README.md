@@ -73,6 +73,8 @@ There, and only there, red means "done".
   The collection underneath is permanent: planning and a new week leave it as it is.
 - **Scrolling is the phone's.** Where there is more than fits, the page (or a row) scrolls
   the way everything on the phone scrolls; the app invents no paging or chains of its own.
+- **The home screen is one glance.** All four circles are always on the screen. If they grow
+  too wide they shrink together, by the same factor, rather than scroll or slip off the edge.
 - **A count is a size.** On the exercise page a ball's area is its number of workouts, the
   same in every view. On the home screen a circle's size is its section's state, not a count.
 

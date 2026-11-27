@@ -31,7 +31,7 @@ Shapes are perfect circles only. No faces, no decorative lines or sparkles. Almo
 ## Rules that are not obvious from a single screen
 
 **Home**
-- Four circles on one horizon line: Meals, Shopping, Exercise, Date night. Each circle's size reflects only its own data; a growing circle pushes the others aside but never shrinks them; when the four no longer fit, the row scrolls sideways as one strip (circles, line and dips together), opening on a red circle if there is one.
+- Four circles on one horizon line: Meals, Shopping, Exercise, Date night. Each circle's size reflects only its own data; a growing circle pushes the others aside; all four are always visible, so when they no longer fit the screen they are all drawn smaller by the same factor (relative sizes, gaps and dips kept). The home screen never scrolls.
 - Neglected → small, red, sinks below the line with a blurred red reflection.
 - Full / heavy → grows and presses the line into a dip (deeper with size).
 - Weekly sport target reached by both people → the Exercise ball bounces; each workout above target bounces higher. On landing it presses the line, the dip grows with size and fall height.
