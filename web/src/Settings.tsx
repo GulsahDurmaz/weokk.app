@@ -142,26 +142,26 @@ export function Settings(props: { me: Me; onChanged: () => void; onSignedOut: ()
         <Sheet label={`Sign-in help for ${helping.initial}`} onClose={closeHelp}>
           {code ? (
             <>
-              <span className="label">New recovery code for {helping.initial}</span>
+              <p className="sheet-title">New recovery code for {helping.initial}</p>
               <ol className="words">
                 {code.split(' ').map((word, index) => (
                   <li key={index}>{word}</li>
                 ))}
               </ol>
-              <p className="hint">
+              <p className="hint help-text">
                 Shown only once. On {helping.initial}'s phone: open weokk, choose "Use recovery code" on the sign-in screen and enter these words. The old code no longer works.
               </p>
             </>
           ) : (
             <>
-              <span className="label">{helping.initial} can't sign in?</span>
-              <p className="hint">
+              <p className="sheet-title">{helping.initial} can't sign in?</p>
+              <p className="hint help-text">
                 Make a new recovery code and give it to {helping.initial}. Signing in with it creates a new passkey and keeps everything {helping.initial} has in the home. Don't send a new invite: that would add a second person.
               </p>
-              <button className="quiet" onClick={() => void newCode()}>
+              <button className="help-action" onClick={() => void newCode()}>
                 New recovery code
               </button>
-              {codeNote && <p className="hint">{codeNote}</p>}
+              {codeNote && <p className="hint help-text">{codeNote}</p>}
             </>
           )}
         </Sheet>

@@ -663,14 +663,18 @@ select.value {
 }
 
 /* Bottom sheet */
+/* Scrim and sheet sit above the whole page, whatever follows them in the document
+   (half-transparent text further down the page would otherwise be painted over them). */
 .scrim {
   position: fixed;
   inset: 0;
+  z-index: 30;
   background: rgba(26, 26, 26, 0.28);
 }
 
 .sheet {
   position: fixed;
+  z-index: 31;
   left: 0;
   right: 0;
   bottom: 0;
@@ -1362,6 +1366,26 @@ button.pool-ball.held {
 }
 
 /* A long event title in a sheet is shown in full. */
+/* Sign-in help (settings): a short explanation, then the one action or the new code. */
+.sheet .help-text {
+  margin: 0 0 24px;
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.sheet .help-action {
+  display: block;
+  padding: 12px 20px;
+  border-radius: 22px;
+  background: var(--ink);
+  color: var(--cream);
+  font-size: 14px;
+}
+
+.sheet .words {
+  margin-bottom: 24px;
+}
+
 .sheet-title.full {
   overflow-wrap: anywhere;
 }

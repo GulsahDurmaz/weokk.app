@@ -239,6 +239,7 @@ const SCREENS = {
   },
   '30': { path: '/shopping', steps: [click('.add'), { wait: 300 }, type('Lemons')] },
   '32': { path: '/settings' },
+  '32c': { path: '/settings', steps: [{ js: `document.querySelector('.people button.dot').click()` }, { wait: 300 }] },
 };
 
 // ---------- A server for the built app, the fixtures and the designs ----------
