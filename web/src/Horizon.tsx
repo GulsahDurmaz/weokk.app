@@ -195,29 +195,68 @@ function BallView({ spec, ball, lineY }: { spec: BallSpec; ball: Ball; lineY: nu
   );
 }
 
+/** Space at both ends of a scrolling strip, and how much of a cut-off ball must show and hide. */
+const STRIP_PAD = 28;
+const SLIVER = 24;
+const MIN_STRIP_GAP = 12;
+
+/**
+ * The gap between the balls of a strip that is wider than the screen: as close to `base`
+ * as possible, but such that the right edge of the screen cuts through a ball, so that a
+ * sliver of it shows there is more to scroll to. Balls are never resized for this.
+ */
+function stripGap(radii: number[], width: number, base: number): number {
+  for (let step = 0; step <= 36; step++) {
+    for (const gap of step === 0 ? [base] : [base - step, base + step]) {
+      if (gap < MIN_STRIP_GAP) continue;
+      let left = STRIP_PAD;
+      for (const r of radii) {
+        const right = left + 2 * r;
+        if (left <= width - SLIVER && right >= width + SLIVER) return gap;
+        left = right + gap;
+      }
+    }
+  }
+  return base;
+}
+
 /**
  * @param lineAt where the horizon sits, as a share of the viewport height
  * @param gap space between neighbouring balls
+ * @param scroll when the balls do not fit the screen, keep their sizes and let the whole
+ *   strip (balls, line and dips) scroll sideways instead of running off both edges
  */
-export function Horizon({ balls: specs, lineAt, gap }: { balls: BallSpec[]; lineAt: number; gap?: number }) {
+export function Horizon({ balls: specs, lineAt, gap, scroll }: { balls: BallSpec[]; lineAt: number; gap?: number; scroll?: boolean }) {
   const { width, height } = useViewport();
   const calm = useReducedMotion();
   const frame = usePoses(specs, calm);
+  const strip = useRef<HTMLDivElement>(null);
+  const keys = specs.map((spec) => spec.key).join('|');
+  // Other balls (another period, say): start from the left again.
+  useEffect(() => strip.current?.scrollTo({ left: 0 }), [keys]);
   const lineY = Math.round(height * lineAt);
   if (!frame) return null;
-  const { balls, line } = layout(frame.poses, frame.since, width, lineY, calm, gap);
 
-  return (
-    <svg className="horizon" width={width} height={height} viewBox={`0 0 ${width} ${height}`}>
+  // Measured on the target sizes, so the strip does not change while balls ease.
+  const radii = specs.map((spec) => spec.pose.r);
+  const diameters = radii.reduce((sum, r) => sum + 2 * r, 0);
+  const between = Math.max(0, specs.length - 1);
+  const scrolling = Boolean(scroll) && gap !== undefined && diameters + gap * between + 2 * STRIP_PAD > width;
+  const used = scrolling ? stripGap(radii, width, Math.min(gap!, 40)) : gap;
+  const span = scrolling ? diameters + used! * between + 2 * STRIP_PAD : width;
+  const { balls, line } = layout(frame.poses, frame.since, span, lineY, calm, used);
+
+  const drawing = (
+    <svg className="horizon" width={span} height={height} viewBox={`0 0 ${span} ${height}`}>
       <defs>
         <filter id="reflection-blur" x="-50%" y="-50%" width="200%" height="200%">
           <feGaussianBlur stdDeviation="6" />
         </filter>
         <clipPath id="above-line">
-          <rect x={-200} y={-200} width={width + 400} height={lineY + 200} />
+          <rect x={-200} y={-200} width={span + 400} height={lineY + 200} />
         </clipPath>
         <clipPath id="below-line">
-          <rect x={-200} y={lineY} width={width + 400} height={160} />
+          <rect x={-200} y={lineY} width={span + 400} height={160} />
         </clipPath>
       </defs>
       <path d={line} fill="none" stroke={INK} strokeOpacity="0.2" strokeWidth="1" />
@@ -225,5 +264,17 @@ export function Horizon({ balls: specs, lineAt, gap }: { balls: BallSpec[]; line
         <BallView key={specs[index]!.key} spec={specs[index]!} ball={ball} lineY={lineY} />
       ))}
     </svg>
+  );
+  if (!scrolling) return drawing;
+  // The browser scrolls; each ball is a place the strip likes to come to rest at.
+  return (
+    <div className="horizon-strip" ref={strip}>
+      <div className="horizon-track" style={{ width: span }}>
+        {drawing}
+        {balls.map((ball, index) => (
+          <span key={specs[index]!.key} className="horizon-snap" style={{ left: Math.max(0, ball.cx - radii[index]! - STRIP_PAD) }} />
+        ))}
+      </div>
+    </div>
   );
 }

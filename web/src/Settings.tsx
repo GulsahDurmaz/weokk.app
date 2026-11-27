@@ -1,15 +1,14 @@
 import { useEffect, useState } from 'react';
-import type { CalendarLinks, ExerciseSummary, Me } from '@weok/shared';
+import type { CalendarLinks, Me } from '@weok/shared';
 import { api } from './api.ts';
 import { CalendarLinksForm } from './CalendarLinks.tsx';
+import { ExerciseRows } from './ExerciseSettings.tsx';
 import { Icon } from './icons.tsx';
 import { InviteLink, useInviteLink } from './InviteLink.tsx';
 import { navigate } from './nav.ts';
 import { pushState, turnOff, turnOn } from './push.ts';
 import type { PushState } from './push.ts';
-import { RecurringEditor } from './Recurring.tsx';
 import { Sheet } from './Sheet.tsx';
-import { IgnoredEditor, StudiosEditor } from './Sports.tsx';
 import { parseWeeklyTime, WEEKDAYS } from './time.ts';
 
 const today = () => new Date().toISOString().slice(0, 10);
@@ -49,21 +48,15 @@ function WeeklyTimeRow(props: { icon: 'shopping' | 'meals'; label: string; value
 }
 
 /**
- * Settings (design 32). Only rows whose feature exists are shown; the others (repeating
- * sports, bought every week, shopping and cooking time, calendars, planning reminder)
- * are added by their milestones.
+ * Settings (design 32). The sport-related rows are `ExerciseRows`, which the exercise
+ * page's own settings show as well.
  */
 export function Settings(props: { me: Me; onChanged: () => void; onSignedOut: () => void }) {
   const { me, onChanged } = props;
-  const [target, setTarget] = useState(me.member.weeklyTarget ?? 0);
   const [birthday, setBirthday] = useState(me.member.birthday ?? '');
   const back = () => history.length > 1 ? history.back() : navigate('/');
   const [metOn, setMetOn] = useState(me.home.metOn ?? '');
   const [homes, setHomes] = useState<number | undefined>(undefined);
-  const [exercise, setExercise] = useState<ExerciseSummary | undefined>(undefined);
-  const [repeating, setRepeating] = useState(false);
-  const [sporting, setSporting] = useState(false);
-  const [ignoring, setIgnoring] = useState(false);
   const [links, setLinks] = useState<CalendarLinks | undefined>(undefined);
   const [linking, setLinking] = useState(false);
   const [reminder, setReminder] = useState(me.home.reminderTime);
@@ -87,11 +80,8 @@ export function Settings(props: { me: Me; onChanged: () => void; onSignedOut: ()
   const loadLinks = () => void api.calendarLinks().then(setLinks, () => {});
   useEffect(loadLinks, []);
   const linked = links ? Number(links.sport.linked) + Number(links.us.linked) : undefined;
-  const loadExercise = () => void api.exercise().then(setExercise, () => {});
-  useEffect(loadExercise, []);
   const link = useInviteLink();
   const isSystemAdmin = me.member.isSystemAdmin;
-  const others = me.members.filter((member) => member.id !== me.member.id);
 
   useEffect(() => {
     if (isSystemAdmin) api.stats().then((stats) => setHomes(stats.homes), () => {});
@@ -99,12 +89,6 @@ export function Settings(props: { me: Me; onChanged: () => void; onSignedOut: ()
 
   // Show the change at once, then save; on failure reload what the server has.
   const save = (request: Promise<unknown>) => request.then(onChanged, onChanged);
-
-  function changeTarget(next: number) {
-    const value = Math.min(7, Math.max(1, next));
-    setTarget(value);
-    void save(api.updateMe({ weeklyTarget: value }));
-  }
 
   async function signOut() {
     await api.signOut();
@@ -118,36 +102,7 @@ export function Settings(props: { me: Me; onChanged: () => void; onSignedOut: ()
       </button>
 
       <div className="rows">
-        <div className="row">
-          <Icon name="exercise" />
-          <span className="grow">Weekly targets</span>
-          <span className="value">
-            {others.map((member) => `${member.initial} ${member.weeklyTarget ?? '—'} · `).join('')}
-            {me.member.initial}
-          </span>
-          <button className="ring small" aria-label="Fewer" onClick={() => changeTarget(target - 1)}>
-            −
-          </button>
-          <span className="value strong">{target || '—'}</span>
-          <button className="ring small" aria-label="More" onClick={() => changeTarget(target + 1)}>
-            +
-          </button>
-        </div>
-        <button className="row" onClick={() => setSporting(true)}>
-          <Icon name="exercise" />
-          <span className="grow">Studios</span>
-          <span className="value">{exercise?.studios.length ?? ''}</span>
-        </button>
-        <button className="row" onClick={() => setIgnoring(true)}>
-          <span className="spacer" />
-          <span className="grow">Not workouts</span>
-          <span className="value">{exercise?.ignored.length ?? ''}</span>
-        </button>
-        <button className="row" onClick={() => setRepeating(true)}>
-          <Icon name="exercise" />
-          <span className="grow">Repeating sports</span>
-          <span className="value">{exercise?.me.recurring.length ?? ''}</span>
-        </button>
+        <ExerciseRows me={me} onChanged={onChanged} />
         <button className="row" onClick={() => navigate('/shopping')}>
           <Icon name="shopping" />
           <span className="grow">Bought every week</span>
@@ -244,27 +199,6 @@ export function Settings(props: { me: Me; onChanged: () => void; onSignedOut: ()
         </button>
       </div>
       <InviteLink link={link} />
-
-      {sporting && exercise && (
-        <Sheet label="Studios" onClose={() => setSporting(false)}>
-          <p className="sheet-title">Studios</p>
-          <StudiosEditor studios={exercise.studios} onChanged={loadExercise} />
-        </Sheet>
-      )}
-
-      {ignoring && exercise && (
-        <Sheet label="Not workouts" onClose={() => setIgnoring(false)}>
-          <p className="sheet-title">Not workouts</p>
-          <IgnoredEditor ignored={exercise.ignored} onChanged={loadExercise} />
-        </Sheet>
-      )}
-
-      {repeating && exercise && (
-        <Sheet label="Repeating sports" onClose={() => setRepeating(false)}>
-          <p className="sheet-title">Every week</p>
-          <RecurringEditor sports={exercise.studios} recurring={exercise.me.recurring} onChanged={loadExercise} />
-        </Sheet>
-      )}
 
       {linking && (
         <Sheet

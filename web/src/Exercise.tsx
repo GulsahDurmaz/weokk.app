@@ -25,7 +25,8 @@ const MAX_DIAMETER = 160;
 const ZERO_RADIUS = 16;
 /** Past the target a ball jumps higher, up to this many extra workouts. */
 const MAX_EXTRA = 3;
-const MAX_SPORTS = 4;
+/** In the Sports view the busiest studio's ball is this wide and the others in proportion. */
+const BUSIEST_DIAMETER = 152;
 /** The pool shows this many balls; the rest wait above, out of sight. */
 const POOL_PILE = 4;
 /** A pool ball dragged further than this is given to that side's person (or, upwards, put aside). */
@@ -53,6 +54,12 @@ function poses(counts: number[], targets: (number | null)[] = []): Pose[] {
       empty: 0,
     };
   });
+}
+
+/** Ball poses for the Sports view: each in proportion to its count, never shrunk to fit. */
+function proportional(counts: number[]): Pose[] {
+  const most = Math.max(1, ...counts);
+  return counts.map((count) => ({ r: Math.max(MIN_DIAMETER, (count / most) * BUSIEST_DIAMETER) / 2, sink: 0, lift: 0, empty: 0 }));
 }
 
 const when = (workout: { date: string; time: string | null }, today: string) =>
@@ -262,14 +269,15 @@ export function Exercise() {
 
   let balls: BallSpec[];
   if (current.kind === 'sports') {
-    // One ball per studio of your own workouts in the period, the most frequent first.
+    // One ball per studio of your own workouts in the period, the busiest first, from the
+    // left. All of them: when they do not fit, the strip scrolls.
     const bySport = new Map<string, Workout[]>();
     for (const workout of me.now) {
       const key = workout.studioId ?? workout.sport.toLowerCase();
       bySport.set(key, [...(bySport.get(key) ?? []), workout]);
     }
-    const top = [...bySport.values()].sort((a, b) => b.length - a.length || a[0]!.sport.localeCompare(b[0]!.sport)).slice(0, MAX_SPORTS);
-    const sized = poses(top.map((workouts) => workouts.length));
+    const top = [...bySport.values()].sort((a, b) => b.length - a.length || a[0]!.sport.localeCompare(b[0]!.sport));
+    const sized = proportional(top.map((workouts) => workouts.length));
     balls = top.map((workouts, index) => {
       const { sport: name, studioId } = workouts[0]!;
       return {
@@ -307,13 +315,13 @@ export function Exercise() {
 
   return (
     <main className="home">
-      <Horizon balls={balls} lineAt={LINE_AT} gap={GAP} />
+      <Horizon balls={balls} lineAt={LINE_AT} gap={GAP} scroll={current.kind === 'sports'} />
       <button className="back" aria-label="Back" onClick={() => navigate('/')}>
         <Icon name="back" size={22} />
       </button>
-      <span className="page-icon" aria-hidden="true">
+      <button className="page-icon" aria-label="Exercise settings" onClick={() => navigate('/exercise/settings')}>
         <Icon name="exercise" size={22} />
-      </span>
+      </button>
 
       {/* In every view. Same order as the two balls: you on the left, the other person on the right. */}
       <Pool

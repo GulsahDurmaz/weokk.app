@@ -61,6 +61,41 @@ button:disabled {
   display: block;
 }
 
+/* The horizon as a strip wider than the screen: it scrolls sideways as one piece (balls,
+   line and dips), with the browser's own scrolling, coming to rest gently at a ball. */
+.horizon-strip {
+  position: absolute;
+  inset: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-snap-type: x proximity;
+  scroll-padding-left: 0;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+
+.horizon-strip::-webkit-scrollbar {
+  display: none;
+}
+
+.horizon-track {
+  position: relative;
+  height: 100%;
+}
+
+.horizon-track .horizon {
+  position: static;
+}
+
+.horizon-snap {
+  position: absolute;
+  top: 0;
+  width: 1px;
+  height: 1px;
+  scroll-snap-align: start;
+}
+
 /* The date on the home screen. (Not ".today": the calendar uses that for today's cell.) */
 .home-date {
   position: absolute;
@@ -682,6 +717,17 @@ select.value {
   right: 27px;
   top: calc(var(--top) + 11px);
   opacity: 0.5;
+}
+
+/* The same icon as a button (the exercise page: it opens that section's settings). */
+button.page-icon {
+  right: 16px;
+  top: var(--top);
+  width: 44px;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .weekly-time .soon {

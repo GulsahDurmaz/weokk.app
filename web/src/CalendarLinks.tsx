@@ -52,9 +52,10 @@ function LinkField(props: { label: string; status: LinkStatus; onSave: (url: str
 
 /**
  * Calendar links (designs 29 and 32): the person's Sport calendar, the home's Us calendar,
- * and our own feed for the phone's Calendar app. Used in setup and in settings.
+ * and our own feed for the phone's Calendar app. Used in setup and in settings. With
+ * `only="sport"` it is just the Sport calendar link (the exercise settings).
  */
-export function CalendarLinksForm() {
+export function CalendarLinksForm(props: { only?: 'sport' } = {}) {
   const [links, setLinks] = useState<CalendarLinks | undefined>(undefined);
   const [error, setError] = useState('');
 
@@ -81,12 +82,12 @@ export function CalendarLinksForm() {
   return (
     <div className="calendar-links">
       <LinkField label="Sport calendar link" status={links.sport} onSave={save('sport')} />
-      <LinkField label="Us calendar link" status={links.us} onSave={save('us')} />
+      {!props.only && <LinkField label="Us calendar link" status={links.us} onSave={save('us')} />}
       {error && <p className="hint">{error}</p>}
       <p className="hint">
-        In iPhone Calendar, open the calendar’s info, turn on Public Calendar and copy its link. Both are optional.
+        In iPhone Calendar, open the calendar’s info, turn on Public Calendar and copy its link.{props.only ? '' : ' Both are optional.'}
       </p>
-      {links.feedUrl ? (
+      {props.only ? null : links.feedUrl ? (
         <>
           <a className="pill" href={links.feedUrl}>
             <Icon name="events" />

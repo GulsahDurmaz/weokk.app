@@ -4,6 +4,7 @@ import { api } from './api.ts';
 import { Calendar } from './Calendar.tsx';
 import { Events } from './Events.tsx';
 import { Exercise } from './Exercise.tsx';
+import { ExerciseSettings } from './ExerciseSettings.tsx';
 import { Home } from './Home.tsx';
 import { Invite } from './Invite.tsx';
 import { Meals } from './Meals.tsx';
@@ -35,6 +36,7 @@ export function App() {
   if (path === '/shopping') return <Shopping />;
   if (path === '/meals') return <Meals />;
   if (path === '/exercise') return <Exercise />;
+  if (path === '/exercise/settings') return <ExerciseSettings me={me} onChanged={refresh} />;
   if (path === '/events') return <Events />;
   if (path === '/calendar') return <Calendar me={me} />;
   return <Home me={me} />;
