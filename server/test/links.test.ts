@@ -1,11 +1,14 @@
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
 import { test } from 'node:test';
 import type { CalendarData, CalendarLinks, EventList, LiveEvent } from '@weok/shared';
 import { buildApp } from '../src/app.ts';
 import { addEvent, calendar, listEvents } from '../src/events.ts';
-import { addSport, assignWorkout, exerciseInput } from '../src/exercise.ts';
-import { buildFeed, parseIcs } from '../src/ics.ts';
+import { addSport, assignWorkout, exerciseInput, exerciseSummary, ignoreWorkout } from '../src/exercise.ts';
+import { calendarDebug } from '../src/calendarDebug.ts';
+import { buildFeed, decodeIcs, parseIcs } from '../src/ics.ts';
 import { createBridge, homeFeed, isDue, normalizeCalendarUrl } from '../src/links.ts';
 import { homeScope } from '../src/scope.ts';
 import { createCipher } from '../src/secrets.ts';
@@ -101,16 +104,17 @@ test('a link is read every 30 minutes, every 10 on Sunday evening', () => {
 
 /** A fake calendar server: serves whatever `body` holds and honours If-None-Match. */
 function fakeCalendars() {
-  const state = { body: {} as Record<string, string>, requests: [] as { url: string; headers: Record<string, string> }[], fail: false };
+  const state = { body: {} as Record<string, string | Uint8Array>, requests: [] as { url: string; headers: Record<string, string> }[], fail: false };
   const fetcher = (async (url: string | URL | Request, init?: RequestInit) => {
     const headers = (init?.headers ?? {}) as Record<string, string>;
     state.requests.push({ url: String(url), headers });
     if (state.fail) throw new Error('network down');
-    const text = state.body[String(url)];
-    if (text === undefined) return new Response('', { status: 404 });
+    const body = state.body[String(url)];
+    if (body === undefined) return new Response('', { status: 404 });
+    const text = typeof body === 'string' ? body : Buffer.from(body).toString('latin1');
     const etag = `"${text.length}-${text.slice(-40).replace(/\W/g, '')}"`;
     if (headers['if-none-match'] === etag) return new Response(null, { status: 304 });
-    return new Response(text, { status: 200, headers: { etag, 'last-modified': 'Mon, 30 Nov 2026 08:00:00 GMT' } });
+    return new Response(body as BodyInit, { status: 200, headers: { etag, 'last-modified': 'Mon, 30 Nov 2026 08:00:00 GMT' } });
   }) as typeof fetch;
   return { state, fetcher };
 }
@@ -253,6 +257,122 @@ test('the import looks back 30 days and ahead 90; what was imported earlier stay
   state.body[SPORT] = ics(event(['UID:d', 'SUMMARY:Pilates later', day('2026-12-02')]));
   await bridge.refreshDue(new Date('2026-12-30T09:00:00Z'));
   assert.deepEqual(titles('workouts'), ['Pilates in summer', 'Pilates first day', 'Pilates later']);
+});
+
+/** Folds a line the way calendar servers do: every 75 bytes, wherever that falls, even inside a character. */
+function foldBytes(line: string): Buffer {
+  const bytes = Buffer.from(line, 'utf8');
+  const parts: Buffer[] = [];
+  for (let start = 0; start < bytes.length; start += start === 0 ? 75 : 74) {
+    parts.push(start === 0 ? bytes.subarray(0, 75) : Buffer.concat([Buffer.from('\r\n '), bytes.subarray(start, start + 74)]));
+  }
+  return Buffer.concat([...parts, Buffer.from('\r\n')]);
+}
+
+test('real booking titles: upper case, long folded lines, two classes at the same time', async () => {
+  const BUILD = 'BUILD: Control (3 Sets) 🇬🇧 - BEAT81 - BEAT81 - Kudamm HYBRID';
+  const WELLHUB = 'Wellhub - BEAT81 - Kudamm HYBRID - BUILD: Control (3 Sets) with Maximilian Mustermann 🇬🇧';
+  // A fold in the middle of the flag: decoding line by line would destroy it.
+  const padded = `SUMMARY:${'x'.repeat(65)}🇬🇧 BEAT81`;
+  assert.ok(!foldBytes(padded).toString('utf8').includes('🇬🇧'));
+  assert.equal(decodeIcs(foldBytes(padded)), `${padded}\r\n`);
+
+  const db = freshDb();
+  const g = newHome(db, 'G');
+  const e = join(db, g, 'E');
+  const scope = homeScope(db, g.homeId);
+  addSport(scope, g.memberId, 'beat81'); // written in lower case; the titles say BEAT81
+  const cipher = createCipher(randomBytes(32));
+  const { state, fetcher } = fakeCalendars();
+  const bridge = createBridge(db, cipher, () => {}, fetcher);
+  const SPORT = 'https://cal.example.com/shared-secret-path.ics';
+  db.prepare('INSERT INTO calendar_links (id, home_id, member_id, kind, url_encrypted) VALUES (?, ?, ?, ?, ?)')
+    .run('sport-link', g.homeId, g.memberId, 'sport', cipher.encrypt(SPORT));
+  const booking = (uid: string, title: string, start: string, creator?: string) =>
+    event([`UID:${uid}`, `SUMMARY:${title}`, `DTSTART;TZID=Europe/Berlin:${start}`, ...(creator ? [`X-APPLE-CREATOR-IDENTITY:${creator}`] : [])]);
+  const lines = [
+    'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//test//EN', ...BERLIN,
+    // We go together and each of us books: two events, the same minute, different UIDs.
+    ...booking('A1B2-0001', BUILD, '20261102T073500'),
+    ...booking('A1B2-0002', WELLHUB, '20261102T073500', 'com.gympass.gympass'),
+    ...booking('A1B2-0003', WELLHUB, '20261123T073500', 'com.gympass.gympass'),
+    // Exactly the same title, sport and minute as another event: still its own workout.
+    ...booking('A1B2-0004', BUILD, '20261123T073500'),
+    ...booking('A1B2-0005', BUILD, '20261123T073500'),
+    ...booking('A1B2-0006', 'Dentist', '20261124T090000'),
+    ...booking('A1B2-0007', BUILD, '20261001T073500'), // before the window
+    'END:VCALENDAR',
+  ];
+  state.body[SPORT] = Buffer.concat(lines.map(foldBytes));
+
+  await bridge.refreshDue(NOW);
+  const stored = () => db.prepare('SELECT date, time, title, label, member_id IS NULL AS pool, ignored FROM workouts ORDER BY date, external_uid').all();
+  // Every booking is there, with its whole title; the sport is found whatever the case.
+  assert.deepEqual(stored(), [
+    { date: '2026-11-02', time: '07:35', title: BUILD, label: 'beat81', pool: 1, ignored: 0 },
+    { date: '2026-11-02', time: '07:35', title: WELLHUB, label: 'beat81', pool: 1, ignored: 0 },
+    { date: '2026-11-23', time: '07:35', title: WELLHUB, label: 'beat81', pool: 1, ignored: 0 },
+    // One UID, one workout: nothing is merged because title, sport and time are equal.
+    // (The same title at the same time, one per person, is handed out one each.)
+    { date: '2026-11-23', time: '07:35', title: BUILD, label: 'beat81', pool: 0, ignored: 0 },
+    { date: '2026-11-23', time: '07:35', title: BUILD, label: 'beat81', pool: 0, ignored: 0 },
+  ]);
+  assert.equal(exerciseSummary(scope, g.memberId, 'M', NOW).pool.length, 3);
+  assert.deepEqual([exerciseSummary(scope, g.memberId, 'M', NOW).me.now.length, exerciseSummary(scope, e.memberId, 'M', NOW).me.now.length], [1, 1]);
+
+  // "Not a workout" is by the exact whole title: the other class of that morning stays,
+  // and so would a title that differs by one character.
+  ignoreWorkout(scope, db.prepare("SELECT id FROM workouts WHERE external_uid = 'A1B2-0002'").pluck().get() as string);
+  assert.deepEqual(stored().map((row) => (row as { ignored: number }).ignored), [0, 1, 1, 0, 0]);
+  state.body[SPORT] = Buffer.concat([...lines.slice(0, -1), ...booking('A1B2-0008', `${WELLHUB}!`, '20261125T073500'), 'END:VCALENDAR'].map(foldBytes));
+  await bridge.refreshHome(g.homeId, { force: true, now: new Date(NOW.getTime() + 61_000) });
+  assert.deepEqual(db.prepare("SELECT ignored FROM workouts WHERE external_uid = 'A1B2-0008'").pluck().get(), 0);
+
+  // The debug report: every event of the calendar with what became of it and why.
+  const report = await calendarDebug(db, cipher, fetcher, NOW);
+  const decision = (uid: string, title: string, day: string) => {
+    const rows = report.split('\n');
+    const at = rows.findIndex((row, index) => row.includes(day) && row.includes(title) && !rows.slice(0, index).some((earlier) => earlier === row && uid.endsWith('5')));
+    return rows[at + 1]!.trim();
+  };
+  assert.match(report, /Home of G and E · Europe\/Berlin/);
+  assert.match(report, /sports: beat81/);
+  assert.match(report, /import window: 2026-10-31 to 2027-02-28/);
+  assert.match(report, /Sport calendar linked by G · last read .* · last reading ok/);
+  assert.match(decision('1', BUILD, '2026-11-02'), /^imported → pool \(unassigned\) · sport: beat81$/);
+  assert.match(decision('2', WELLHUB, '2026-11-02'), /^ignored: "not a workout" \(its exact title is on the list\); see Settings → Not workouts · sport: beat81$/);
+  assert.match(decision('4', BUILD, '2026-11-23'), /^imported → [GE] · sport: beat81$/);
+  assert.match(decision('6', 'Dentist', '2026-11-24'), /^skipped: not detected as a workout \(no sport name in the title; no creator app\)$/);
+  assert.match(decision('7', BUILD, '2026-10-01'), /^skipped: outside the import window \(before 2026-10-31\)$/);
+  assert.match(report, /\[com\.gympass\.gympass\]/);
+  // No address and no secret in it.
+  assert.ok(!report.includes('cal.example.com') && !report.includes('shared-secret-path') && !/https?:|webcal/.test(report));
+  // A calendar that cannot be read is reported, not thrown.
+  state.fail = true;
+  assert.match(await calendarDebug(db, cipher, fetcher, NOW), /could not be read: network down/);
+});
+
+test('a changed calendar window is read again in full; a title with non-ASCII capitals is learned', async () => {
+  const db = freshDb();
+  const g = newHome(db, 'G');
+  join(db, g, 'E');
+  const scope = homeScope(db, g.homeId);
+  const first = db.prepare("INSERT INTO workouts (id, home_id, label, title, date, source) VALUES (?, ?, 'Yoga', ?, ?, 'calendar')");
+  first.run('w1', g.homeId, 'KÖRPER & Yoga', '2026-12-01');
+  first.run('w2', g.homeId, 'körper & yoga', '2026-12-03');
+  first.run('w3', g.homeId, 'ÉTIREMENT Yoga', '2026-12-02');
+  assignWorkout(scope, 'w1', g.memberId);
+  assert.deepEqual(db.prepare('SELECT id, member_id IS NULL AS pool FROM workouts ORDER BY id').all(), [{ id: 'w1', pool: 0 }, { id: 'w2', pool: 0 }, { id: 'w3', pool: 1 }]);
+  ignoreWorkout(scope, 'w3');
+  first.run('w4', g.homeId, 'étirement yoga', '2026-12-09');
+  assert.equal(exerciseSummary(scope, g.memberId, 'W', NOW).pool.length, 1);
+  assignWorkout(scope, 'w3', null); // put back: both come back
+  assert.equal(exerciseSummary(scope, g.memberId, 'W', NOW).pool.length, 2);
+
+  // Migration 015 makes every link forget its last answer, so the next reading is full.
+  db.prepare("INSERT INTO calendar_links (id, home_id, member_id, kind, url_encrypted, etag, last_modified, last_checked) VALUES ('l', ?, ?, 'sport', 'x', 'tag', 'then', 'then')").run(g.homeId, g.memberId);
+  db.exec(fs.readFileSync(path.resolve(import.meta.dirname, '..', 'migrations', '015_reread_calendars.sql'), 'utf8'));
+  assert.deepEqual(db.prepare('SELECT etag, last_modified, last_checked FROM calendar_links').get(), { etag: null, last_modified: null, last_checked: null });
 });
 
 test('our own feed: events added in the app plus shopping and cooking, behind an unguessable address', async () => {

@@ -10,7 +10,7 @@ import { randomToken, sha256 } from './crypto.ts';
 import type { Db } from './db.ts';
 import { HttpError } from './errors.ts';
 import { autoAssign, sportNames, workoutLabel } from './exercise.ts';
-import { buildFeed, parseIcs } from './ics.ts';
+import { buildFeed, decodeIcs, parseIcs } from './ics.ts';
 import type { Occurrence } from './ics.ts';
 import type { Publish } from './live.ts';
 import { homeScope } from './scope.ts';
@@ -77,7 +77,9 @@ export function isDue(lastChecked: string | null, home: { weekday: number; minut
  * Sport calendar: events that are workouts (see `workoutLabel`) become workouts of the
  * home. A calendar cannot say whose booking it is, so new ones start in the pool and
  * `autoAssign` hands out those it is sure about. One event is one workout however many
- * people link the same calendar: whichever link saw it first keeps it. Rows of this link
+ * people link the same calendar: whichever link saw it first keeps it. Events are told
+ * apart by their UID and by nothing else: two events with different UIDs are two
+ * workouts, also when they have the same title, sport and start time. Rows of this link
  * are updated when the event changes and removed when it has vanished.
  */
 function syncSport(scope: HomeScope, linkId: string, found: Occurrence[], from: string, to: string): boolean {
@@ -158,6 +160,12 @@ function syncUs(scope: HomeScope, found: Occurrence[], from: string, to: string)
   return changed;
 }
 
+/** The days the sync imports: a rolling window around today, in the home's time zone. */
+export function importWindow(zone: string, now: Date): { from: string; to: string } {
+  const today = localDate(zone, now);
+  return { from: addDays(today, -IMPORT_PAST_DAYS), to: addDays(today, IMPORT_FUTURE_DAYS) };
+}
+
 export interface Bridge {
   /** Reads one home's links (all of them when forced, otherwise only those that are due). */
   refreshHome(homeId: string, options?: { force?: boolean; now?: Date }): Promise<void>;
@@ -197,13 +205,13 @@ export function createBridge(
         return false;
       }
       if (!response.ok) throw new Error(`The calendar answered ${response.status}`);
-      const text = await response.text();
-      if (text.length > MAX_ICS_BYTES) throw new Error('The calendar is too large');
+      const bytes = new Uint8Array(await response.arrayBuffer());
+      if (bytes.length > MAX_ICS_BYTES) throw new Error('The calendar is too large');
+      const text = decodeIcs(bytes);
 
       const zone = scope.get<{ timezone: string }>('SELECT timezone FROM homes WHERE id = :home_id')?.timezone ?? 'UTC';
       // A rolling window. Rows that have left it are not touched any more: they are history.
-      const today = localDate(zone, now);
-      const [from, to] = [addDays(today, -IMPORT_PAST_DAYS), addDays(today, IMPORT_FUTURE_DAYS)];
+      const { from, to } = importWindow(zone, now);
       const found = parseIcs(text, { zone, from, to });
       const changed = db.transaction(() =>
         link.kind === 'sport' ? syncSport(scope, link.id, found, from, to) : syncUs(scope, found, from, to),

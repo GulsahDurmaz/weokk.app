@@ -20,6 +20,7 @@
     "test": "node --test \"shared/test/*.test.ts\" \"server/test/*.test.ts\"",
     "make-admin": "node server/src/cli.ts make-admin",
     "vapid-key": "node server/src/cli.ts vapid-key",
+    "calendar-debug": "node server/src/cli.ts calendar-debug",
     "screens": "npm run build && node scripts/screens.mjs"
   },
   "devDependencies": {

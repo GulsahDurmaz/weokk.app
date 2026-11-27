@@ -171,25 +171,39 @@ export function workoutLabel(event: { title: string; creator: string | null }, n
 }
 
 /**
+ * How a title is compared: exactly, but ignoring case. Done here and not with SQLite's
+ * lower(), which only knows ASCII: "KÖRPER" and "körper" must be the same title.
+ */
+export const titleKey = (title: string) => title.normalize('NFC').toLowerCase();
+
+/**
  * Gives pool workouts to a person where that is certain, and leaves the rest in the pool:
  *  - the home has said before whose this exact title is (`workout_titles`);
  *  - events with the same title at the same time, exactly one per person: one each.
- * Before that, pool workouts whose title the home has called "not a workout" are put aside.
+ * Before that, pool workouts whose exact title the home has called "not a workout" are
+ * put aside. Nothing here looks at the sport or merges events: two events are two workouts.
  * Returns whether anything changed.
  */
 export function autoAssign(scope: HomeScope): boolean {
-  const aside = scope.run(
-    `UPDATE workouts SET ignored = 1
-     WHERE home_id = :home_id AND member_id IS NULL AND ignored = 0
-       AND lower(title) IN (SELECT title FROM ignored_titles WHERE home_id = :home_id)`,
-  ).changes;
-  const rows = scope.all<{ id: string; member: string | null; title: string; date: string; time: string | null }>(
-    `SELECT id, member_id AS member, lower(title) AS title, date, time FROM workouts
-     WHERE home_id = :home_id AND title IS NOT NULL AND ignored = 0
-       AND date >= (SELECT min(date) FROM workouts WHERE home_id = :home_id AND member_id IS NULL AND ignored = 0)
-     ORDER BY date, time, rowid`,
+  const ignoredTitles = new Set(
+    scope.all<{ title: string }>('SELECT title FROM ignored_titles WHERE home_id = :home_id').map((entry) => entry.title),
   );
-  if (rows.length === 0) return aside > 0;
+  let changed = false;
+  const rows = scope
+    .all<{ id: string; member: string | null; title: string; date: string; time: string | null }>(
+      `SELECT id, member_id AS member, title, date, time FROM workouts
+       WHERE home_id = :home_id AND title IS NOT NULL AND ignored = 0
+         AND date >= (SELECT min(date) FROM workouts WHERE home_id = :home_id AND member_id IS NULL AND ignored = 0)
+       ORDER BY date, time, rowid`,
+    )
+    .map((row) => ({ ...row, title: titleKey(row.title) }))
+    .filter((row) => {
+      if (row.member !== null || !ignoredTitles.has(row.title)) return true;
+      scope.run('UPDATE workouts SET ignored = 1 WHERE home_id = :home_id AND id = :id', { id: row.id });
+      changed = true;
+      return false;
+    });
+  if (rows.length === 0) return changed;
   const members = scope
     .all<{ id: string }>('SELECT id FROM members WHERE home_id = :home_id ORDER BY rowid')
     .map((member) => member.id);
@@ -204,7 +218,6 @@ export function autoAssign(scope: HomeScope): boolean {
     groups.set(key, [...(groups.get(key) ?? []), row]);
   }
 
-  let changed = aside > 0;
   const give = (id: string, member: string) => {
     scope.run('UPDATE workouts SET member_id = :member WHERE home_id = :home_id AND id = :id', { id, member });
     changed = true;
@@ -244,11 +257,13 @@ export function assignWorkout(scope: HomeScope, id: string, memberId: string | n
   }
   scope.run('UPDATE workouts SET member_id = :member, ignored = 0 WHERE home_id = :home_id AND id = :id', { id, member: memberId });
   if (workout.title === null) return true;
-  const title = workout.title.toLowerCase();
+  const title = titleKey(workout.title);
   // Saying whose it is, or putting it back into the pool, also says that it is a workout
   // after all: the others that were put aside with this title come back into the pool.
   scope.run('DELETE FROM ignored_titles WHERE home_id = :home_id AND title = :title', { title });
-  scope.run('UPDATE workouts SET ignored = 0 WHERE home_id = :home_id AND ignored = 1 AND lower(title) = :title', { title });
+  for (const aside of scope.all<{ id: string; title: string }>('SELECT id, title FROM workouts WHERE home_id = :home_id AND ignored = 1 AND title IS NOT NULL')) {
+    if (titleKey(aside.title) === title) scope.run('UPDATE workouts SET ignored = 0 WHERE home_id = :home_id AND id = :id', { id: aside.id });
+  }
   if (memberId === null) {
     scope.run('DELETE FROM workout_titles WHERE home_id = :home_id AND title = :title', { title });
   } else {
@@ -266,7 +281,8 @@ export function assignWorkout(scope: HomeScope, id: string, memberId: string | n
  * "Not a workout": a calendar event taken for one by mistake. It leaves the pool (or its
  * owner) and is counted and shown nowhere; the row stays so that the calendar does not
  * bring it back. The home learns this too: other pool workouts and future events with
- * exactly this title are put aside as well. Returns false if there is no such workout.
+ * exactly this title (the whole title, ignoring case; never a part of it, never the
+ * sport) are put aside as well. Returns false if there is no such workout.
  */
 export function ignoreWorkout(scope: HomeScope, id: string): boolean {
   const workout = scope.get<{ title: string | null }>(
@@ -276,7 +292,7 @@ export function ignoreWorkout(scope: HomeScope, id: string): boolean {
   if (!workout) return false;
   scope.run('UPDATE workouts SET member_id = NULL, ignored = 1 WHERE home_id = :home_id AND id = :id', { id });
   if (workout.title === null) return true;
-  const title = workout.title.toLowerCase();
+  const title = titleKey(workout.title);
   scope.run('DELETE FROM workout_titles WHERE home_id = :home_id AND title = :title', { title });
   scope.run('INSERT INTO ignored_titles (home_id, title) VALUES (:home_id, :title) ON CONFLICT DO NOTHING', { title });
   autoAssign(scope);

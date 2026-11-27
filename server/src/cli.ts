@@ -2,9 +2,11 @@
 //   npm run invite                     single-use invite for a new home
 //   npm run make-admin -- <member id>  grant system admin rights
 //   npm run vapid-key                  print a new key for Web Push
+//   npm run calendar-debug             what the sync makes of every linked calendar, and why
 //   node server/src/cli.ts backup <database> <copy>   a consistent copy (used by deploy.sh)
 import { makeSystemAdmin } from './accounts.ts';
-import { newVapidKey } from './secrets.ts';
+import { calendarDebug } from './calendarDebug.ts';
+import { createCipher, newVapidKey } from './secrets.ts';
 import { config } from './config.ts';
 import { openDb } from './db.ts';
 import { createInvite, inviteUrl } from './invites.ts';
@@ -38,10 +40,17 @@ if (command === 'invite') {
   await db.backup(process.argv[4]);
   db.close();
   console.log(`Backed up ${process.argv[3]} to ${process.argv[4]}`);
+} else if (command === 'calendar-debug') {
+  // Reads the calendars now, without the "unchanged since last time" shortcut, and
+  // changes nothing. The output holds event titles, but no link and no secret.
+  const db = openDb(config.dbFile);
+  migrate(db, config.migrationsDir);
+  console.log(await calendarDebug(db, createCipher(config.secretKey())));
+  db.close();
 } else if (command === 'vapid-key') {
   console.log('Set this in the server\'s environment (and keep a copy in your password manager):\n');
   console.log(`  WEOK_VAPID_PRIVATE_KEY=${newVapidKey().toString('base64url')}`);
 } else {
-  console.error('Usage: npm run invite | npm run make-admin -- <member id> | npm run vapid-key');
+  console.error('Usage: npm run invite | npm run make-admin -- <member id> | npm run vapid-key | npm run calendar-debug');
   process.exitCode = 1;
 }

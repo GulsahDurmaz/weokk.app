@@ -36,6 +36,23 @@ function inZone(time: ICAL.Time, zone: string): { date: string; time: string | n
 }
 
 /**
+ * Turns the bytes of an ICS file into text. Long lines are folded (continued on the next
+ * line after a space or tab), and folding counts bytes, so it may cut a character such
+ * as an emoji in two. Unfolding first and decoding afterwards keeps long titles whole.
+ */
+export function decodeIcs(bytes: Uint8Array): string {
+  const out = Buffer.alloc(bytes.length);
+  let length = 0;
+  for (let index = 0; index < bytes.length; index++) {
+    const [byte, next, after] = [bytes[index]!, bytes[index + 1], bytes[index + 2]];
+    if (byte === 13 && next === 10 && (after === 32 || after === 9)) index += 2;
+    else if (byte === 10 && (next === 32 || next === 9)) index += 1;
+    else out[length++] = byte;
+  }
+  return out.subarray(0, length).toString('utf8');
+}
+
+/**
  * Parses an ICS file and returns every occurrence that starts between `from` and `to`
  * (YYYY-MM-DD, inclusive, home time). Repeating events are expanded, honouring EXDATE
  * and moved or changed single occurrences (RECURRENCE-ID); times are converted from the
@@ -53,8 +70,14 @@ export function parseIcs(text: string, options: { zone: string; from: string; to
       if (event.uid && event.startDate) events.set(event.uid, event);
     }
   }
+  // A changed occurrence belongs to its series; if the file does not carry the series
+  // (it happens in published calendars), the occurrence is an event of its own.
+  const orphans: ICAL.Event[] = [];
   for (const vevent of vevents) {
-    if (vevent.hasProperty('recurrence-id')) events.get(String(vevent.getFirstPropertyValue('uid')))?.relateException(vevent);
+    if (!vevent.hasProperty('recurrence-id')) continue;
+    const series = events.get(String(vevent.getFirstPropertyValue('uid')));
+    if (series) series.relateException(vevent);
+    else orphans.push(new ICAL.Event(vevent));
   }
 
   const { zone, from, to } = options;
@@ -66,6 +89,9 @@ export function parseIcs(text: string, options: { zone: string; from: string; to
     found.push({ uid, title: item.summary || 'Untitled', ...when, creator: typeof creator === 'string' && creator ? creator : null });
   };
 
+  for (const orphan of orphans) {
+    if (orphan.uid && orphan.startDate) keep(`${orphan.uid}:${String(orphan.component.getFirstPropertyValue('recurrence-id'))}`, orphan, orphan.startDate);
+  }
   for (const event of events.values()) {
     if (!event.isRecurring()) {
       keep(event.uid, event, event.startDate);
