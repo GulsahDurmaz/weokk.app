@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import type { CSSProperties, FormEvent, PointerEvent } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import type { CSSProperties, FormEvent, PointerEvent, ReactNode } from 'react';
 import { exerciseBall } from '@weok/shared';
 import type { ExerciseSummary, StatsPeriod, Workout } from '@weok/shared';
 import { api } from './api.ts';
-import { Horizon } from './Horizon.tsx';
+import { Horizon, useReducedMotion, useViewport } from './Horizon.tsx';
 import type { BallSpec } from './Horizon.tsx';
 import { Icon } from './icons.tsx';
 import { useForeground, useLive } from './live.ts';
@@ -14,8 +14,12 @@ import { StudioEditor } from './Sports.tsx';
 import { formatWhen, shortDate, WEEKDAYS, weekdayOf } from './time.ts';
 import { useLongPress } from './useLongPress.ts';
 
-/** The horizon sits at 480 of 844 px on this page. */
+/** The horizon sits at 480 of 844 px on this page, or lower when the balls need more room. */
 const LINE_AT = 480 / 844;
+/** Space kept between the pool's area and the top of the tallest ball. */
+const ROOM_ABOVE = 20;
+/** Share of the remaining distance the line covers per 60 Hz frame when it moves: short and calm. */
+const LINE_EASE = 0.16;
 const GAP = 48;
 /** The pool shows this many balls; the rest wait above, out of sight. */
 const POOL_PILE = 4;
@@ -168,6 +172,64 @@ function WorkoutRow({ workout, dated, onHold }: { workout: Workout; dated: boole
   );
 }
 
+/** A number that follows its target over a few frames (at once with Reduce Motion). */
+function useEased(target: number): number {
+  const calm = useReducedMotion();
+  const [value, setValue] = useState(target);
+  const current = useRef(target);
+  useEffect(() => {
+    if (calm) {
+      current.current = target;
+      return setValue(target);
+    }
+    let raf = 0;
+    let last = performance.now();
+    const step = (time: number) => {
+      const k = 1 - Math.pow(1 - LINE_EASE, Math.min(100, time - last) / (1000 / 60));
+      last = time;
+      let next = current.current + (target - current.current) * k;
+      if (Math.abs(target - next) < 0.5) next = target;
+      current.current = next;
+      setValue(next);
+      if (next !== target) raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [target, calm]);
+  return value;
+}
+
+/**
+ * The page under the sheets: the pool's area at the top, then room for the tallest ball
+ * shown (with its jump), then the horizon line, then the selectors. Ball sizes are
+ * absolute, so room is made instead: the line sits at its usual place or lower, as far
+ * below the pool as the tallest ball needs. When that makes the page taller than the
+ * screen, the page scrolls. The line moves to a new place with a short, calm transition.
+ */
+function Stage({ balls, children }: { balls: BallSpec[]; children: ReactNode }) {
+  const { width, height } = useViewport();
+  const probe = useRef<HTMLSpanElement>(null);
+  const [poolBottom, setPoolBottom] = useState(292);
+  // Where the pool's fixed area ends depends on the phone's safe area: measured, not assumed.
+  useLayoutEffect(() => {
+    if (probe.current) setPoolBottom(probe.current.offsetTop + probe.current.offsetHeight);
+  }, [width, height]);
+
+  const usual = Math.round(height * LINE_AT);
+  const tallest = Math.max(0, ...balls.map((ball) => 2 * ball.pose.r + ball.pose.lift));
+  const line = Math.round(useEased(Math.max(usual, Math.ceil(poolBottom + ROOM_ABOVE + tallest))));
+  // Everything below the line keeps its distance from it.
+  const pageHeight = line + (height - usual);
+  return (
+    <div className="exercise-page" style={{ height: pageHeight }}>
+      <span className="pool-probe" ref={probe} aria-hidden="true" />
+      {/* Sizes are absolute, so in any view the balls may not fit sideways either: then the strip scrolls. */}
+      <Horizon balls={balls} lineAt={LINE_AT} lineY={line} height={pageHeight} gap={GAP} scroll />
+      {children}
+    </div>
+  );
+}
+
 /** A studio that is not in the list yet: typed in. */
 function NewStudio({ onSubmit }: { onSubmit: (name: string) => void }) {
   const [name, setName] = useState('');
@@ -287,9 +349,8 @@ export function Exercise() {
   const listed = open?.sheet === 'list' ? lists[open.list] : undefined;
 
   return (
-    <main className="home">
-      {/* Sizes are absolute, so in any view the balls may not fit: then the strip scrolls. */}
-      <Horizon balls={balls} lineAt={LINE_AT} gap={GAP} scroll />
+    <main className="home exercise">
+      <Stage balls={balls}>
       <button className="back" aria-label="Back" onClick={() => navigate('/')}>
         <Icon name="back" size={22} />
       </button>
@@ -316,6 +377,7 @@ export function Exercise() {
         {tab('Last', current.kind === 'last' || (current.kind === 'person' && !other), () => setCompare({ kind: 'last' }), LAST[shown])}
         {tab('Sports', current.kind === 'sports', () => setCompare({ kind: 'sports' }))}
       </div>
+      </Stage>
 
       {open?.sheet === 'list' && listed && (
         <Sheet label={listed.title} onClose={() => setOpen(null)}>

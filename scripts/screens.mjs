@@ -189,6 +189,8 @@ const SCREENS = {
   '19d': { path: '/exercise', fixtures: { 'GET /api/exercise': { ...exercise(2, 3), me: { ...exercise(2, 3).me, now: [['Beat81', 9], ['YTTP', 6], ['Holmes Place', 4], ['Boulderklub', 2], ['Lotus Loft', 1], ['Urban Heroes', 1]].flatMap(([sport, count]) => done('G', count).map((entry, index) => ({ ...entry, id: `${sport}${index}`, sport, studioId: sport, title: `${sport} class` }))) } } }, steps: [click('.tabs.compare .tab:nth-child(3)'), { wait: 400 }, { js: `document.querySelector('.horizon-strip').scrollTo({ left: 5000 })` }, { wait: 600 }] },
   '17c': { path: '/exercise', fixtures: { 'GET /api/exercise': exercise(1, 3, 2) } },
   '17d': { path: '/exercise', fixtures: { 'GET /api/exercise': { ...exercise(70, 30), period: 'Y' } } },
+  '17e': { path: '/exercise', fixtures: { 'GET /api/exercise': { ...exercise(70, 30), period: 'Y', pool } }, steps: [{ wait: 1500 }] },
+  '17f': { path: '/exercise', fixtures: { 'GET /api/exercise': { ...exercise(70, 30), period: 'Y', pool } }, steps: [{ wait: 1500 }, { js: `document.querySelector('.home.exercise').scrollTo({ top: 5000 })` }, { wait: 400 }] },
   '33': { path: '/exercise/settings' },
   '21b': { path: '/exercise', steps: [click('svg.horizon g[role="button"]:nth-of-type(2)')] },
   '21c': { path: '/exercise', fixtures: { 'GET /api/exercise': { ...exercise(2, 3), pool } }, steps: [{ wait: 1200 }, click('.pool-ball')] },

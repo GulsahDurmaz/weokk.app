@@ -29,7 +29,7 @@ export interface BallSpec {
   onHold?: () => void;
 }
 
-function useReducedMotion(): boolean {
+export function useReducedMotion(): boolean {
   const [reduced, setReduced] = useState(() => matchMedia('(prefers-reduced-motion: reduce)').matches);
   useEffect(() => {
     const query = matchMedia('(prefers-reduced-motion: reduce)');
@@ -40,7 +40,7 @@ function useReducedMotion(): boolean {
   return reduced;
 }
 
-function useViewport() {
+export function useViewport() {
   const [size, setSize] = useState({ width: innerWidth, height: innerHeight });
   useEffect(() => {
     const update = () => setSize({ width: innerWidth, height: innerHeight });
@@ -223,18 +223,23 @@ function stripGap(radii: number[], width: number, base: number): number {
 /**
  * @param lineAt where the horizon sits, as a share of the viewport height
  * @param gap space between neighbouring balls
+ * @param lineY where the horizon sits, in pixels from the top (instead of `lineAt`)
+ * @param height how tall the drawing is, when that is not the viewport (a page that scrolls)
  * @param scroll when the balls do not fit the screen, keep their sizes and let the whole
  *   strip (balls, line and dips) scroll sideways instead of running off both edges
  */
-export function Horizon({ balls: specs, lineAt, gap, scroll }: { balls: BallSpec[]; lineAt: number; gap?: number; scroll?: boolean }) {
-  const { width, height } = useViewport();
+export function Horizon(props: { balls: BallSpec[]; lineAt: number; lineY?: number; height?: number; gap?: number; scroll?: boolean }) {
+  const { balls: specs, lineAt, gap, scroll } = props;
+  const viewport = useViewport();
+  const { width } = viewport;
+  const height = props.height ?? viewport.height;
   const calm = useReducedMotion();
   const frame = usePoses(specs, calm);
   const strip = useRef<HTMLDivElement>(null);
   const keys = specs.map((spec) => spec.key).join('|');
   // Other balls (another period, say): start from the left again.
   useEffect(() => strip.current?.scrollTo({ left: 0 }), [keys]);
-  const lineY = Math.round(height * lineAt);
+  const lineY = props.lineY ?? Math.round(viewport.height * lineAt);
   if (!frame) return null;
 
   // Measured on the target sizes, so the strip does not change while balls ease.

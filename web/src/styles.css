@@ -977,6 +977,30 @@ button.page-icon {
   bottom: calc(env(safe-area-inset-bottom) + 124px);
 }
 
+/* The exercise page may be taller than the screen (big balls need room below the pool):
+   then it scrolls, and everything on it, selectors included, scrolls with it. */
+.home.exercise {
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+}
+
+.exercise-page {
+  position: relative;
+  min-height: 100%;
+}
+
+/* The pool's fixed area, whether or not anything is in it. Never drawn: only measured. */
+.pool-probe {
+  position: absolute;
+  left: 0;
+  top: calc(var(--top) + 56px);
+  width: 1px;
+  height: 180px;
+  visibility: hidden;
+  pointer-events: none;
+}
+
 /* The pool: calendar workouts nobody has been given yet, piled at the top of the page.
    The front ball carries the count and is swiped left or right, towards an initial. */
 .pool {
@@ -984,6 +1008,7 @@ button.page-icon {
   left: 0;
   right: 0;
   top: calc(var(--top) + 56px);
+  height: 180px;
   display: flex;
   flex-direction: column;
   align-items: center;
