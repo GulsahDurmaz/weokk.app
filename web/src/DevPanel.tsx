@@ -171,14 +171,21 @@ export default function DevPanel({ onChange }: { onChange: (circles: Circle[] | 
                   <input
                     type="checkbox"
                     style={{ width: 'auto', height: 'auto' }}
-                    checked={events.daysToNextTogether !== null}
-                    onChange={(e) => change({ daysToNextTogether: e.target.checked ? 7 : null })}
+                    checked={events.done}
+                    onChange={(e) => change({ ...events, done: e.target.checked })}
                   />
-                  something together
+                  date night done
                 </label>
-                {events.daysToNextTogether !== null && (
-                  <Num label="in days" value={events.daysToNextTogether} onChange={(days) => change({ daysToNextTogether: days })} />
-                )}
+                <label style={{ ...row, gap: 3, width: 'auto', flexDirection: 'row' }}>
+                  <input
+                    type="checkbox"
+                    style={{ width: 'auto', height: 'auto' }}
+                    checked={events.daysToNext !== null}
+                    onChange={(e) => change({ ...events, daysToNext: e.target.checked ? 7 : null })}
+                  />
+                  planned
+                </label>
+                {events.daysToNext !== null && <Num label="in days" value={events.daysToNext} onChange={(days) => change({ ...events, daysToNext: days })} />}
               </>
             )}
           </Section>

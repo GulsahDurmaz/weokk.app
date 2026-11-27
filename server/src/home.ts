@@ -1,5 +1,5 @@
 import type { HomeInput } from '@weok/shared';
-import { eventsInput } from './events.ts';
+import { eventsInput } from './dateNight.ts';
 import { exerciseInput } from './exercise.ts';
 import { shoppingInput } from './items.ts';
 import { mealsInput } from './meals.ts';

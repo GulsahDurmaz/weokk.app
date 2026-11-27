@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import type { Me } from '@weok/shared';
 import { api } from './api.ts';
 import { Calendar } from './Calendar.tsx';
-import { Events } from './Events.tsx';
+import { DateNight } from './DateNight.tsx';
 import { Exercise } from './Exercise.tsx';
 import { ExerciseSettings } from './ExerciseSettings.tsx';
 import { Home } from './Home.tsx';
@@ -37,7 +37,7 @@ export function App() {
   if (path === '/meals') return <Meals />;
   if (path === '/exercise') return <Exercise />;
   if (path === '/exercise/settings') return <ExerciseSettings me={me} onChanged={refresh} />;
-  if (path === '/events') return <Events />;
+  if (path === '/events') return <DateNight />;
   if (path === '/calendar') return <Calendar me={me} />;
   return <Home me={me} />;
 }

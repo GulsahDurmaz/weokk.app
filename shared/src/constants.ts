@@ -63,9 +63,17 @@ export const EXERCISE_EMPTY_DIAMETER = 32;
 /** Past the weekly target a ball jumps higher, up to this many extra workouts. */
 export const EXERCISE_MAX_EXTRA = 3;
 
-// Events
-/** Nothing together within this many days is "needs attention"; closer events are bigger. */
-export const EVENTS_HORIZON_DAYS = 14;
+// Date night (the heart circle)
+/** An event from a linked calendar is a date night when its title contains this, in any case. */
+export const DATE_NIGHT_TITLE = 'date night';
+/**
+ * The goal is one date night per calendar month. A planned one is a resting circle that
+ * grows slightly as the date comes closer: this size when it is this many days away or
+ * more, and up to the other size on the day itself. Once it has been, the circle is full.
+ */
+export const DATE_NIGHT_FAR_DAYS = 30;
+export const DATE_NIGHT_SIZE_FAR = 0.3;
+export const DATE_NIGHT_SIZE_NEAR = 0.7;
 
 /** From this size on a circle counts as pressing the line. */
 export const PRESSING_FROM_SIZE = 0.75;

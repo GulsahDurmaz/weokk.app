@@ -1,21 +1,15 @@
-import { randomUUID } from 'node:crypto';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
-import { EVENTS_HORIZON_DAYS } from '@weok/shared';
-import type { CalendarData, EventItem, EventList, HomeInput } from '@weok/shared';
+import type { CalendarData, EventItem } from '@weok/shared';
 import type { Db } from './db.ts';
 import { HttpError } from './errors.ts';
 import { DONE, timeZone, trackedWeek, weekProgress } from './exercise.ts';
-import type { Publish } from './live.ts';
 import { listMeals } from './meals.ts';
 import { homeScope } from './scope.ts';
 import type { HomeScope } from './scope.ts';
 import type { Session } from './sessions.ts';
 import { addDays, daysBetween, localDate } from './time.ts';
-import { recordActivity } from './updates.ts';
 
-/** How many upcoming events the events page gets. */
-const UPCOMING = 12;
 /** The calendar answers for at most this many days at once. */
 const MAX_RANGE_DAYS = 62;
 
@@ -36,80 +30,6 @@ function eventsBetween(scope: HomeScope, from: string, to: string, limit = 500):
       { from, to, limit },
     )
     .map(toEvent);
-}
-
-/** Days until the next thing planned together (0 = today), or null if there is none ahead. */
-function daysToNextTogether(scope: HomeScope, today: string): number | null {
-  const next = scope.get<{ date: string }>(
-    'SELECT min(date) AS date FROM events WHERE home_id = :home_id AND together = 1 AND date >= :today',
-    { today },
-  );
-  return next?.date ? daysBetween(today, next.date) : null;
-}
-
-/** The events page: what is coming up, and whether there is time for two within 14 days. */
-export function listEvents(scope: HomeScope, now = new Date()): EventList {
-  const today = localDate(timeZone(scope), now);
-  const days = daysToNextTogether(scope, today);
-  return {
-    today,
-    events: eventsBetween(scope, today, '9999-12-31', UPCOMING),
-    togetherSoon: days !== null && days <= EVENTS_HORIZON_DAYS,
-  };
-}
-
-export function addEvent(
-  scope: HomeScope,
-  memberId: string,
-  input: { title: string; date: string; time?: string | null; note?: string; together?: boolean },
-): string {
-  const id = randomUUID();
-  scope.run(
-    `INSERT INTO events (id, home_id, title, date, time, note, together, created_by)
-     VALUES (:id, :home_id, :title, :date, :time, :note, :together, :member)`,
-    {
-      id,
-      title: input.title,
-      date: input.date,
-      time: input.time ?? null,
-      note: input.note ?? '',
-      together: input.together ? 1 : 0,
-      member: memberId,
-    },
-  );
-  return id;
-}
-
-/** Changes an event. Returns false if it does not exist in this home. */
-export function updateEvent(
-  scope: HomeScope,
-  id: string,
-  changes: { title?: string; date?: string; time?: string | null; note?: string; together?: boolean },
-): boolean {
-  const columns = {
-    title: changes.title,
-    date: changes.date,
-    time: changes.time,
-    note: changes.note,
-    together: changes.together === undefined ? undefined : Number(changes.together),
-  };
-  let found = scope.get('SELECT 1 FROM events WHERE home_id = :home_id AND id = :id', { id }) !== undefined;
-  for (const [column, value] of Object.entries(columns)) {
-    if (value === undefined || !found) continue;
-    found = scope.run(`UPDATE events SET ${column} = :value WHERE home_id = :home_id AND id = :id`, { id, value }).changes === 1;
-  }
-  return found;
-}
-
-export function deleteEvent(scope: HomeScope, id: string): boolean {
-  return scope.run('DELETE FROM events WHERE home_id = :home_id AND id = :id', { id }).changes === 1;
-}
-
-/** The events part of the home screen input; null while the home has never had an event. */
-export function eventsInput(scope: HomeScope, date = new Date()): HomeInput['events'] {
-  const any = scope.get<{ n: number }>('SELECT count(*) AS n FROM events WHERE home_id = :home_id');
-  if (!any || any.n === 0) return null;
-  return { daysToNextTogether: daysToNextTogether(scope, localDate(timeZone(scope), date)) };
 }
 
 /**
@@ -164,51 +84,9 @@ export function calendar(scope: HomeScope, range: { from?: string; to?: string }
 }
 
 const dateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((value) => !Number.isNaN(Date.parse(`${value}T00:00:00Z`)));
-const timeSchema = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
 
-export function registerEventRoutes(
-  app: FastifyInstance,
-  db: Db,
-  auth: (req: FastifyRequest) => Session,
-  publish: Publish,
-): void {
-  const eventSchema = z.object({
-    title: z.string().trim().min(1).max(60),
-    date: dateSchema,
-    time: timeSchema.nullish(),
-    note: z.string().trim().max(500).optional(),
-    together: z.boolean().optional(),
-  });
-
-  app.get('/api/events', (req): EventList => listEvents(homeScope(db, auth(req).homeId)));
-
-  app.patch('/api/events/:id', (req) => {
-    const session = auth(req);
-    const { id } = z.object({ id: z.string().min(1).max(64) }).parse(req.params);
-    const changes = eventSchema.partial().parse(req.body);
-    if (!updateEvent(homeScope(db, session.homeId), id, changes)) throw new HttpError(404, 'No such event');
-    publish(session.homeId, 'event.updated', id, changes);
-    return { ok: true };
-  });
-
-  app.post('/api/events', (req) => {
-    const session = auth(req);
-    const input = eventSchema.parse(req.body);
-    const scope = homeScope(db, session.homeId);
-    const id = addEvent(scope, session.memberId, input);
-    recordActivity(scope, session.memberId, 'events', `Added ${input.title}`);
-    publish(session.homeId, 'event.created', id, input);
-    return { id };
-  });
-
-  app.delete('/api/events/:id', (req) => {
-    const session = auth(req);
-    const { id } = z.object({ id: z.string().min(1).max(64) }).parse(req.params);
-    if (!deleteEvent(homeScope(db, session.homeId), id)) throw new HttpError(404, 'No such event');
-    publish(session.homeId, 'event.deleted', id);
-    return { ok: true };
-  });
-
+/** The calendar is read-only: events come from the linked calendars. */
+export function registerEventRoutes(app: FastifyInstance, db: Db, auth: (req: FastifyRequest) => Session): void {
   app.get('/api/calendar', (req): CalendarData => {
     const session = auth(req);
     const range = z.object({ from: dateSchema.optional(), to: dateSchema.optional() }).parse(req.query);

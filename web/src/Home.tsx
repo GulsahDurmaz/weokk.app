@@ -11,7 +11,7 @@ import { useLongPress } from './useLongPress.ts';
 /** The horizon sits at 460 of 844 px in the designs. */
 const LINE_AT = 460 / 844;
 
-const LABEL = { meals: 'Meals', shopping: 'Shopping', exercise: 'Exercise', events: 'Events and our time' };
+const LABEL = { meals: 'Meals', shopping: 'Shopping', exercise: 'Exercise', events: 'Date night' };
 const STATE_LABEL = {
   empty: ' – start here',
   sinking: ' – needs attention',

@@ -23,8 +23,6 @@ export const BACKUPS_KEPT = 14;
 /** This many failures in a row alert the system admins. */
 export const FAILURES_BEFORE_ALERT = 3;
 const ACTIVITY_KEPT_DAYS = 30;
-/** Event reminders go out in the morning. */
-const EVENT_REMINDER_AT = 9 * 60;
 const BACKUP_AT = 3 * 60;
 
 export interface JobDeps {
@@ -112,25 +110,6 @@ export function createJobs(deps: JobDeps) {
     });
   }
 
-  /** In the morning: every event that is 3 days or 1 day away. */
-  async function eventReminder(scope: HomeScope, today: string): Promise<void> {
-    const members = scope.all<{ id: string }>('SELECT id FROM members WHERE home_id = :home_id').map((member) => member.id);
-    for (const [days, when] of [[3, 'in 3 days'], [1, 'tomorrow']] as const) {
-      const events = scope.all<{ id: string; title: string; time: string | null }>(
-        'SELECT id, title, time FROM events WHERE home_id = :home_id AND date = :date ORDER BY time IS NULL, time, rowid',
-        { date: addDays(today, days) },
-      );
-      for (const event of events) {
-        await notify(scope.homeId, members, {
-          title: APP_NAME,
-          body: `${event.title} is ${when}${event.time ? ` at ${event.time}` : ''}.`,
-          url: '/events',
-          tag: `event-${event.id}`,
-        });
-      }
-    }
-  }
-
   /** A consistent copy of the database; the oldest ones beyond 14 are removed. */
   async function backup(date: string): Promise<void> {
     fs.mkdirSync(deps.backupDir, { recursive: true });
@@ -193,7 +172,6 @@ export function createJobs(deps: JobDeps) {
           await once('shopping-reminder', home.id, occurrence, SHOPPING_WARN_MINUTES - 10, () => shoppingReminder(scope));
         }
 
-        await once('event-reminder', home.id, due({ minutes: EVENT_REMINDER_AT }), 12 * 60, () => eventReminder(scope, clock.date));
       }
 
       // The server's own clock decides when it is night.

@@ -18,6 +18,7 @@ import type { HomeScope } from './scope.ts';
 import type { Cipher } from './secrets.ts';
 import type { Session } from './sessions.ts';
 import { detectStudio, studioFromTitle } from './studios.ts';
+import { isDateNight } from './dateNight.ts';
 import { addDays, localDate, parseWeekly, zonedTime } from './time.ts';
 
 /** How often a link is read: normally, and on Sunday evening when the week is planned. */
@@ -132,24 +133,31 @@ function syncSport(scope: HomeScope, linkId: string, found: Occurrence[], from: 
   return autoAssign(scope) || changed;
 }
 
-/** Us calendar: every event becomes an event together. */
-function syncUs(scope: HomeScope, found: Occurrence[], from: string, to: string): boolean {
+/**
+ * Events of a calendar become events of the home: all of them for the Us calendar, only
+ * the date nights for a sport calendar. Like workouts, an event is imported once per home
+ * (by UID) and belongs to the link that saw it first; that link updates and removes it.
+ */
+function syncEvents(scope: HomeScope, linkId: string, found: Occurrence[], from: string, to: string): boolean {
   const wanted = new Map(found.map((occurrence) => [occurrence.uid, occurrence]));
-  const existing = scope.all<{ id: string; uid: string; title: string; date: string; time: string | null }>(
-    `SELECT id, external_uid AS uid, title, date, time FROM events
-     WHERE home_id = :home_id AND source = 'calendar' AND date >= :from AND date <= :to`,
-    { from, to },
+  const existing = scope.all<{ id: string; uid: string; link: string | null; title: string; date: string; time: string | null }>(
+    `SELECT id, external_uid AS uid, link_id AS link, title, date, time FROM events
+     WHERE home_id = :home_id AND source = 'calendar' AND external_uid IS NOT NULL`,
   );
   let changed = false;
   for (const row of existing) {
     const next = wanted.get(row.uid);
     wanted.delete(row.uid);
+    if (row.link !== null && row.link !== linkId) continue;
     if (!next) {
-      scope.run('DELETE FROM events WHERE home_id = :home_id AND id = :id', { id: row.id });
-      changed = true;
-    } else if (next.title !== row.title || next.date !== row.date || next.time !== row.time) {
-      scope.run('UPDATE events SET title = :title, date = :date, time = :time WHERE home_id = :home_id AND id = :id', {
+      if (row.link === linkId && row.date >= from && row.date <= to) {
+        scope.run('DELETE FROM events WHERE home_id = :home_id AND id = :id', { id: row.id });
+        changed = true;
+      }
+    } else if (row.link !== linkId || next.title !== row.title || next.date !== row.date || next.time !== row.time) {
+      scope.run('UPDATE events SET link_id = :link, title = :title, date = :date, time = :time WHERE home_id = :home_id AND id = :id', {
         id: row.id,
+        link: linkId,
         title: next.title,
         date: next.date,
         time: next.time,
@@ -159,9 +167,9 @@ function syncUs(scope: HomeScope, found: Occurrence[], from: string, to: string)
   }
   for (const next of wanted.values()) {
     scope.run(
-      `INSERT INTO events (id, home_id, title, date, time, together, source, external_uid)
-       VALUES (:id, :home_id, :title, :date, :time, 1, 'calendar', :uid)`,
-      { id: randomUUID(), title: next.title, date: next.date, time: next.time, uid: next.uid },
+      `INSERT INTO events (id, home_id, title, date, time, together, source, external_uid, link_id)
+       VALUES (:id, :home_id, :title, :date, :time, 1, 'calendar', :uid, :link)`,
+      { id: randomUUID(), title: next.title, date: next.date, time: next.time, uid: next.uid, link: linkId },
     );
     changed = true;
   }
@@ -221,9 +229,14 @@ export function createBridge(
       // A rolling window. Rows that have left it are not touched any more: they are history.
       const { from, to } = importWindow(zone, now);
       const found = parseIcs(text, { zone, from, to });
-      const changed = db.transaction(() =>
-        link.kind === 'sport' ? syncSport(scope, link.id, found, from, to) : syncUs(scope, found, from, to),
-      )();
+      const changed = db.transaction(() => {
+        if (link.kind === 'us') return syncEvents(scope, link.id, found, from, to);
+        // A sport calendar the home shares may hold the date night too: that is an evening
+        // together, not a workout.
+        const nights = found.filter((occurrence) => isDateNight(occurrence.title));
+        const sport = syncSport(scope, link.id, found.filter((occurrence) => !isDateNight(occurrence.title)), from, to);
+        return syncEvents(scope, link.id, nights, from, to) || sport;
+      })();
       mark('etag = :etag, last_modified = :modified, failures = 0, last_error = NULL', {
         etag: response.headers.get('etag'),
         modified: response.headers.get('last-modified'),
@@ -330,7 +343,7 @@ function setLink(scope: HomeScope, cipher: Cipher, today: string, kind: 'sport' 
   }
   if (!old) return;
   if (kind === 'us') {
-    scope.run("DELETE FROM events WHERE home_id = :home_id AND source = 'calendar' AND date >= :today", { today });
+    scope.run('DELETE FROM events WHERE home_id = :home_id AND link_id = :id AND date >= :today', { id: old.id, today });
   } else {
     const heir = scope.get<{ id: string }>(
       "SELECT id FROM calendar_links WHERE home_id = :home_id AND kind = 'sport' AND id <> :id ORDER BY rowid LIMIT 1",
@@ -338,12 +351,14 @@ function setLink(scope: HomeScope, cipher: Cipher, today: string, kind: 'sport' 
     );
     if (heir) {
       scope.run('UPDATE workouts SET link_id = :heir WHERE home_id = :home_id AND link_id = :id', { id: old.id, heir: heir.id });
+      scope.run('UPDATE events SET link_id = :heir WHERE home_id = :home_id AND link_id = :id', { id: old.id, heir: heir.id });
       scope.run(
         'UPDATE calendar_links SET etag = NULL, last_modified = NULL, last_checked = NULL WHERE home_id = :home_id AND id = :heir',
         { heir: heir.id },
       );
     } else {
       scope.run('DELETE FROM workouts WHERE home_id = :home_id AND link_id = :id AND date >= :today', { id: old.id, today });
+      scope.run('DELETE FROM events WHERE home_id = :home_id AND link_id = :id AND date >= :today', { id: old.id, today });
     }
   }
   scope.run('DELETE FROM calendar_links WHERE home_id = :home_id AND id = :id', { id: old.id });

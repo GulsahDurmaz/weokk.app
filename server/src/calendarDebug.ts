@@ -3,6 +3,7 @@
 // link address and no secret.
 import { SPORT_BOOKING_APPS } from '@weok/shared';
 import type { Db } from './db.ts';
+import { isDateNight } from './dateNight.ts';
 import { detectStudio, listStudios, titleKey } from './studios.ts';
 import { decodeIcs, parseIcs } from './ics.ts';
 import type { Occurrence } from './ics.ts';
@@ -95,9 +96,10 @@ export async function calendarDebug(db: Db, cipher: Cipher, fetcher: Fetcher = f
           const kept = scope.get(`SELECT 1 FROM ${link.kind === 'sport' ? 'workouts' : 'events'} WHERE home_id = :home_id AND external_uid = :uid`, { uid: event.uid });
           return `skipped: outside the import window (before ${from})${kept ? ' · kept in the app from an earlier reading' : ''}`;
         }
-        if (link.kind === 'us') {
+        if (link.kind === 'us' || isDateNight(event.title)) {
+          const what = isDateNight(event.title) ? 'date night' : 'calendar event';
           const row = scope.get('SELECT 1 FROM events WHERE home_id = :home_id AND external_uid = :uid', { uid: event.uid });
-          return row ? 'imported → event together' : 'not imported yet → event together at the next reading';
+          return row ? `imported → ${what}` : `not imported yet → ${what} at the next reading`;
         }
 
         const detected = detectStudio(scope, event, { create: false });

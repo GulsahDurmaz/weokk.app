@@ -1001,6 +1001,146 @@ button.page-icon {
   pointer-events: none;
 }
 
+/* --- Date night (designs "DateNight" and "DateNightMissing") --- */
+
+.dn-month,
+.dn-caption,
+.dn-year {
+  position: absolute;
+  left: 0;
+  right: 0;
+  text-align: center;
+}
+
+.dn-month {
+  top: calc(var(--top) + 94px);
+  font-size: 13px;
+  opacity: 0.6;
+}
+
+/* The line sits 384 px below the header; a planned ball presses 14 px into it. */
+.dn-line {
+  position: absolute;
+  left: 0;
+  top: calc(var(--top) + 374px);
+}
+
+.dn-ball {
+  position: absolute;
+  left: 50%;
+  top: calc(var(--top) + 238px);
+  width: 160px;
+  height: 160px;
+  margin-left: -80px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  border-radius: 50%;
+  background: var(--ink);
+  color: var(--cream);
+}
+
+.dn-day {
+  font-size: 44px;
+  line-height: 48px;
+  font-weight: 300;
+  font-variant-numeric: tabular-nums;
+}
+
+.dn-when {
+  font-size: 12px;
+  opacity: 0.7;
+}
+
+.dn-caption {
+  left: 32px;
+  right: 32px;
+  top: calc(var(--top) + 428px);
+  font-size: 13px;
+  line-height: 18px;
+  opacity: 0.7;
+  overflow-wrap: anywhere;
+}
+
+.dn-missing {
+  position: absolute;
+  left: 0;
+  top: calc(var(--top) + 284px);
+}
+
+.dn-caption.missing {
+  top: calc(var(--top) + 454px);
+}
+
+.dn-year {
+  top: calc(var(--top) + 562px);
+  font-size: 12px;
+  opacity: 0.5;
+  font-variant-numeric: tabular-nums;
+}
+
+.dn-months {
+  position: absolute;
+  left: 24px;
+  right: 24px;
+  top: calc(var(--top) + 594px);
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+}
+
+.dn-m {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.dn-dot {
+  width: 20px;
+  height: 20px;
+  box-sizing: border-box;
+  border-radius: 50%;
+}
+
+.dn-initial {
+  font-size: 10px;
+  line-height: 12px;
+  opacity: 0.45;
+}
+
+.dn-m.dn-now .dn-initial {
+  font-weight: 600;
+  opacity: 0.9;
+}
+
+/* A date night happened: filled. */
+.dn-m.dn-done .dn-dot {
+  background: var(--ink);
+}
+
+/* None that month: a faint empty ring. */
+.dn-m.dn-missed .dn-dot {
+  border: 1.5px solid rgba(26, 26, 26, 0.35);
+}
+
+/* The current month: a thick ring, red while nothing is planned. */
+.dn-m.dn-planned .dn-dot {
+  border: 2px solid var(--ink);
+}
+
+.dn-m.dn-open .dn-dot {
+  border: 2px solid var(--red);
+}
+
+/* Still ahead, or before the home started: faint. */
+.dn-m.dn-future .dn-dot,
+.dn-m.dn-before .dn-dot {
+  background: var(--ink);
+  opacity: 0.1;
+}
+
 /* The pool: calendar workouts nobody has been given yet, piled at the top of the page.
    The front ball carries the count and is swiped left or right, towards an initial. */
 .pool {

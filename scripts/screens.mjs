@@ -98,11 +98,8 @@ const exercise = (mine, theirs, last = 0) => ({
   ignored: [],
 });
 const pool = [['Beat81 Park', '2026-11-27', '07:00'], ['Reformer Mitte', '2026-11-24', '18:00'], ['Bouldering', '2026-11-25', '19:00']].map(([sport, date, time]) => ({ id: sport, sport, studioId: null, title: sport === 'Beat81 Park' ? 'Wellhub: Beat81 Park Workout' : sport, date, time, done: date <= THURSDAY, fromCalendar: true, ownerId: null, owner: null }));
-const eventList = {
-  today: THURSDAY,
-  togetherSoon: false,
-  events: [event('Mia’s birthday', '2026-11-27'), event('Housewarming', '2026-11-28', '19:00', 'Bring wine and a small plant.'), event('Lisbon', '2026-12-18')],
-};
+const months = ['done', 'done', 'done', 'missed', 'done', 'done', 'missed', 'done', 'done', 'done', 'planned', 'future'];
+const dateNights = { today: THURSDAY, year: 2026, month: 11, night: { id: 'n1', title: 'Date night – Restaurant Lucia', date: '2026-11-28', time: '20:00' }, done: false, months };
 const calendar = (from, to) => ({
   today: THURSDAY,
   weekStart: '2026-11-23',
@@ -128,7 +125,7 @@ const base = {
   'GET /api/items': shopping,
   'GET /api/meals': weekMeals,
   'GET /api/exercise': exercise(2, 3),
-  'GET /api/events': eventList,
+  'GET /api/date-nights': dateNights,
   'GET /api/calendar': (url) => calendar(url.searchParams.get('from') ?? '2026-11-23', url.searchParams.get('to') ?? '2026-11-29'),
   'GET /api/calendar-links': { sport: { linked: true, checkedAt: null, failing: false }, us: { linked: true, checkedAt: null, failing: false }, feedUrl: null },
   'GET /api/push': { publicKey: '', devices: 0 },
@@ -196,7 +193,8 @@ const SCREENS = {
   '21c': { path: '/exercise', fixtures: { 'GET /api/exercise': { ...exercise(2, 3), pool } }, steps: [{ wait: 1200 }, click('.pool-ball')] },
   '21': { path: '/exercise', fixtures: { 'GET /api/exercise': exercise(2, 2) }, steps: [click('svg.horizon g[role="button"]')] },
   '22': { path: '/events' },
-  '23': { path: '/events', steps: [click('[aria-label^="Housewarming"]')] },
+  '22b': { path: '/events', steps: [click('.dn-ball')] },
+  '23': { path: '/events', fixtures: { 'GET /api/date-nights': { ...dateNights, night: null, months: months.map((state) => (state === 'planned' ? 'open' : state)) } } },
   '24': { path: '/calendar' },
   '25': { path: '/calendar', steps: [click('.tabs.views .tab:nth-child(2)'), click('[aria-label="2026-11-28"]')] },
   '26': { path: '/calendar', steps: [click('.tabs.views .tab:nth-child(3)')] },
@@ -212,7 +210,6 @@ const SCREENS = {
     steps: [click('input.initial'), type('G'), { js: `document.querySelector('input[type=date]').focus()` }, { date: '1993-07-08' }, click('.next'), { wait: 1500 }, click('.next'), { wait: 400 }, click('.next'), { wait: 400 }],
   },
   '30': { path: '/shopping', steps: [click('.add'), { wait: 300 }, type('Lemons')] },
-  '31': { path: '/events', steps: [click('.add'), { wait: 300 }, type('Dinner at Ayşe’s')] },
   '32': { path: '/settings' },
 };
 

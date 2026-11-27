@@ -2,7 +2,6 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { PointerEvent, ReactNode } from 'react';
 import type { CalendarData, Me } from '@weok/shared';
 import { api } from './api.ts';
-import { AddEventSheet } from './Events.tsx';
 import { Icon } from './icons.tsx';
 import { useForeground, useLive } from './live.ts';
 import { navigate } from './nav.ts';
@@ -300,7 +299,6 @@ export function Calendar({ me }: { me: Me }) {
   const [view, setView] = useState<View>('W');
   const [week, setWeek] = useState<CalendarData | undefined>(undefined);
   const [month, setMonth] = useState<CalendarData | undefined>(undefined);
-  const [adding, setAdding] = useState(false);
   // How many months the month view has been swiped away from the current one.
   const [offset, setOffset] = useState(0);
 
@@ -340,12 +338,6 @@ export function Calendar({ me }: { me: Me }) {
       )}
       {view === 'L' && week && <Life me={me} today={week.today} />}
 
-      {view !== 'L' && (
-        <button className="add" aria-label="Add an event" onClick={() => setAdding(true)}>
-          <Icon name="plus" size={18} />
-        </button>
-      )}
-      {adding && week && <AddEventSheet today={week.today} onAdded={() => void load()} onClose={() => setAdding(false)} />}
     </main>
   );
 }

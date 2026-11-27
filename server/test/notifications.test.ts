@@ -7,7 +7,6 @@ import { test } from 'node:test';
 import type { Updates } from '@weok/shared';
 import { buildApp } from '../src/app.ts';
 import type { Db } from '../src/db.ts';
-import { addEvent } from '../src/events.ts';
 import { } from '../src/exercise.ts';
 import { ensureStudio } from '../src/studios.ts';
 import { addItem, listItems, setItemState } from '../src/items.ts';
@@ -17,7 +16,7 @@ import { createPusher, encryptPayload, vapidAuthorization, vapidKeys } from '../
 import type { PushMessage } from '../src/push.ts';
 import { homeScope } from '../src/scope.ts';
 import { createCipher, newVapidKey } from '../src/secrets.ts';
-import { as, freshDb, join, newHome, ORIGIN, workout } from './helpers.ts';
+import { as, event, freshDb, join, newHome, ORIGIN, workout } from './helpers.ts';
 
 /** A browser's side of a push subscription. */
 function browser() {
@@ -166,7 +165,6 @@ test('updates and nudges: the others\' activity is unread until seen; only a nud
   // E does things; ordinary additions never push.
   await call(e.memberId, 'POST', '/api/items', { name: 'Tomatoes', kind: 'oneoff' });
   const tomorrow = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
-  await call(e.memberId, 'POST', '/api/events', { title: 'Housewarming', date: tomorrow });
   for (const name of ['Chili', 'Curry', 'Soup']) {
     const food = (await call(e.memberId, 'POST', '/api/foods', { name })).json<{ id: string }>().id;
     await call(e.memberId, 'POST', '/api/meals', { foodId: food });
@@ -174,10 +172,9 @@ test('updates and nudges: the others\' activity is unread until seen; only a nud
   assert.equal(state.sent.length, 0);
 
   const mine = await updates(g.memberId);
-  assert.deepEqual([mine.unread, mine.from], [3, 'E']);
+  assert.deepEqual([mine.unread, mine.from], [2, 'E']);
   const texts = mine.items.map((item) => [item.section, item.text.replace(/ · \w{3}/, ' · day')]);
   assert.deepEqual(texts.sort(), [
-    ['events', 'Added Housewarming'],
     ['meals', mine.items.find((item) => item.section === 'meals')!.text], // "this" or "next" week, by the day
     ['shopping', 'Added Tomatoes'],
   ].sort());
@@ -187,7 +184,7 @@ test('updates and nudges: the others\' activity is unread until seen; only a nud
 
   // Opening the card marks everything as seen.
   assert.equal((await call(g.memberId, 'POST', '/api/updates/seen')).statusCode, 200);
-  assert.deepEqual([(await updates(g.memberId)).unread, (await updates(g.memberId)).from, (await updates(g.memberId)).items.length], [0, null, 3]);
+  assert.deepEqual([(await updates(g.memberId)).unread, (await updates(g.memberId)).from, (await updates(g.memberId)).items.length], [0, null, 2]);
 
   // A nudge reaches the partner as a push and as an unread update.
   assert.equal((await call(e.memberId, 'POST', '/api/nudges', { kind: 'going_shopping' })).statusCode, 200);
@@ -290,20 +287,13 @@ test('shopping reminder: two hours before shopping time, only if something is ne
   assert.equal(sent.length, 1);
 });
 
-test('event reminders: 3 days and 1 day before every event', async () => {
-  const { g, scope, sent, jobs } = jobSetup();
-  addEvent(scope, g.memberId, { title: 'Dinner out', date: '2026-12-05', time: '20:00', together: true });
-  addEvent(scope, g.memberId, { title: 'Mia’s Birthday', date: '2026-12-03' });
-  addEvent(scope, g.memberId, { title: 'Dentist', date: '2026-12-03' });
-
-  await jobs.tick(new Date('2026-12-02T07:59:00Z')); // 08:59: before the morning round
-  assert.deepEqual(bodies(sent), []);
+test('no reminders for events: nothing is pushed in the morning any more', async () => {
+  const { db, g, sent, jobs } = jobSetup();
+  event(db, g.homeId, 'Date night', '2026-12-05', '20:00');
+  event(db, g.homeId, 'Mia’s Birthday', '2026-12-03');
   await jobs.tick(new Date('2026-12-02T08:00:00Z'));
-  assert.deepEqual(bodies(sent), ['Dinner out is in 3 days at 20:00.', 'Mia’s Birthday is tomorrow.', 'Dentist is tomorrow.']);
-  await jobs.tick(new Date('2026-12-02T09:00:00Z'));
-  assert.equal(sent.length, 3);
   await jobs.tick(new Date('2026-12-04T08:00:00Z'));
-  assert.deepEqual(bodies(sent).slice(3), ['Dinner out is tomorrow at 20:00.']);
+  assert.deepEqual(bodies(sent), []);
 });
 
 test('Monday cleanup and Sunday reset', async () => {

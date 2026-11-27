@@ -10,7 +10,7 @@ const base: HomeInput = {
   meals: { chosen: 3, portionsLeft: 12, portionsTotal: 12 },
   shopping: { needed: 6, minutesToShopping: 2 * 24 * 60 },
   exercise: { daysLeft: 4, members: [{ target: 4, done: 2, booked: 2 }, { target: 4, done: 1, booked: 3 }] },
-  events: { daysToNextTogether: 7 },
+  events: { done: false, daysToNext: 7 },
 };
 const [MEALS, SHOPPING, EXERCISE, EVENTS] = [0, 1, 2, 3] as const;
 const circle = (input: Partial<HomeInput>, index: number) => homeState({ ...base, ...input })[index]!;
@@ -123,14 +123,21 @@ test('exercise: jumps only when everyone reached their target; lift = 34 + 28 ×
   assert.equal(lift(6, 4).lift, JUMP_BASE_LIFT + 3 * JUMP_LIFT_PER_EXTRA);
 });
 
-test('events: closer is bigger; nothing together within 14 days sinks', () => {
-  const at = (days: number | null) => circle({ events: { daysToNextTogether: days } }, EVENTS);
-  assert.equal(at(0).size, 1);
-  assert.equal(at(7).size, 0.5);
-  assert.equal(at(14).size, 0);
-  assert.equal(at(14).state, 'normal');
-  assert.equal(at(15).state, 'sinking');
-  assert.equal(at(null).state, 'sinking');
+test('date night: one per month; red until planned, growing slightly as it comes closer, full once it has been', () => {
+  const heart = (done: boolean, daysToNext: number | null) => circle({ events: { done, daysToNext } }, EVENTS);
+  // Nothing this month and nothing planned for the rest of it: small, red, sinking.
+  assert.deepEqual([heart(false, null).state, heart(false, null).size], ['sinking', 0]);
+  // Planned: black and resting, never red, never pressing...
+  for (const days of [30, 25, 14, 7, 1, 0]) assert.equal(heart(false, days).state, 'normal', `${days}`);
+  // ...and it grows, but only slightly, as the date comes closer.
+  assert.deepEqual([heart(false, 30).size, heart(false, 15).size, heart(false, 0).size], [0.3, 0.5, 0.7]);
+  assert.ok(heart(false, 20).size < heart(false, 3).size);
+  assert.equal(heart(false, 45).size, 0.3); // no smaller than that, however far away
+  // It has been: calm and full for the rest of the month, whatever else is planned.
+  assert.deepEqual([heart(true, null).state, heart(true, null).size, heart(true, null).lift], ['pressing', 1, 0]);
+  assert.deepEqual(heart(true, 5), heart(true, null));
+  // No data at all (no calendar linked yet): an empty ring, not a red one.
+  assert.equal(circle({ events: null }, EVENTS).state, 'empty');
 });
 
 test('each circle looks only at its own data', () => {

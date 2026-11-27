@@ -53,6 +53,16 @@ export function workout(db: Db, homeId: string, memberId: string | null, sport: 
   return id;
 }
 
+/**
+ * Puts an event into a home: as a linked calendar would have brought it in, or
+ * ('manual') as one that was added in the app when that was still possible.
+ */
+export function event(db: Db, homeId: string, title: string, date: string, time: string | null = null, source: 'calendar' | 'manual' = 'calendar', note = ''): string {
+  const id = randomUUID();
+  db.prepare('INSERT INTO events (id, home_id, title, date, time, note, together, source) VALUES (?, ?, ?, ?, ?, ?, 1, ?)').run(id, homeId, title, date, time, note, source);
+  return id;
+}
+
 /** Request headers that sign a member in. */
 export function as(db: Db, memberId: string) {
   return { cookie: `${SESSION_COOKIE}=${createSession(db, memberId)}` };

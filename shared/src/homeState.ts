@@ -1,5 +1,7 @@
 import {
-  EVENTS_HORIZON_DAYS,
+  DATE_NIGHT_FAR_DAYS,
+  DATE_NIGHT_SIZE_FAR,
+  DATE_NIGHT_SIZE_NEAR,
   JUMP_BASE_LIFT,
   JUMP_LIFT_PER_EXTRA,
   MEALS_FULL_WEEK,
@@ -55,8 +57,12 @@ export interface HomeInput {
     members: { target: number; done: number; booked: number }[];
     pool?: { done: number; booked: number };
   } | null;
-  /** Days until the next thing planned together, null if nothing is planned. */
-  events: { daysToNextTogether: number | null } | null;
+  /**
+   * Date night, for the current calendar month. done: one has already been (its date has
+   * passed). daysToNext: days until the next one still to come this month (0 = tonight),
+   * null if none is planned for the rest of the month.
+   */
+  events: { done: boolean; daysToNext: number | null } | null;
 }
 
 const clamp01 = (value: number) => Math.min(1, Math.max(0, value));
@@ -113,12 +119,19 @@ function exercise(input: HomeInput): Circle {
   return settle('exercise', planned / target, planned === 0 || data.daysLeft < missing);
 }
 
+/**
+ * The heart: one date night per calendar month.
+ *  - one has been this month: calm and full for the rest of the month;
+ *  - one is planned for this month: black, resting, growing slightly as it comes closer;
+ *  - neither: small, red, sinking. A new month starts again.
+ */
 function events(input: HomeInput): Circle {
   const data = input.events;
   if (!data) return empty('events');
-  const days = data.daysToNextTogether;
-  if (days === null || days > EVENTS_HORIZON_DAYS) return settle('events', 0, true);
-  return settle('events', 1 - days / EVENTS_HORIZON_DAYS, false);
+  if (data.done) return settle('events', 1, false);
+  if (data.daysToNext === null) return settle('events', 0, true);
+  const closeness = 1 - Math.min(data.daysToNext, DATE_NIGHT_FAR_DAYS) / DATE_NIGHT_FAR_DAYS;
+  return settle('events', DATE_NIGHT_SIZE_FAR + (DATE_NIGHT_SIZE_NEAR - DATE_NIGHT_SIZE_FAR) * closeness, false);
 }
 
 /**

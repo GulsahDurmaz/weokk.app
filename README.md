@@ -8,7 +8,7 @@
 
 weokk is a small web app for two people who keep starting routines and forgetting them by
 Thursday. There are no dashboards and no checklists on its home screen: just four circles
-on a horizon line, for meals, shopping, exercise and time together. Each one sinks, swells
+on a horizon line, for meals, shopping, exercise and date night. Each one sinks, swells
 or jumps with the state of the week, so you can see what is slipping before you have to
 look for it.
 
@@ -21,7 +21,7 @@ look for it.
 | A circle… | means |
 | --- | --- |
 | is an **empty ring** | nothing there yet |
-| **sinks and turns red** | needs attention: no food left, nothing planned together, the week's sport cannot be reached any more |
+| **sinks and turns red** | needs attention: no food left, no date night this month, the week's sport cannot be reached any more |
 | **grows and presses the line** | full: a long shopping list, a complete meal plan |
 | **jumps** | both of you reached your weekly sport target |
 
@@ -37,8 +37,11 @@ Red is used for nothing else.
   apps write to, and one swipe says whose each one is. Two balls sized by raw count compare
   you with your partner, with last week, or studio by studio; the studios are found in the
   bookings themselves.
-- **Events and calendar**: the closer an event, the bigger its circle. A week and month
-  view, and *Weeks of my life*: a hundred years of weeks, the ones together in black.
+- **Date night**: one evening for the two of you every month, read from the calendar by
+  its title. The heart is red until one is planned, grows a little as it comes closer and
+  rests, full, once it has been; twelve small circles show the year.
+- **Calendar**: a week and month view of everything in the linked calendars, and *Weeks of
+  my life*: a hundred years of weeks, the ones together in black.
 - **Two people, one home**: changes appear on the other phone at once, initials show who
   added or did what, and four one-tap nudges ("Going shopping – add anything?") arrive as notifications.
 - **Calendar bridges**: public iCloud calendars are read for sport bookings and shared
@@ -54,6 +57,10 @@ Red is used for nothing else.
 - **Every home is sealed.** One server can host several homes; every query is scoped to the
   signed-in person's home through a single helper, and tests check that nothing crosses over.
 - **Shapes, not words.** Cream, ink and one red; perfect circles only; the system typeface.
+- **Read, don't ask.** Workouts and date nights come from the calendars you already keep.
+  Nothing is logged or added by hand; the app only asks you to correct what it got wrong.
+- **A count is a size.** On the exercise page a ball's area is its number of workouts, the
+  same in every view. On the home screen a circle's size is its section's state, not a count.
 
 ## Built with
 

@@ -19,6 +19,7 @@ import {
 import type { NewPasskey, Profile } from './accounts.ts';
 import type { Db } from './db.ts';
 import { HttpError } from './errors.ts';
+import { registerDateNightRoutes } from './dateNight.ts';
 import { registerEventRoutes } from './events.ts';
 import { registerExerciseRoutes } from './exercise.ts';
 import { registerStudioRoutes } from './studios.ts';
@@ -357,7 +358,8 @@ export function registerRoutes(
   registerMealRoutes(app, db, auth, publish);
   registerExerciseRoutes(app, db, auth, publish);
   registerStudioRoutes(app, db, auth, publish);
-  registerEventRoutes(app, db, auth, publish);
+  registerEventRoutes(app, db, auth);
+  registerDateNightRoutes(app, db, auth);
 
   const pusher = createPusher(db, extras.cipher, { privateKey: extras.vapidKey, subject: extras.vapidSubject, fetcher: extras.fetcher });
   registerUpdateRoutes(app, db, auth, { publish, pusher });

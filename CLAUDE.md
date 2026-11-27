@@ -4,7 +4,7 @@ The app is called **weokk** (`APP_NAME` in `shared/src/index.ts`): use that name
 
 A personal routine web app (PWA) for a couple, designed to also host a few other couples ("homes").
 
-Sections: Meals (weekly meal plan, food collection, optional recipes), Shopping (staples + one-off items), Exercise (personal sports, weekly targets, comparisons), Events (+ a calendar page and a "weeks of my life" view). The home screen shows four circles on a horizon line that grow, press the line, sink (red) or jump depending on each section's state.
+Sections: Meals (weekly meal plan, food collection, optional recipes), Shopping (staples + one-off items), Exercise (workouts read from calendars, weekly targets, comparisons), Date night (one a month, read from calendars; internally still the section id `events` and the path `/events`) (+ a calendar page and a "weeks of my life" view). The home screen shows four circles on a horizon line that grow, press the line, sink (red) or jump depending on each section's state.
 
 ## Principles
 
@@ -117,7 +117,8 @@ Work on one milestone at a time, only when asked. Commit to git at the end of ev
 
 ## Events and calendar
 
-- `server/src/events.ts` holds events and the shared calendar (`/api/events`, `/api/calendar`); `web/src/Events.tsx` (designs 22, 23, 31) and `web/src/Calendar.tsx` (24–26: W, M and L views).
+- **The heart is date night only** (`server/src/dateNight.ts`, `web/src/DateNight.tsx`, designs 22 and 23 = canvas artboards "DateNight" and "DateNightMissing"): a calendar event whose title contains "date night" (`isDateNight`), one per calendar month. `GET /api/date-nights`; the section id stays `events`. Nothing is added or edited in the app, and there are no event reminders.
+- `server/src/events.ts` holds the shared calendar (`/api/calendar`), read-only; `web/src/Calendar.tsx` (24–26: W, M and L views) shows every imported event.
 - Dates are plain `YYYY-MM-DD` strings and times `HH:MM`, both wall-clock in the home's zone. The web app never converts them through the phone's time zone (`web/src/time.ts`).
 - Repeating sports (`recurring_sports`) are expectations, not bookings: they never count towards the target. The calendar marks one as unbooked when there is no workout of that person and sport on its day.
 - **Calendar bridges** (`server/src/links.ts`, `ics.ts`, `secrets.ts`): each person can link a Sport calendar (usually the same shared one) and each home an Us calendar; a `node-cron` job polls them with ETag / If-Modified-Since, sport events become workouts in the pool (one per event UID and home, whatever number of links) and Us events become events together (`source = 'calendar'`, matched by `external_uid`). The import window is rolling: 30 days back, 90 ahead (`IMPORT_PAST_DAYS`, `IMPORT_FUTURE_DAYS`); rows that have left it stay as history and are never removed by a reading. Our own feed is `GET /api/ics/<secret>.ics`; its times carry the home's TZID with a generated VTIMEZONE (`server/src/vtimezone.ts`).

@@ -1,14 +1,15 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { homeState } from '@weok/shared';
-import type { CalendarData, EventList, ExerciseSummary } from '@weok/shared';
+import type { CalendarData, DateNights, ExerciseSummary } from '@weok/shared';
 import { buildApp } from '../src/app.ts';
-import { addEvent, calendar, deleteEvent, eventsInput, listEvents } from '../src/events.ts';
+import { dateNights, eventsInput, isDateNight } from '../src/dateNight.ts';
+import { calendar } from '../src/events.ts';
 import { addRecurring, deleteRecurring, exerciseInput, exerciseSummary } from '../src/exercise.ts';
 import { ensureStudio } from '../src/studios.ts';
 import { homeInput } from '../src/home.ts';
 import { homeScope } from '../src/scope.ts';
-import { as, freshDb, join, newHome, ORIGIN, workout } from './helpers.ts';
+import { as, event, freshDb, join, newHome, ORIGIN, workout } from './helpers.ts';
 
 // Berlin time. 2026-11-30 is a Monday.
 const MONDAY = new Date('2026-11-30T09:00:00Z');
@@ -24,42 +25,64 @@ function couple() {
   return { db, g, e, scope: homeScope(db, g.homeId) };
 }
 
-test('events: upcoming, soonest first; the home circle follows time together', () => {
-  const { g, scope } = couple();
-  const circle = (date: Date) => homeState(homeInput(scope, date))[3]!;
-  assert.equal(eventsInput(scope, MONDAY), null); // never had an event: empty ring
-  assert.equal(circle(MONDAY).state, 'empty');
+test('date night: one a month, read from the calendars by its title; the heart follows it', () => {
+  const { db, g, scope } = couple();
+  const heart = (date: Date) => homeState(homeInput(scope, date))[3]!;
+  const page = (date: Date) => dateNights(scope, date);
+  const at = (iso: string) => new Date(iso);
+  assert.deepEqual(['Date night', 'DATE NIGHT – Lucia', 'Our date night 🍷', 'Dinner', 'Date', 'Night shift'].map(isDateNight), [true, true, true, false, false, false]);
 
-  addEvent(scope, g.memberId, { title: 'Lisbon', date: '2026-12-18', together: true });
-  const party = addEvent(scope, g.memberId, { title: 'Housewarming', date: '2026-12-05', time: '19:00', note: 'Bring wine.' });
-  addEvent(scope, g.memberId, { title: 'Dentist', date: '2026-12-05', time: '09:00' });
-  addEvent(scope, g.memberId, { title: 'Long ago', date: '2026-11-01', together: true });
+  // No calendar and never a date night: nothing to read one from, so an empty ring.
+  assert.equal(eventsInput(scope, MONDAY), null);
+  assert.equal(heart(MONDAY).state, 'empty');
+  // With a calendar linked the goal applies. Other events are not date nights.
+  db.prepare("INSERT INTO calendar_links (id, home_id, kind, url_encrypted) VALUES ('us', ?, 'us', 'x')").run(g.homeId);
+  event(db, g.homeId, 'Mia’s birthday', '2026-12-04');
+  event(db, g.homeId, 'Lisbon', '2026-12-18');
+  event(db, g.homeId, 'Date night', '2026-12-11', '20:00', 'manual'); // added in the app long ago: not from a calendar
+  assert.deepEqual(eventsInput(scope, MONDAY), { done: false, daysToNext: null }); // Monday 30 November
+  assert.equal(heart(MONDAY).state, 'sinking');
+  assert.equal(page(MONDAY).night, null);
 
-  const list = listEvents(scope, MONDAY);
-  assert.deepEqual(list.events.map((event) => event.title), ['Dentist', 'Housewarming', 'Lisbon']);
-  assert.deepEqual(list.events[1], {
-    id: party,
-    title: 'Housewarming',
-    date: '2026-12-05',
-    time: '19:00',
-    note: 'Bring wine.',
-    together: false,
-    fromCalendar: false,
-  });
-  // The next thing together is 18 days away: nothing within 14 days.
-  assert.equal(list.togetherSoon, false);
-  assert.deepEqual(eventsInput(scope, MONDAY), { daysToNextTogether: 18 });
-  assert.equal(circle(MONDAY).state, 'sinking');
-  // By Saturday it is 13 days away: black, and it grows as the day comes closer.
-  assert.equal(listEvents(scope, SATURDAY).togetherSoon, true);
-  assert.equal(circle(SATURDAY).state, 'normal');
-  assert.ok(circle(new Date('2026-12-17T09:00:00Z')).size > circle(SATURDAY).size);
-  assert.equal(circle(new Date('2026-12-18T09:00:00Z')).size, 1);
-  // Once it has passed there is nothing ahead again.
-  assert.deepEqual(eventsInput(scope, new Date('2026-12-19T09:00:00Z')), { daysToNextTogether: null });
+  // December: one is planned for Saturday the 19th.
+  const lucia = event(db, g.homeId, 'Date Night – Restaurant Lucia', '2026-12-19', '20:00');
+  assert.deepEqual(eventsInput(scope, MONDAY), { done: false, daysToNext: null }); // still November, where there is none
+  assert.deepEqual(eventsInput(scope, at('2026-12-02T09:00:00Z')), { done: false, daysToNext: 17 });
+  assert.equal(heart(at('2026-12-02T09:00:00Z')).state, 'normal');
+  // Black, and growing slightly as the evening comes closer; tonight it is still to come.
+  assert.ok(heart(at('2026-12-18T09:00:00Z')).size > heart(at('2026-12-02T09:00:00Z')).size);
+  assert.deepEqual(eventsInput(scope, at('2026-12-19T09:00:00Z')), { done: false, daysToNext: 0 });
+  assert.equal(heart(at('2026-12-19T09:00:00Z')).state, 'normal');
+  // The day after, it has been: calm and full for the rest of the month.
+  assert.deepEqual(eventsInput(scope, at('2026-12-20T09:00:00Z')), { done: true, daysToNext: null });
+  assert.deepEqual([heart(at('2026-12-31T09:00:00Z')).state, heart(at('2026-12-31T09:00:00Z')).size], ['pressing', 1]);
+  // A new month starts again.
+  assert.deepEqual(eventsInput(scope, at('2027-01-02T09:00:00Z')), { done: false, daysToNext: null });
+  assert.equal(heart(at('2027-01-02T09:00:00Z')).state, 'sinking');
 
-  assert.equal(deleteEvent(scope, party), true);
-  assert.equal(deleteEvent(scope, party), false);
+  // The page: this month's date night with its full title, and the year in twelve circles.
+  db.prepare("UPDATE homes SET created_at = '2026-03-10T10:00:00.000Z' WHERE id = ?").run(g.homeId);
+  event(db, g.homeId, 'date night at home', '2026-05-02');
+  event(db, g.homeId, 'Date night', '2026-11-07', '19:00');
+  const planned = page(at('2026-12-02T09:00:00Z'));
+  assert.deepEqual([planned.today, planned.year, planned.month, planned.done], ['2026-12-02', 2026, 12, false]);
+  assert.deepEqual(planned.night, { id: lucia, title: 'Date Night – Restaurant Lucia', date: '2026-12-19', time: '20:00' });
+  assert.deepEqual(planned.months, [
+    'before', 'before', // the home did not exist yet
+    'missed', 'missed', 'done', 'missed', 'missed', 'missed', 'missed', 'missed', 'done',
+    'planned',
+  ]);
+  assert.deepEqual([page(at('2026-12-20T09:00:00Z')).months[11], page(at('2026-12-20T09:00:00Z')).night?.id], ['done', lucia]);
+  // Seen from October: November and December are still ahead, October has none yet.
+  assert.deepEqual(page(at('2026-10-15T09:00:00Z')).months.slice(8), ['missed', 'open', 'future', 'future']);
+  // Two in one month: the next one coming is shown; once one has been, the month is done.
+  const second = event(db, g.homeId, 'Date night: cinema', '2026-12-27', '18:00');
+  assert.equal(page(at('2026-12-02T09:00:00Z')).night?.id, lucia);
+  assert.deepEqual([page(at('2026-12-22T09:00:00Z')).night?.id, page(at('2026-12-22T09:00:00Z')).done], [second, true]);
+  assert.deepEqual(eventsInput(scope, at('2026-12-22T09:00:00Z')), { done: true, daysToNext: 5 });
+  // Nothing from another home.
+  const other = homeScope(db, newHome(db, 'X').homeId);
+  assert.deepEqual([dateNights(other, at('2026-12-02T09:00:00Z')).night, eventsInput(other, at('2026-12-02T09:00:00Z'))], [null, null]);
 });
 
 test('a later day is booked; a booking counts as done from its own day on', () => {
@@ -95,8 +118,8 @@ test('the shared calendar shows everyone\'s workouts and repeating sports', () =
   // A repeating slot needs one of the home's studios, and is only removed by its owner.
   assert.throws(() => addRecurring(scope, e.memberId, { sportId: 'nothing', weekday: 1 }), /No such studio/);
   assert.equal(deleteRecurring(scope, e.memberId, thursdays), false);
-  addEvent(scope, g.memberId, { title: 'Housewarming', date: '2026-12-05', time: '19:00' });
-  addEvent(scope, g.memberId, { title: 'Next week', date: '2026-12-08' });
+  event(db, g.homeId, 'Housewarming', '2026-12-05', '19:00');
+  event(db, g.homeId, 'Next week', '2026-12-08');
 
   const week = calendar(scope, {}, WEDNESDAY);
   assert.deepEqual([week.today, week.weekStart, week.from, week.to], ['2026-12-02', '2026-11-30', '2026-11-30', '2026-12-06']);
@@ -141,9 +164,9 @@ test('calendar and events API: shared inside a home, invisible outside; the spor
   const tomorrow = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
   workout(db, g.homeId, g.memberId, 'Yoga', tomorrow, '18:30');
   const recurring = (await call(g.memberId, 'POST', '/api/recurring', { sportId: sport, weekday: 4, time: '18:30' })).json<{ id: string }>().id;
-  const event = (
-    await call(g.memberId, 'POST', '/api/events', { title: ' Dinner ', date: tomorrow, time: '20:00', together: true, note: 'At home' })
-  ).json<{ id: string }>().id;
+  const today = (await json<ExerciseSummary>(g.memberId, '/api/exercise')).today;
+  event(db, g.homeId, 'Dinner', tomorrow, '20:00');
+  event(db, g.homeId, 'Date Night at home', today, '19:30');
   const range = `?from=${tomorrow}&to=${tomorrow}`;
 
   // The partner sees the booking with its sport in the calendar, and the repeating sport.
@@ -151,7 +174,9 @@ test('calendar and events API: shared inside a home, invisible outside; the spor
   assert.deepEqual(shared.workouts.map((w) => [w.initial, w.sport, w.time, w.done]), [['G', 'Yoga', '18:30', false]]);
   assert.deepEqual(shared.recurring.map((r) => [r.initial, r.sport]), [['G', 'Yoga']]);
   assert.deepEqual(shared.events.map((ev) => [ev.title, ev.together]), [['Dinner', true]]);
-  assert.equal((await json<EventList>(e.memberId, '/api/events')).togetherSoon, true);
+  // The date night page: both see tonight's, read-only.
+  const nights = await json<DateNights>(e.memberId, '/api/date-nights');
+  assert.deepEqual([nights.night?.title, nights.night?.time, nights.done, nights.months[nights.month - 1]], ['Date Night at home', '19:30', false, 'planned']);
   // But G's repeating slot is not handed to the partner as theirs.
   const partner = await json<ExerciseSummary>(e.memberId, '/api/exercise');
   assert.deepEqual([partner.me.recurring, partner.me.now], [[], []]);
@@ -159,31 +184,21 @@ test('calendar and events API: shared inside a home, invisible outside; the spor
   assert.equal((await call(e.memberId, 'DELETE', `/api/recurring/${recurring}`)).statusCode, 404);
   assert.equal((await call(e.memberId, 'POST', '/api/recurring', { sportId: elsewhere, weekday: 1 })).statusCode, 404); // another home's studio
 
-  // Another home sees none of it and cannot remove the event.
+  // Another home sees none of it.
   const outside = await json<CalendarData>(other.memberId, `/api/calendar${range}`);
   assert.deepEqual([outside.workouts, outside.recurring, outside.events], [[], [], []]);
-  assert.deepEqual((await json<EventList>(other.memberId, '/api/events')).events, []);
-  assert.equal((await call(other.memberId, 'DELETE', `/api/events/${event}`)).statusCode, 404);
+  assert.equal((await json<DateNights>(other.memberId, '/api/date-nights')).night, null);
 
   // Validation and auth.
-  assert.equal((await call(g.memberId, 'POST', '/api/events', { title: '', date: tomorrow })).statusCode, 400);
-  assert.equal((await call(g.memberId, 'POST', '/api/events', { title: 'x', date: 'soon' })).statusCode, 400);
   assert.equal((await call(g.memberId, 'POST', '/api/recurring', { sportId: sport, weekday: 1, time: '25:00' })).statusCode, 400);
   assert.equal((await call(g.memberId, 'GET', '/api/calendar?from=2026-01-01&to=2026-12-31')).statusCode, 400);
   assert.equal((await app.inject({ url: '/api/calendar' })).statusCode, 401);
-  assert.equal((await app.inject({ url: '/api/events' })).statusCode, 401);
+  assert.equal((await app.inject({ url: '/api/date-nights' })).statusCode, 401);
 
-  // Events belong to the home: either partner can change or remove one.
-  const patch = (memberId: string, payload: object) =>
-    app.inject({ method: 'PATCH', url: `/api/events/${event}`, headers: as(db, memberId), payload });
-  assert.equal((await patch(e.memberId, { title: 'Dinner out', time: null, together: false })).statusCode, 200);
-  assert.equal((await patch(other.memberId, { title: 'Hijacked' })).statusCode, 404);
-  assert.equal((await patch(e.memberId, { date: 'someday' })).statusCode, 400);
-  assert.deepEqual(
-    (await json<EventList>(g.memberId, '/api/events')).events.map((ev) => [ev.title, ev.time, ev.together, ev.note]),
-    [['Dinner out', null, false, 'At home']],
-  );
-  assert.equal((await call(e.memberId, 'DELETE', `/api/events/${event}`)).statusCode, 200);
+  // Nothing is added, changed or removed in the app: events come from the calendars.
+  assert.equal((await call(g.memberId, 'POST', '/api/events', { title: 'Dinner', date: tomorrow })).statusCode, 404);
+  assert.equal((await call(g.memberId, 'GET', '/api/events')).statusCode, 404);
+  assert.equal((await call(g.memberId, 'DELETE', '/api/events/anything')).statusCode, 404);
   assert.equal((await call(g.memberId, 'DELETE', `/api/recurring/${recurring}`)).statusCode, 200);
   await app.close();
 });

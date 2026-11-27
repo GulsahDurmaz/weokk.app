@@ -9,7 +9,7 @@ import type {
   CalendarData,
   CalendarLinks,
   Circle,
-  EventList,
+  DateNights,
   ExerciseSummary,
   Food,
   InviteKind,
@@ -142,15 +142,8 @@ export const api = {
 
   deleteRecurring: (id: string) => request('DELETE', `/api/recurring/${id}`),
 
-  events: () => request<EventList>('GET', '/api/events'),
-
-  addEvent: (event: { title: string; date: string; time: string | null; together: boolean; note: string }) =>
-    request<{ id: string }>('POST', '/api/events', event),
-
-  updateEvent: (id: string, event: { title: string; date: string; time: string | null; together: boolean; note: string }) =>
-    request('PATCH', `/api/events/${id}`, event),
-
-  deleteEvent: (id: string) => request('DELETE', `/api/events/${id}`),
+  /** This month's date night and the year. */
+  dateNights: () => request<DateNights>('GET', '/api/date-nights'),
 
   /** What the others in the home did and sent lately. */
   updates: () => request<Updates>('GET', '/api/updates'),

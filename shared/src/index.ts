@@ -181,13 +181,34 @@ export interface EventItem {
   fromCalendar: boolean;
 }
 
-/** Response of GET /api/events. */
-export interface EventList {
+/** A date night: an event from a linked calendar whose title contains "date night". */
+export interface DateNight {
+  id: string;
+  /** The full calendar title. */
+  title: string;
+  date: string;
+  time: string | null;
+}
+
+/**
+ * A month of the year on the date night page.
+ * done: a date night happened · missed: none did · planned: this month, one is coming ·
+ * open: this month, none yet · future: still ahead · before: the home did not use the app yet.
+ */
+export type MonthState = 'done' | 'missed' | 'planned' | 'open' | 'future' | 'before';
+
+/** Response of GET /api/date-nights: this month's date night and the year. */
+export interface DateNights {
   today: string;
-  /** Upcoming, soonest first. */
-  events: EventItem[];
-  /** False when nothing together is planned within the next 14 days. */
-  togetherSoon: boolean;
+  year: number;
+  /** The current month, 1–12. */
+  month: number;
+  /** This month's date night: the next one coming, otherwise the last one that was. Null if none. */
+  night: DateNight | null;
+  /** One has already been this month. */
+  done: boolean;
+  /** January to December. */
+  months: MonthState[];
 }
 
 /**
