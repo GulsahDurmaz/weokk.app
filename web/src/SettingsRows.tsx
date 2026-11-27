@@ -63,20 +63,20 @@ export function MetOnRow({ me, onChanged }: { me: Me; onChanged: () => void }) {
 }
 
 /**
- * A birthday of someone in the home: your own, or your partner's (shown with their
- * initial). Either person can set either one; it is the one value Weeks of my life uses.
+ * A birthday of someone in the home: your own ("Your birthday"), or your partner's,
+ * labelled with their initial ("E’s birthday"). Either person can set either one; it is
+ * the one value Weeks of my life uses.
  */
-export function BirthdayRow(props: { label: string; member: { id: string; initial: string; birthday: string | null }; showInitial?: boolean; onChanged: () => void }) {
+export function BirthdayRow(props: { label: string; member: { id: string; birthday: string | null }; onChanged: () => void }) {
   const [birthday, setBirthday] = useState(props.member.birthday ?? '');
   return (
     <label className="row">
       <span className="spacer" />
       <span className="grow">{props.label}</span>
-      {props.showInitial && <span className="value strong">{props.member.initial}</span>}
       <input
         type="date"
         className="value"
-        aria-label={`${props.label}${props.showInitial ? ` (${props.member.initial})` : ''}`}
+        aria-label={props.label}
         max={today()}
         value={birthday}
         onChange={(event) => {

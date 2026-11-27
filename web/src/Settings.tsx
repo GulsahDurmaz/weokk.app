@@ -147,7 +147,7 @@ export function Settings(props: { me: Me; onChanged: () => void; onSignedOut: ()
           </div>
         )}
         <CalendarRow />
-        <BirthdayRow label="Your birthday" member={{ id: me.member.id, initial: me.member.initial, birthday: me.member.birthday }} onChanged={onChanged} />
+        <BirthdayRow label="Your birthday" member={{ id: me.member.id, birthday: me.member.birthday }} onChanged={onChanged} />
         <MetOnRow me={me} onChanged={onChanged} />
       </div>
 

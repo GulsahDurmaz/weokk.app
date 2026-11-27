@@ -5,7 +5,8 @@ import { BirthdayRow, CalendarRow, MetOnRow } from './SettingsRows.tsx';
 
 /**
  * The date night page's own settings: only what has to do with the two of us. The
- * partner's birthday, the day we met, and the shared calendar. The rows are the same
+ * partner's birthday (labelled with their initial: "E’s birthday"), the day we met, and
+ * the shared calendar. The rows are the same
  * components (and the same stored values) as on the main settings page.
  */
 export function DateNightSettings({ me, onChanged }: { me: Me; onChanged: () => void }) {
@@ -20,7 +21,7 @@ export function DateNightSettings({ me, onChanged }: { me: Me; onChanged: () => 
       </span>
       <div className="rows">
         {partners.map((partner) => (
-          <BirthdayRow key={partner.id} label="Partner’s birthday" member={partner} showInitial onChanged={onChanged} />
+          <BirthdayRow key={partner.id} label={`${partner.initial}’s birthday`} member={partner} onChanged={onChanged} />
         ))}
         <MetOnRow me={me} onChanged={onChanged} />
         <CalendarRow />
