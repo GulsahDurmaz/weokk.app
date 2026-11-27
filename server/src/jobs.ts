@@ -9,12 +9,13 @@ import cron from 'node-cron';
 import { APP_NAME, MEALS_FULL_WEEK, SHOPPING_WARN_MINUTES, SUNDAY } from '@weok/shared';
 import type { Db } from './db.ts';
 import { timeZone, trackedWeek, weekProgress } from './exercise.ts';
+import { resetShoppingWeek } from './items.ts';
 import type { Publish } from './live.ts';
 import { listMeals } from './meals.ts';
 import type { PushMessage } from './push.ts';
 import { homeScope } from './scope.ts';
 import type { HomeScope } from './scope.ts';
-import { addDays, localDate, parseWeekly, weekStart, zonedTime } from './time.ts';
+import { addDays, localDate, parseWeekly, zonedTime } from './time.ts';
 
 const DAY = 24 * 60;
 const WEEK = 7 * DAY;
@@ -63,20 +64,21 @@ export function createJobs(deps: JobDeps) {
   const { db, publish, notify } = deps;
   const log = deps.log ?? (() => {});
 
-  /** Sunday 00:05: the tracked week has turned. Everything is derived from the date, so
-   *  nothing is stored; open screens are told to redraw. */
-  function sundayReset(homeId: string): void {
-    publish(homeId, 'week.reset', homeId);
+  /**
+   * Sunday 00:05: a new week. The tracked week has turned (that is derived from the date,
+   * nothing is stored), and the shopping list starts again: staples at home become
+   * unknown, and last week's bought items go. Open screens are told to redraw.
+   */
+  function sundayReset(scope: HomeScope, now: Date): void {
+    if (resetShoppingWeek(scope, now)) publish(scope.homeId, 'item.updated', scope.homeId);
+    publish(scope.homeId, 'week.reset', scope.homeId);
   }
 
-  /** Monday 00:05: last week's bought one-off items go, and old feed entries with them. */
+  /** Monday 00:05: old entries of the updates card go. */
   function mondayCleanup(scope: HomeScope, now: Date): void {
-    const monday = weekStart(timeZone(scope), now).toISOString();
-    scope.run("DELETE FROM items WHERE home_id = :home_id AND kind = 'oneoff' AND state = 'bought' AND bought_at < :monday", { monday });
     const old = new Date(now.getTime() - ACTIVITY_KEPT_DAYS * DAY * 60_000).toISOString();
     scope.run('DELETE FROM activity WHERE home_id = :home_id AND created_at < :old', { old });
     scope.run('DELETE FROM nudges WHERE home_id = :home_id AND created_at < :old', { old });
-    publish(scope.homeId, 'item.deleted', scope.homeId);
   }
 
   /** Sunday at the home's reminder time: whoever still has planning to do is told what. */
@@ -157,7 +159,7 @@ export function createJobs(deps: JobDeps) {
         const clock: Clock = { date: localDate(home.timezone, now), weekday: local.weekday, minutes: local.minutes };
         const due = (at: { weekday?: number; minutes: number }) => lastOccurrence(clock, at);
 
-        await once('sunday-reset', home.id, due({ weekday: SUNDAY, minutes: 5 }), WEEK, () => sundayReset(home.id));
+        await once('sunday-reset', home.id, due({ weekday: SUNDAY, minutes: 5 }), WEEK, () => sundayReset(scope, now));
         await once('monday-cleanup', home.id, due({ weekday: 1, minutes: 5 }), WEEK, () => mondayCleanup(scope, now));
 
         const [hours, minutes] = home.reminder.split(':').map(Number) as [number, number];

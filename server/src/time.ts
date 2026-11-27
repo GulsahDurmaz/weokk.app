@@ -48,6 +48,16 @@ export function weekStart(timeZone: string, date = new Date()): Date {
   return zonedMidnight(timeZone, monday.getUTCFullYear(), monday.getUTCMonth() + 1, monday.getUTCDate());
 }
 
+/**
+ * Sunday 00:00 of the current shopping week in the zone, as an instant. The shopping week
+ * turns with the Sunday reset: on a Sunday it started today, otherwise last Sunday.
+ */
+export function shoppingWeekStart(timeZone: string, date = new Date()): Date {
+  const now = zonedTime(timeZone, date);
+  const sunday = new Date(Date.UTC(now.year, now.month - 1, now.day - (now.weekday % 7)));
+  return zonedMidnight(timeZone, sunday.getUTCFullYear(), sunday.getUTCMonth() + 1, sunday.getUTCDate());
+}
+
 /** A weekly time such as the shopping time: 'D HH:MM', D = ISO weekday. */
 export const WEEKLY_TIME = /^([1-7]) ([01]\d|2[0-3]):([0-5]\d)$/;
 

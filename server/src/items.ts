@@ -8,7 +8,7 @@ import { HttpError } from './errors.ts';
 import { homeScope } from './scope.ts';
 import type { HomeScope } from './scope.ts';
 import type { Session } from './sessions.ts';
-import { minutesUntil, weekStart } from './time.ts';
+import { minutesUntil, shoppingWeekStart } from './time.ts';
 import { recordActivity } from './updates.ts';
 
 /** Which states each kind of item can be in. */
@@ -19,7 +19,10 @@ const STATES: Record<ItemKind, ItemState[]> = {
 
 type Row = Item & { boughtAt: string | null };
 
-/** Everything the shopping page shows. "Bought" resets every Monday (home time). */
+/**
+ * Everything the shopping page shows. "Bought this week" starts again every Sunday at
+ * 00:00 (home time), together with the staples (see `resetShoppingWeek`).
+ */
 export function listItems(scope: HomeScope, now = new Date()): ShoppingList {
   const home = scope.get<{ timezone: string; shoppingTime: string | null }>(
     'SELECT timezone, shopping_time AS shoppingTime FROM homes WHERE id = :home_id',
@@ -36,14 +39,14 @@ export function listItems(scope: HomeScope, now = new Date()): ShoppingList {
     )
     .map((row): Row => ({ ...row, forMeal: row.forMeal === 1 }));
 
-  const monday = weekStart(home?.timezone ?? 'UTC', now).toISOString();
+  const since = shoppingWeekStart(home?.timezone ?? 'UTC', now).toISOString();
   const item = ({ boughtAt: _boughtAt, ...rest }: Row): Item => rest;
   return {
     shoppingTime: home?.shoppingTime ?? null,
     staples: rows.filter((row) => row.kind === 'staple').map(item),
     needed: rows.filter((row) => row.kind === 'oneoff' && row.state === 'needed').map(item),
     bought: rows
-      .filter((row) => (row.state === 'home' || row.state === 'bought') && row.boughtAt !== null && row.boughtAt >= monday)
+      .filter((row) => (row.state === 'home' || row.state === 'bought') && row.boughtAt !== null && row.boughtAt >= since)
       .sort((a, b) => a.boughtAt!.localeCompare(b.boughtAt!))
       .map(item),
   };
@@ -108,6 +111,30 @@ export function setItemState(
     { id, state, by: bought ? memberId : null, at: bought ? now.toISOString() : null },
   );
   return true;
+}
+
+/**
+ * The weekly reset of the shopping list (the Sunday reset, 00:05 home time): a new week,
+ * so nobody knows any more what is at home.
+ *  - staples that are "at home" go back to "unknown";
+ *  - staples that are "out" stay out: they still need buying;
+ *  - one-off items bought before this Sunday are gone ("bought this week" starts empty).
+ * Only what was bought before this Sunday 00:00 is touched, so a reset that runs late
+ * (the server was down) does not undo what was bought since. Returns whether anything changed.
+ */
+export function resetShoppingWeek(scope: HomeScope, now = new Date()): boolean {
+  const home = scope.get<{ timezone: string }>('SELECT timezone FROM homes WHERE id = :home_id');
+  const sunday = shoppingWeekStart(home?.timezone ?? 'UTC', now).toISOString();
+  const staples = scope.run(
+    `UPDATE items SET state = 'unknown', bought_by = NULL, bought_at = NULL
+     WHERE home_id = :home_id AND kind = 'staple' AND state = 'home' AND (bought_at IS NULL OR bought_at < :sunday)`,
+    { sunday },
+  );
+  const bought = scope.run(
+    "DELETE FROM items WHERE home_id = :home_id AND kind = 'oneoff' AND state = 'bought' AND bought_at < :sunday",
+    { sunday },
+  );
+  return staples.changes + bought.changes > 0;
 }
 
 export function deleteItem(scope: HomeScope, id: string): boolean {

@@ -297,22 +297,35 @@ test('no reminders for events: nothing is pushed in the morning any more', async
   assert.deepEqual(bodies(sent), []);
 });
 
-test('Monday cleanup and Sunday reset', async () => {
+test('Sunday reset: the shopping week starts again; Monday cleanup only clears old updates', async () => {
   const { db, g, scope, published, jobs } = jobSetup();
   const old = addItem(scope, g.memberId, { name: 'Batteries', kind: 'oneoff' });
   const fresh = addItem(scope, g.memberId, { name: 'Lemons', kind: 'oneoff' });
   const milk = addItem(scope, g.memberId, { name: 'Milk', kind: 'staple' });
+  const eggs = addItem(scope, g.memberId, { name: 'Eggs', kind: 'staple' });
   addItem(scope, g.memberId, { name: 'Still needed', kind: 'oneoff' });
   setItemState(scope, g.memberId, old, 'bought', new Date('2026-12-02T10:00:00Z'));
   setItemState(scope, g.memberId, milk, 'home', new Date('2026-12-02T10:00:00Z'));
-  setItemState(scope, g.memberId, fresh, 'bought', new Date('2026-12-06T23:02:00Z')); // Monday 00:02 in Berlin
+  setItemState(scope, g.memberId, eggs, 'needed', new Date('2026-12-02T10:00:00Z'));
+  setItemState(scope, g.memberId, fresh, 'bought', new Date('2026-12-05T23:02:00Z')); // Sunday 00:02 in Berlin
 
-  await jobs.tick(new Date('2026-12-06T23:05:00Z')); // Monday 00:05
-  assert.deepEqual(db.prepare('SELECT name FROM items ORDER BY name').pluck().all(), ['Lemons', 'Milk', 'Still needed']);
-  assert.deepEqual(listItems(scope, new Date('2026-12-07T09:00:00Z')).bought.map((item) => item.name), ['Lemons']);
-  // The same tick caught up on the Sunday reset: open screens are told the week has turned.
-  assert.ok(published.includes('week.reset'));
+  assert.equal(listItems(scope, new Date('2026-12-05T23:04:00Z')).staples[0]!.state, 'home'); // Sunday 00:04: not yet
+  await jobs.tick(new Date('2026-12-05T23:05:00Z')); // Sunday 00:05
+  // Last week's bought item is gone, what was at home is unknown, what is out stays out.
+  assert.deepEqual(db.prepare('SELECT name FROM items ORDER BY name').pluck().all(), ['Eggs', 'Lemons', 'Milk', 'Still needed']);
+  const list = listItems(scope, new Date('2026-12-06T09:00:00Z'));
+  assert.deepEqual(list.staples.map((item) => [item.name, item.state]), [['Milk', 'unknown'], ['Eggs', 'needed']]);
+  assert.deepEqual(list.bought.map((item) => item.name), ['Lemons']);
+  // Open screens are told: the list changed and the week has turned.
+  assert.ok(published.includes('week.reset') && published.includes('item.updated'));
   assert.equal(ran(db, 'sunday-reset'), 1);
+
+  // Monday 00:05 touches no items any more.
+  setItemState(scope, g.memberId, milk, 'home', new Date('2026-12-06T12:00:00Z'));
+  await jobs.tick(new Date('2026-12-06T23:05:00Z'));
+  assert.equal(ran(db, 'monday-cleanup'), 2); // caught up once for the past week, and now
+  assert.deepEqual(listItems(scope, new Date('2026-12-07T09:00:00Z')).bought.map((item) => item.name), ['Lemons', 'Milk']);
+  assert.equal(listItems(scope, new Date('2026-12-07T09:00:00Z')).staples[0]!.state, 'home');
 });
 
 test('missed jobs run once at the next tick; a reminder that is too late is skipped', async () => {

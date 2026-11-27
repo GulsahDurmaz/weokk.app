@@ -91,7 +91,7 @@ Work on one milestone at a time, only when asked. Commit to git at the end of ev
 ## Shopping
 
 - `server/src/items.ts` holds the rules and the routes (`/api/items`); `web/src/Shopping.tsx` is the page (designs 14–16 and 30).
-- A staple is `unknown` (nobody has looked: the default for a new one), `needed` (out) or `home`; a one-off is `needed` or `bought`. `home` and `bought` record who bought it and when. Only `needed` counts for the home circle and the reminder. "Bought this week" is computed at read time from `bought_at` (since Monday 00:00 in the home's time zone); nothing is deleted yet — the Monday clean-up job comes with milestone 8.
+- A staple is `unknown` (nobody has looked: the default for a new one), `needed` (out) or `home`; a one-off is `needed` or `bought`. `home` and `bought` record who bought it and when. Only `needed` counts for the home circle and the reminder. "Bought this week" is computed at read time from `bought_at` (since Sunday 00:00 in the home's time zone, `shoppingWeekStart`); the Sunday reset (`resetShoppingWeek`) turns staples at home back to unknown and removes last week's bought one-offs.
 - The home's shopping time is `homes.shopping_time`, stored as `'D HH:MM'` (D = ISO weekday). Time-zone helpers are in `server/src/time.ts`.
 - The grid shows 12 needed one-off items at a time: one chain in reading order. A sideways swipe shifts the whole chain by one ball; a sliver of the next ball shows at the bottom right while there is more. Holding an item opens the remove sheet.
 

@@ -4,9 +4,9 @@ import path from 'node:path';
 import { test } from 'node:test';
 import type { Circle, ShoppingList } from '@weok/shared';
 import { buildApp } from '../src/app.ts';
-import { addItem, listItems, setItemState, shoppingInput } from '../src/items.ts';
+import { addItem, listItems, resetShoppingWeek, setItemState, shoppingInput } from '../src/items.ts';
 import { homeScope } from '../src/scope.ts';
-import { minutesUntil, weekStart, zonedTime } from '../src/time.ts';
+import { minutesUntil, shoppingWeekStart, weekStart, zonedTime } from '../src/time.ts';
 import { as, freshDb, join, newHome, ORIGIN } from './helpers.ts';
 
 const names = (items: { name: string }[]) => items.map((item) => item.name);
@@ -83,21 +83,27 @@ test('adding something already on the list does not duplicate it', () => {
   assert.deepEqual(names(listItems(scope).needed), ['Dish soap']);
 });
 
-test('"bought this week" starts on Monday 00:00 in the home\'s time zone', () => {
+test('"bought this week" starts on Sunday 00:00 in the home\'s time zone, with the weekly reset', () => {
   const db = freshDb();
   const g = newHome(db, 'G');
   const scope = homeScope(db, g.homeId); // Europe/Berlin by default
   const old = addItem(scope, g.memberId, { name: 'Last week', kind: 'oneoff' });
   const fresh = addItem(scope, g.memberId, { name: 'This week', kind: 'oneoff' });
 
-  // Monday 30 Nov 2026 00:00 in Berlin is Sunday 23:00 UTC.
-  setItemState(scope, g.memberId, old, 'bought', new Date('2026-11-29T22:59:00Z'));
-  setItemState(scope, g.memberId, fresh, 'bought', new Date('2026-11-29T23:01:00Z'));
+  // Sunday 29 Nov 2026 00:00 in Berlin is Saturday 23:00 UTC.
+  setItemState(scope, g.memberId, old, 'bought', new Date('2026-11-28T22:59:00Z'));
+  setItemState(scope, g.memberId, fresh, 'bought', new Date('2026-11-28T23:01:00Z'));
+  assert.deepEqual(names(listItems(scope, new Date('2026-11-28T23:02:00Z')).bought), ['This week']); // Sunday, two minutes in
   const wednesday = new Date('2026-12-02T12:00:00Z');
   assert.deepEqual(names(listItems(scope, wednesday).bought), ['This week']);
   // A week later the list is empty again.
   assert.deepEqual(listItems(scope, new Date('2026-12-09T12:00:00Z')).bought, []);
 
+  // The shopping week turns on Sunday; the calendar week on Monday.
+  assert.equal(shoppingWeekStart('Europe/Berlin', wednesday).toISOString(), '2026-11-28T23:00:00.000Z');
+  assert.equal(shoppingWeekStart('Europe/Berlin', new Date('2026-11-29T10:00:00Z')).toISOString(), '2026-11-28T23:00:00.000Z'); // a Sunday: today
+  assert.equal(shoppingWeekStart('Europe/Berlin', new Date('2026-11-28T10:00:00Z')).toISOString(), '2026-11-21T23:00:00.000Z'); // a Saturday: last Sunday
+  assert.equal(shoppingWeekStart('Europe/Berlin', new Date('2026-07-01T10:00:00Z')).toISOString(), '2026-06-27T22:00:00.000Z'); // summer time
   assert.equal(weekStart('Europe/Berlin', wednesday).toISOString(), '2026-11-29T23:00:00.000Z');
   assert.equal(weekStart('UTC', wednesday).toISOString(), '2026-11-30T00:00:00.000Z');
   // Summer time, and a Monday whose week starts in the previous month.
@@ -204,4 +210,52 @@ test('migration: staples keep what they said; the table accepts "unknown" only f
   insert.run('new', g.homeId, 'Butter', 'staple', 'unknown');
   assert.throws(() => insert.run('bad', g.homeId, 'Soap', 'oneoff', 'unknown'), /CHECK/);
   assert.equal(db.prepare('PRAGMA foreign_key_check').all().length, 0);
+});
+
+test('the weekly reset: staples at home become unknown, out ones stay, last week\'s bought items go', () => {
+  const db = freshDb();
+  const g = newHome(db, 'G');
+  const other = newHome(db, 'X');
+  const scope = homeScope(db, g.homeId);
+  const add = (name: string, kind: 'staple' | 'oneoff') => addItem(scope, g.memberId, { name, kind });
+  const [milk, eggs, rice, butter, coffee] = [add('Milk', 'staple'), add('Eggs', 'staple'), add('Rice', 'staple'), add('Butter', 'staple'), add('Coffee', 'staple')];
+  const [batteries, lemons, soap] = [add('Batteries', 'oneoff'), add('Lemons', 'oneoff'), add('Soap', 'oneoff')];
+  const wednesday = new Date('2026-12-02T10:00:00Z');
+  setItemState(scope, g.memberId, milk, 'home', wednesday); // at home
+  setItemState(scope, g.memberId, eggs, 'needed', wednesday); // out
+  db.prepare('UPDATE items SET for_meal = 1 WHERE id = ?').run(rice);
+  setItemState(scope, g.memberId, rice, 'needed', wednesday); // out, for a meal
+  setItemState(scope, g.memberId, batteries, 'bought', wednesday);
+  // Butter is unknown; coffee and lemons are bought on Sunday itself, just after midnight.
+  const sundayEarly = new Date('2026-12-05T23:02:00Z'); // Sunday 6 December, 00:02 in Berlin
+  setItemState(scope, g.memberId, coffee, 'home', sundayEarly);
+  setItemState(scope, g.memberId, lemons, 'bought', sundayEarly);
+  const theirs = addItem(homeScope(db, other.homeId), other.memberId, { name: 'Milk', kind: 'staple' });
+  setItemState(homeScope(db, other.homeId), other.memberId, theirs, 'home', wednesday);
+
+  const states = (date: Date) => Object.fromEntries(listItems(scope, date).staples.map((item) => [item.name, item.state]));
+  const saturday = new Date('2026-12-05T20:00:00Z');
+  assert.deepEqual(states(saturday), { Milk: 'home', Eggs: 'needed', Rice: 'needed', Butter: 'unknown', Coffee: 'home' });
+
+  const sunday = new Date('2026-12-05T23:05:00Z'); // Sunday 00:05
+  assert.equal(resetShoppingWeek(scope, sunday), true);
+  // At home → unknown. Out stays out (also for a meal). What was bought since midnight is this week's.
+  assert.deepEqual(states(sunday), { Milk: 'unknown', Eggs: 'needed', Rice: 'needed', Butter: 'unknown', Coffee: 'home' });
+  assert.equal(listItems(scope, sunday).staples.find((item) => item.name === 'Rice')!.forMeal, true);
+  assert.deepEqual(db.prepare("SELECT bought_by, bought_at FROM items WHERE id = ?").get(milk), { bought_by: null, bought_at: null });
+  // The bought circles start again at the same moment; what is still to buy stays.
+  assert.deepEqual(names(listItems(scope, sunday).bought), ['Coffee', 'Lemons']);
+  assert.equal(db.prepare('SELECT count(*) FROM items WHERE id = ?').pluck().get(batteries), 0);
+  assert.deepEqual(names(listItems(scope, sunday).needed), ['Soap']);
+  assert.equal(listItems(scope, sunday).needed[0]!.id, soap);
+  // The home circle counts what is out and the one-off still to buy: unknown staples do not count.
+  assert.equal(shoppingInput(scope, { weekday: 7, minutes: 10 })!.needed, 3);
+  // Nothing to do a second time, and another home is not touched.
+  assert.equal(resetShoppingWeek(scope, sunday), false);
+  assert.equal(listItems(homeScope(db, other.homeId), sunday).staples[0]!.state, 'home');
+
+  // A reset that runs late (the server was down until Tuesday) leaves what was bought since Sunday.
+  setItemState(scope, g.memberId, milk, 'home', new Date('2026-12-07T10:00:00Z'));
+  assert.equal(resetShoppingWeek(scope, new Date('2026-12-08T09:00:00Z')), false);
+  assert.equal(states(new Date('2026-12-08T09:00:00Z')).Milk, 'home');
 });
