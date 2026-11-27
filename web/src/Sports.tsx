@@ -1,8 +1,35 @@
 import { useState } from 'react';
 import type { FormEvent } from 'react';
-import type { Sport } from '@weok/shared';
+import type { ExerciseSummary, Sport } from '@weok/shared';
 import { api } from './api.ts';
 import { Icon } from './icons.tsx';
+
+/**
+ * What the home has called "not a workout", one row per title. "Put back" returns every
+ * event with that title to the pool, where it can be given to someone. Used in settings.
+ */
+export function IgnoredEditor(props: { ignored: ExerciseSummary['ignored']; onChanged: () => void }) {
+  async function restore(id: string) {
+    await api.assignWorkout(id, null).catch(() => {});
+    props.onChanged();
+  }
+
+  return (
+    <div className="rows flush">
+      {props.ignored.map((entry) => (
+        <div key={entry.id} className="row short">
+          <span className="grow">{entry.sport}</span>
+          {entry.count > 1 && <span className="value">{entry.count}</span>}
+          <button className="quiet" aria-label={`Put ${entry.sport} back into the pool`} onClick={() => void restore(entry.id)}>
+            Put back
+          </button>
+        </div>
+      ))}
+      {props.ignored.length === 0 && <p className="hint">Nothing. Swipe a pool ball up to say it is not a workout.</p>}
+      {props.ignored.length > 0 && <p className="hint">Calendar events with these titles are not counted as workouts.</p>}
+    </div>
+  );
+}
 
 /**
  * A person's own sports: the list, and a row to add one. Calendar events whose title

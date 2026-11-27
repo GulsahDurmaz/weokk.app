@@ -235,6 +235,17 @@ test('not a workout: it leaves the pool and every count, with all of its title, 
   autoAssign(scope);
   assert.equal(scope.get<{ member: string }>('SELECT member_id AS member FROM workouts WHERE home_id = :home_id AND id = :id', { id: later })!.member, g.memberId);
   assert.equal(ignoreWorkout(scope, 'nothing'), false);
+
+  // The list of what was put aside: one entry per title. Putting one back brings back
+  // every event with that title, into the pool, and later ones are workouts again.
+  const ignored = () => exerciseSummary(scope, g.memberId, MONDAY).ignored;
+  assert.deepEqual(ignored().map((entry) => [entry.sport.toLowerCase(), entry.count]), [['brunch with mia', 3]]);
+  assert.equal(assignWorkout(scope, ignored()[0]!.id, null), true);
+  assert.deepEqual(ignored(), []);
+  assert.equal(pool().length, 3);
+  add(null, 'Brunch with Mia', '2026-12-06', '11:00');
+  autoAssign(scope);
+  assert.equal(pool().length, 4);
 });
 
 test('exercise API: personal data stays personal, homes stay apart, nothing is logged by hand', async () => {
@@ -276,6 +287,7 @@ test('exercise API: personal data stays personal, homes stay apart, nothing is l
   assert.equal((await call(other.memberId, 'POST', `/api/workouts/${waiting}/ignore`)).statusCode, 404);
   assert.equal((await call(e.memberId, 'POST', `/api/workouts/${waiting}/ignore`)).statusCode, 200);
   assert.deepEqual([(await summary(g.memberId)).me.thisWeek, (await summary(g.memberId)).pool], [0, []]);
+  assert.deepEqual([(await summary(g.memberId)).ignored, (await summary(other.memberId)).ignored], [[{ id: waiting, sport: 'Yoga', count: 1 }], []]);
   assert.equal((await call(g.memberId, 'POST', `/api/workouts/${waiting}/assign`, { memberId: g.memberId })).statusCode, 200);
   assert.equal((await call(g.memberId, 'POST', `/api/workouts/${waiting}/assign`, {})).statusCode, 400);
   assert.equal((await call(g.memberId, 'POST', '/api/sports', { name: '' })).statusCode, 400);

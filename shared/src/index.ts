@@ -149,6 +149,11 @@ export interface ExerciseSummary {
   others: { id: string; initial: string; target: number | null; thisWeek: number }[];
   /** Workouts waiting to be given to someone, oldest first. The whole home sees them. */
   pool: PoolWorkout[];
+  /**
+   * What the home has called "not a workout", one entry per title, newest first. `id` is
+   * one of its events: putting that one back into the pool brings all of them back.
+   */
+  ignored: { id: string; sport: string; count: number }[];
 }
 
 /** W: this week, M: this month, Y: this year. */

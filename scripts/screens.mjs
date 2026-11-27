@@ -86,6 +86,7 @@ const exercise = (mine, theirs, last = 0) => ({
   me: { id: 'g', initial: 'G', target: 4, thisWeek: mine, lastWeek: last, sports: ['Pilates', 'Yoga', 'Beat81'].map((name) => ({ id: name, name })), recurring: [{ id: 'r1', sportId: 'Pilates', sport: 'Pilates', weekday: 4, time: '18:30' }], workouts: [] },
   others: [{ id: 'e', initial: 'E', target: 4, thisWeek: theirs }],
   pool: [],
+  ignored: [],
 });
 const pool = [['Reformer Mitte', '2026-11-24', '18:00'], ['Bouldering', '2026-11-25', '19:00'], ['Beat81 Park', '2026-11-27', '07:00']].map(([sport, date, time]) => ({ id: sport, sport, date, time }));
 const week = [['2026-11-23', 'Pilates', null, true], ['2026-11-25', 'Yoga', null, true], ['2026-11-27', 'Beat81', '07:00', false]].map(([date, sport, time, done]) => ({ id: date, date, time, sport, done, fromCalendar: true }));

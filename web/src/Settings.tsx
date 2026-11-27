@@ -9,7 +9,7 @@ import { pushState, turnOff, turnOn } from './push.ts';
 import type { PushState } from './push.ts';
 import { RecurringEditor } from './Recurring.tsx';
 import { Sheet } from './Sheet.tsx';
-import { SportsEditor } from './Sports.tsx';
+import { IgnoredEditor, SportsEditor } from './Sports.tsx';
 import { parseWeeklyTime, WEEKDAYS } from './time.ts';
 
 const today = () => new Date().toISOString().slice(0, 10);
@@ -63,6 +63,7 @@ export function Settings(props: { me: Me; onChanged: () => void; onSignedOut: ()
   const [exercise, setExercise] = useState<ExerciseSummary | undefined>(undefined);
   const [repeating, setRepeating] = useState(false);
   const [sporting, setSporting] = useState(false);
+  const [ignoring, setIgnoring] = useState(false);
   const [links, setLinks] = useState<CalendarLinks | undefined>(undefined);
   const [linking, setLinking] = useState(false);
   const [reminder, setReminder] = useState(me.home.reminderTime);
@@ -136,6 +137,11 @@ export function Settings(props: { me: Me; onChanged: () => void; onSignedOut: ()
           <Icon name="exercise" />
           <span className="grow">Your sports</span>
           <span className="value">{exercise?.me.sports.length ?? ''}</span>
+        </button>
+        <button className="row" onClick={() => setIgnoring(true)}>
+          <span className="spacer" />
+          <span className="grow">Not workouts</span>
+          <span className="value">{exercise?.ignored.length ?? ''}</span>
         </button>
         <button className="row" onClick={() => setRepeating(true)}>
           <Icon name="exercise" />
@@ -243,6 +249,13 @@ export function Settings(props: { me: Me; onChanged: () => void; onSignedOut: ()
         <Sheet label="Your sports" onClose={() => setSporting(false)}>
           <p className="sheet-title">Your sports</p>
           <SportsEditor sports={exercise.me.sports} onChanged={loadExercise} />
+        </Sheet>
+      )}
+
+      {ignoring && exercise && (
+        <Sheet label="Not workouts" onClose={() => setIgnoring(false)}>
+          <p className="sheet-title">Not workouts</p>
+          <IgnoredEditor ignored={exercise.ignored} onChanged={loadExercise} />
         </Sheet>
       )}
 

@@ -84,6 +84,11 @@ export function exerciseSummary(scope: HomeScope, memberId: string, now = new Da
       `SELECT id, label AS sport, date, time FROM workouts
        WHERE home_id = :home_id AND member_id IS NULL AND ignored = 0 ORDER BY date, time IS NULL, time, rowid`,
     ),
+    ignored: scope.all<{ id: string; sport: string; count: number }>(
+      `SELECT min(id) AS id, min(coalesce(title, label)) AS sport, count(*) AS count FROM workouts
+       WHERE home_id = :home_id AND ignored = 1
+       GROUP BY lower(coalesce(title, label)) ORDER BY max(date) DESC, sport`,
+    ),
   };
 }
 
@@ -211,7 +216,8 @@ export function autoAssign(scope: HomeScope): boolean {
  * Gives a calendar workout to a person (out of the pool, or away from someone else), or
  * with null puts it back into the pool. Anyone in the home may do this: the calendar is
  * shared. The home learns from it: other and future events with exactly this title go to
- * the same person. Returns false if there is no such workout.
+ * the same person. This is also how "not a workout" is taken back.
+ * Returns false if there is no such workout.
  */
 export function assignWorkout(scope: HomeScope, id: string, memberId: string | null): boolean {
   const workout = scope.get<{ title: string | null }>(
@@ -225,8 +231,10 @@ export function assignWorkout(scope: HomeScope, id: string, memberId: string | n
   scope.run('UPDATE workouts SET member_id = :member, ignored = 0 WHERE home_id = :home_id AND id = :id', { id, member: memberId });
   if (workout.title === null) return true;
   const title = workout.title.toLowerCase();
-  // Saying whose it is also says that it is a workout after all.
+  // Saying whose it is, or putting it back into the pool, also says that it is a workout
+  // after all: the others that were put aside with this title come back into the pool.
   scope.run('DELETE FROM ignored_titles WHERE home_id = :home_id AND title = :title', { title });
+  scope.run('UPDATE workouts SET ignored = 0 WHERE home_id = :home_id AND ignored = 1 AND lower(title) = :title', { title });
   if (memberId === null) {
     scope.run('DELETE FROM workout_titles WHERE home_id = :home_id AND title = :title', { title });
   } else {
