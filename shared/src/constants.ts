@@ -44,10 +44,11 @@ export const SPORT_BOOKING_APPS: readonly string[] = [
 ];
 
 /**
- * Calendars are imported from this many days before the home was created, and never
- * from further back: the app is about the time since the home started using it.
+ * Calendars are imported from this many days back (rolling, counted from today) to this
+ * many days ahead. What was imported stays when it grows older than that.
  */
-export const IMPORT_DAYS_BEFORE_HOME = 7;
+export const IMPORT_PAST_DAYS = 30;
+export const IMPORT_FUTURE_DAYS = 90;
 
 // Events
 /** Nothing together within this many days is "needs attention"; closer events are bigger. */

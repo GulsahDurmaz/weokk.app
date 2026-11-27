@@ -34,7 +34,8 @@ export function trackedWeek(zone: string, date = new Date()): { weekStart: strin
 
 /**
  * What the exercise page shows to one person: their own sports, repeating sports and
- * this week's workouts, of everyone else in the home only the counts, and the pool.
+ * this week's workouts; of everyone else in the home the counts and this week's workouts
+ * (the calendar they come from is shared anyway), but not their sports; and the pool.
  */
 export function exerciseSummary(scope: HomeScope, memberId: string, now = new Date()): ExerciseSummary {
   const zone = timeZone(scope);
@@ -52,6 +53,17 @@ export function exerciseSummary(scope: HomeScope, memberId: string, now = new Da
   );
   const me = members.find((member) => member.id === memberId);
   if (!me) throw new HttpError(401, 'Not signed in');
+  /** A person's workouts of this week, done and booked, oldest first. */
+  const week = (member: string) =>
+    scope
+      .all<Omit<Workout, 'done' | 'fromCalendar'> & { done: number; fromCalendar: number }>(
+        `SELECT w.id, w.date, w.time, w.label AS sport, coalesce(w.title, w.label) AS title, ${DONE} AS done, w.source = 'calendar' AS fromCalendar
+         FROM workouts w
+         WHERE w.home_id = :home_id AND w.member_id = :member AND w.date >= :start AND w.date < :end
+         ORDER BY w.date, w.time, w.rowid`,
+        { member, today, start: range.start, end: range.end },
+      )
+      .map((workout): Workout => ({ ...workout, done: workout.done === 1, fromCalendar: workout.fromCalendar === 1 }));
   return {
     today,
     me: {
@@ -67,19 +79,11 @@ export function exerciseSummary(scope: HomeScope, memberId: string, now = new Da
          ORDER BY r.weekday, r.time`,
         { member: memberId },
       ),
-      workouts: scope
-        .all<Omit<Workout, 'done' | 'fromCalendar'> & { done: number; fromCalendar: number }>(
-          `SELECT w.id, w.date, w.time, w.label AS sport, coalesce(w.title, w.label) AS title, ${DONE} AS done, w.source = 'calendar' AS fromCalendar
-           FROM workouts w
-           WHERE w.home_id = :home_id AND w.member_id = :member AND w.date >= :start AND w.date < :end
-           ORDER BY w.date, w.time, w.rowid`,
-          { member: memberId, today, start: range.start, end: range.end },
-        )
-        .map((workout): Workout => ({ ...workout, done: workout.done === 1, fromCalendar: workout.fromCalendar === 1 })),
+      workouts: week(memberId),
     },
     others: members
       .filter((member) => member.id !== memberId)
-      .map(({ id, initial, target, thisWeek: count }) => ({ id, initial, target, thisWeek: count })),
+      .map(({ id, initial, target, thisWeek: count }) => ({ id, initial, target, thisWeek: count, workouts: week(id) })),
     pool: scope.all<PoolWorkout>(
       `SELECT id, label AS sport, coalesce(title, label) AS title, date, time FROM workouts
        WHERE home_id = :home_id AND member_id IS NULL AND ignored = 0 ORDER BY date, time IS NULL, time, rowid`,

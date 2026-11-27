@@ -171,7 +171,8 @@ function WorkoutRow({ workout, today, onHold }: { workout: Workout; today: strin
 }
 
 type Mode = { kind: 'person'; id: string } | { kind: 'last' } | { kind: 'sports' };
-type Open = { sheet: 'week' } | { sheet: 'assign'; workout: PoolWorkout | Workout; from: 'pool' | 'week' } | null;
+/** `week` is whose week is listed; `owner` whose the workout is now (null: in the pool). */
+type Open = { sheet: 'week'; person: string } | { sheet: 'assign'; workout: PoolWorkout | Workout; owner: string | null } | null;
 
 export function Exercise() {
   const [data, setData] = useState<ExerciseSummary | undefined>(undefined);
@@ -213,7 +214,7 @@ export function Exercise() {
   };
 
   // Tapping your own ball shows your week. Nothing is logged by hand: workouts come from the calendar.
-  const mine = { onTap: () => setOpen({ sheet: 'week' }) };
+  const mine = { onTap: () => setOpen({ sheet: 'week', person: me.id }) };
   let balls: BallSpec[];
   if (current.kind === 'sports') {
     const top = stats.slice(0, MAX_SPORTS);
@@ -240,7 +241,9 @@ export function Exercise() {
       {
         key: `other:${other.id}`,
         pose: sized[1]!,
-        label: `${other.initial}: ${other.thisWeek} this week`,
+        label: `${other.initial}: ${other.thisWeek} this week – tap to see the week`,
+        // The partner's ball (and the initial under it) shows their week the same way.
+        onTap: () => setOpen({ sheet: 'week', person: other.id }),
         text: String(other.thisWeek),
         caption: other.initial,
         captionKind: 'initial',
@@ -286,7 +289,7 @@ export function Exercise() {
           right={other ?? others[0] ?? null}
           onAssign={(workout, memberId) => void assign(workout.id, memberId)}
           onIgnore={(workout) => void ignore(workout.id)}
-          onOpen={(workout) => setOpen({ sheet: 'assign', workout, from: 'pool' })}
+          onOpen={(workout) => setOpen({ sheet: 'assign', workout, owner: null })}
         />
       )}
 
@@ -306,25 +309,34 @@ export function Exercise() {
         {tab('Sports', { kind: 'sports' }, current.kind === 'sports')}
       </div>
 
-      {open?.sheet === 'week' && (
-        <Sheet label="This week" onClose={() => setOpen(null)}>
-          <p className="sheet-title">This week</p>
-          <div className="rows flush">
-            {me.workouts.map((workout) => (
-              <WorkoutRow
-                key={workout.id}
-                workout={workout}
-                today={data.today}
-                onHold={workout.fromCalendar ? () => setOpen({ sheet: 'assign', workout, from: 'week' }) : undefined}
-              />
-            ))}
-            {me.workouts.length === 0 && <p className="hint">Nothing yet. Workouts come from your sport calendar.</p>}
-            {me.workouts.some((workout) => workout.fromCalendar) && <p className="hint">Not yours, or not a workout? Hold it.</p>}
-          </div>
-        </Sheet>
-      )}
+      {open?.sheet === 'week' &&
+        (() => {
+          // Your own week, or the week of someone else in the home: the same list.
+          const shown = open.person === me.id ? me : others.find((member) => member.id === open.person);
+          if (!shown) return null;
+          const title = shown === me ? 'This week' : `${shown.initial} · This week`;
+          return (
+            <Sheet label={title} onClose={() => setOpen(null)}>
+              <p className="sheet-title">{title}</p>
+              <div className="rows flush">
+                {shown.workouts.map((workout) => (
+                  <WorkoutRow
+                    key={workout.id}
+                    workout={workout}
+                    today={data.today}
+                    onHold={workout.fromCalendar ? () => setOpen({ sheet: 'assign', workout, owner: shown.id }) : undefined}
+                  />
+                ))}
+                {shown.workouts.length === 0 && <p className="hint">Nothing yet. Workouts come from the sport calendar.</p>}
+                {shown.workouts.some((workout) => workout.fromCalendar) && (
+                  <p className="hint">{shown === me ? 'Not yours' : `Not ${shown.initial}’s`}, or not a workout? Hold it.</p>
+                )}
+              </div>
+            </Sheet>
+          );
+        })()}
       {open?.sheet === 'assign' && (
-        <Sheet label="Whose workout is it?" onClose={() => setOpen(open.from === 'week' ? { sheet: 'week' } : null)}>
+        <Sheet label="Whose workout is it?" onClose={() => setOpen(open.owner ? { sheet: 'week', person: open.owner } : null)}>
           <p className="sheet-title full">{open.workout.title}</p>
           <p className="hint">
             {open.workout.sport !== open.workout.title && `${open.workout.sport} · `}
@@ -332,7 +344,7 @@ export function Exercise() {
           </p>
           <div className="chips">
             {people
-              .filter((person) => open.from === 'pool' || person.id !== me.id)
+              .filter((person) => person.id !== open.owner)
               .map((person) => (
                 <button
                   key={person.id}

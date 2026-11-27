@@ -133,8 +133,9 @@ export interface RecurringSport {
 }
 
 /**
- * Response of GET /api/exercise. A person sees their own sports and workouts; of the
- * others in the home only the counts, for comparison.
+ * Response of GET /api/exercise. A person sees their own sports and workouts, and of the
+ * others in the home their counts and this week's workouts (with full titles), but not
+ * their sports or the per-sport breakdown.
  */
 export interface ExerciseSummary {
   /** Today in the home's time zone, YYYY-MM-DD. */
@@ -150,7 +151,7 @@ export interface ExerciseSummary {
     /** This week's workouts, done and booked, oldest first. */
     workouts: Workout[];
   };
-  others: { id: string; initial: string; target: number | null; thisWeek: number }[];
+  others: { id: string; initial: string; target: number | null; thisWeek: number; workouts: Workout[] }[];
   /** Workouts waiting to be given to someone, oldest first. The whole home sees them. */
   pool: PoolWorkout[];
   /**

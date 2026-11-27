@@ -84,7 +84,7 @@ const manyItems = [
 const exercise = (mine, theirs, last = 0) => ({
   today: THURSDAY,
   me: { id: 'g', initial: 'G', target: 4, thisWeek: mine, lastWeek: last, sports: ['Pilates', 'Yoga', 'Beat81'].map((name) => ({ id: name, name })), recurring: [{ id: 'r1', sportId: 'Pilates', sport: 'Pilates', weekday: 4, time: '18:30' }], workouts: [] },
-  others: [{ id: 'e', initial: 'E', target: 4, thisWeek: theirs }],
+  others: [{ id: 'e', initial: 'E', target: 4, thisWeek: theirs, workouts: [] }],
   pool: [],
   ignored: [],
 });
@@ -177,6 +177,7 @@ const SCREENS = {
   '18': { path: '/exercise', fixtures: { 'GET /api/exercise': exercise(2, 3, 0) }, steps: [click('.tabs.compare .tab:nth-child(2)')] },
   '19': { path: '/exercise', steps: [click('.tabs.compare .tab:nth-child(3)')] },
   '20': { path: '/exercise', fixtures: { 'GET /api/exercise': exercise(4, 3) } },
+  '21b': { path: '/exercise', fixtures: { 'GET /api/exercise': { ...exercise(2, 2), others: [{ ...exercise(2, 2).others[0], workouts: week.map((entry) => ({ ...entry, title: `Wellhub: ${entry.sport} Mitte` })) }] } }, steps: [click('svg.horizon g[role="button"]:nth-of-type(2)')] },
   '21': { path: '/exercise', fixtures: { 'GET /api/exercise': { ...exercise(2, 2), me: { ...exercise(2, 2).me, workouts: week } } }, steps: [click('svg.horizon g[role="button"]')] },
   '22': { path: '/events' },
   '23': { path: '/events', steps: [click('[aria-label^="Housewarming"]')] },

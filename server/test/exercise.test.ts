@@ -62,8 +62,10 @@ test('sports are personal; a workout is done on its day; the partner sees only t
     ['2026-12-05', null, 'Pilates', false, true],
   ]);
   assert.equal(exerciseSummary(scope, g.memberId, at('2026-12-02T18:00:00Z')).me.thisWeek, 1);
-  // Of the partner only the count is visible: no sports, no workouts.
-  assert.deepEqual(mine.others, [{ id: e.memberId, initial: 'E', target: 2, thisWeek: 1 }]);
+  // Of the partner: the count and this week's workouts with their titles, but no sports.
+  assert.deepEqual(mine.others.map(({ workouts, ...rest }) => rest), [{ id: e.memberId, initial: 'E', target: 2, thisWeek: 1 }]);
+  assert.deepEqual(mine.others[0]!.workouts.map((w) => [w.date, w.title, w.done, w.fromCalendar]), [['2026-12-01', 'Beat81', true, true]]);
+  assert.deepEqual(exerciseSummary(scope, e.memberId, THURSDAY).others[0]!.workouts.map((w) => w.date), ['2026-11-30', '2026-12-03', '2026-12-05']);
   assert.deepEqual(exerciseSummary(scope, e.memberId, THURSDAY).me.sports, [{ id: beat, name: 'Beat81' }]);
 
   // Only its owner can delete a sport; what was done with it keeps its name.
@@ -310,9 +312,12 @@ test('exercise API: personal data stays personal, homes stay apart, nothing is l
   assert.deepEqual([(await summary(g.memberId)).me.thisWeek, (await summary(g.memberId)).pool], [1, []]);
   assert.deepEqual((await call(g.memberId, 'GET', '/api/exercise/stats?period=W')).json<{ sports: SportStat[] }>().sports, [{ name: 'Yoga', count: 1 }]);
 
-  // The partner sees the count and nothing else, and cannot remove G's sport.
+  // The partner sees the count and the week's workouts, not G's sports or breakdown,
+  // and cannot remove G's sport.
   const partner = await summary(e.memberId);
-  assert.deepEqual(partner.others, [{ id: g.memberId, initial: 'G', target: 2, thisWeek: 1 }]);
+  assert.deepEqual(partner.others, [
+    { id: g.memberId, initial: 'G', target: 2, thisWeek: 1, workouts: [{ id: waiting, date: today, time: '08:00', sport: 'Yoga', title: 'Yoga', done: true, fromCalendar: true }] },
+  ]);
   assert.deepEqual([partner.me.sports, partner.me.workouts, partner.me.recurring], [[], [], []]);
   assert.deepEqual((await call(e.memberId, 'GET', '/api/exercise/stats?period=Y')).json(), { sports: [] });
   assert.equal((await call(e.memberId, 'DELETE', `/api/sports/${sport}`)).statusCode, 404);
