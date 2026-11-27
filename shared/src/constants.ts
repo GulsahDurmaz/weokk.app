@@ -49,6 +49,20 @@ export const SPORT_BOOKING_APPS: readonly string[] = [URBAN_SPORTS_CLUB, WELLHUB
 export const IMPORT_PAST_DAYS = 30;
 export const IMPORT_FUTURE_DAYS = 90;
 
+// Exercise page
+/**
+ * A ball on the exercise page shows a count, and its size depends on that count alone:
+ * its area is proportional to it. One workout is this wide, n workouts √n times as wide,
+ * in every view and every period.
+ */
+export const EXERCISE_BALL_BASE_DIAMETER = 40;
+/** No ball is wider than this; the number inside still says the real count. */
+export const EXERCISE_BALL_MAX_DIAMETER = 300;
+/** A count of zero is a small empty ring of this diameter. */
+export const EXERCISE_EMPTY_DIAMETER = 32;
+/** Past the weekly target a ball jumps higher, up to this many extra workouts. */
+export const EXERCISE_MAX_EXTRA = 3;
+
 // Events
 /** Nothing together within this many days is "needs attention"; closer events are bigger. */
 export const EVENTS_HORIZON_DAYS = 14;

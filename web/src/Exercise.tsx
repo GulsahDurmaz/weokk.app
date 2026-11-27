@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { CSSProperties, FormEvent, PointerEvent } from 'react';
-import { JUMP_BASE_LIFT, JUMP_LIFT_PER_EXTRA } from '@weok/shared';
+import { exerciseBall } from '@weok/shared';
 import type { ExerciseSummary, StatsPeriod, Workout } from '@weok/shared';
 import { api } from './api.ts';
 import { Horizon } from './Horizon.tsx';
@@ -17,16 +17,6 @@ import { useLongPress } from './useLongPress.ts';
 /** The horizon sits at 480 of 844 px on this page. */
 const LINE_AT = 480 / 844;
 const GAP = 48;
-/** Size = raw count: the balls share this much width (by how many are shown), in proportion to their counts. */
-const SHARED_WIDTH = [0, 120, 216, 264, 280];
-const MIN_DIAMETER = 56;
-const MAX_DIAMETER = 160;
-/** A count of zero is a small empty ring. */
-const ZERO_RADIUS = 16;
-/** Past the target a ball jumps higher, up to this many extra workouts. */
-const MAX_EXTRA = 3;
-/** In the Sports view the busiest studio's ball is this wide and the others in proportion. */
-const BUSIEST_DIAMETER = 152;
 /** The pool shows this many balls; the rest wait above, out of sight. */
 const POOL_PILE = 4;
 /** A pool ball dragged further than this is given to that side's person (or, upwards, put aside). */
@@ -39,27 +29,13 @@ const LAST: Record<StatsPeriod, string> = { W: 'Last week', M: 'Last month', Y: 
 
 type Person = { id: string; initial: string };
 
-/** Ball poses for a set of counts; `targets` marks whose weekly target makes them jump. */
-function poses(counts: number[], targets: (number | null)[] = []): Pose[] {
-  const sum = counts.reduce((total, count) => total + count, 0);
-  const width = SHARED_WIDTH[Math.min(counts.length, SHARED_WIDTH.length - 1)]!;
-  return counts.map((count, index) => {
-    if (count === 0) return { r: ZERO_RADIUS, sink: 0, lift: 0, empty: 1 };
-    const target = targets[index];
-    const reached = target != null && target > 0 && count >= target;
-    return {
-      r: Math.min(MAX_DIAMETER, Math.max(MIN_DIAMETER, (count / sum) * width)) / 2,
-      sink: 0,
-      lift: reached ? JUMP_BASE_LIFT + JUMP_LIFT_PER_EXTRA * Math.min(MAX_EXTRA, count - target) : 0,
-      empty: 0,
-    };
-  });
-}
-
-/** Ball poses for the Sports view: each in proportion to its count, never shrunk to fit. */
-function proportional(counts: number[]): Pose[] {
-  const most = Math.max(1, ...counts);
-  return counts.map((count) => ({ r: Math.max(MIN_DIAMETER, (count / most) * BUSIEST_DIAMETER) / 2, sink: 0, lift: 0, empty: 0 }));
+/**
+ * The pose of the ball for a count. Its size comes from the count alone
+ * (`exerciseBall` in shared): the same in every view and period, whatever stands next to it.
+ */
+function pose(count: number, target: number | null = null): Pose {
+  const ball = exerciseBall(count, target);
+  return { r: ball.diameter / 2, sink: 0, lift: ball.lift, empty: ball.empty ? 1 : 0 };
 }
 
 const when = (workout: { date: string; time: string | null }, today: string) =>
@@ -277,12 +253,11 @@ export function Exercise() {
       bySport.set(key, [...(bySport.get(key) ?? []), workout]);
     }
     const top = [...bySport.values()].sort((a, b) => b.length - a.length || a[0]!.sport.localeCompare(b[0]!.sport));
-    const sized = proportional(top.map((workouts) => workouts.length));
-    balls = top.map((workouts, index) => {
+    balls = top.map((workouts) => {
       const { sport: name, studioId } = workouts[0]!;
       return {
         ...counted(`sport:${studioId ?? name.toLowerCase()}`, `${name} · ${THIS[shown]}`, workouts),
-        pose: sized[index]!,
+        pose: pose(workouts.length),
         label: `${name}: ${workouts.length} ${THIS[shown].toLowerCase()} – tap to see them, hold to rename or merge the studio`,
         caption: name,
         // Holding a studio's ball corrects the studio itself.
@@ -290,19 +265,17 @@ export function Exercise() {
       };
     });
   } else if (other) {
-    const sized = poses([me.now.length, other.now.length], [target(me), target(other)]);
-    balls = [me, other].map((person, index) => ({
+    balls = [me, other].map((person) => ({
       ...counted(person === me ? 'me' : `other:${person.id}`, `${person.initial} · ${THIS[shown]}`, person.now),
-      pose: sized[index]!,
+      pose: pose(person.now.length, target(person)),
       label: `${person.initial}: ${person.now.length} ${THIS[shown].toLowerCase()} – tap to see them`,
       caption: person.initial,
       captionKind: 'initial' as const,
     }));
   } else {
-    const sized = poses([me.now.length, me.before.length], [target(me)]);
     balls = [
-      { ...counted('me', THIS[shown], me.now), pose: sized[0]!, label: `${THIS[shown]}: ${me.now.length} – tap to see them`, caption: THIS[shown] },
-      { ...counted('before', LAST[shown], me.before), pose: sized[1]!, label: `${LAST[shown]}: ${me.before.length} – tap to see them`, caption: LAST[shown] },
+      { ...counted('me', THIS[shown], me.now), pose: pose(me.now.length, target(me)), label: `${THIS[shown]}: ${me.now.length} – tap to see them`, caption: THIS[shown] },
+      { ...counted('before', LAST[shown], me.before), pose: pose(me.before.length), label: `${LAST[shown]}: ${me.before.length} – tap to see them`, caption: LAST[shown] },
     ];
   }
 
@@ -315,7 +288,8 @@ export function Exercise() {
 
   return (
     <main className="home">
-      <Horizon balls={balls} lineAt={LINE_AT} gap={GAP} scroll={current.kind === 'sports'} />
+      {/* Sizes are absolute, so in any view the balls may not fit: then the strip scrolls. */}
+      <Horizon balls={balls} lineAt={LINE_AT} gap={GAP} scroll />
       <button className="back" aria-label="Back" onClick={() => navigate('/')}>
         <Icon name="back" size={22} />
       </button>

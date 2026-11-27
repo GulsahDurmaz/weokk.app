@@ -3,6 +3,7 @@ export * from './constants.ts';
 /** The app's name, wherever a person reads it. (Package names, cookies and files keep the older "weok".) */
 export const APP_NAME = 'weokk';
 export * from './homeState.ts';
+export * from './exerciseBall.ts';
 import type { Circle, SectionId } from './homeState.ts';
 
 /** Position inside a home. Says nothing about system-level rights. */

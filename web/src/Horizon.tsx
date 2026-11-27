@@ -171,7 +171,7 @@ function BallView({ spec, ball, lineY }: { spec: BallSpec; ball: Ball; lineY: nu
             textAnchor="middle"
             dominantBaseline="central"
             fill={CREAM}
-            fontSize={ball.r >= 54 ? 32 : ball.r >= 38 ? 28 : 24}
+            fontSize={ball.r >= 54 ? 32 : ball.r >= 38 ? 28 : ball.r >= 26 ? 24 : 18}
             fontWeight="300"
             style={{ fontVariantNumeric: 'tabular-nums' }}
           >
