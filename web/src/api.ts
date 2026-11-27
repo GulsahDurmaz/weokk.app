@@ -89,6 +89,8 @@ export const api = {
   home: () => request<{ circles: Circle[] }>('GET', '/api/home'),
 
   updateMe: (changes: { birthday?: string; weeklyTarget?: number }) => request('PATCH', '/api/me', changes),
+  /** The birthday of anyone in the home: your own or your partner's. */
+  updateMember: (id: string, changes: { birthday: string }) => request('PATCH', `/api/members/${id}`, changes),
 
   updateHome: (changes: { name?: string; metOn?: string | null; shoppingTime?: string; cookingTime?: string; reminderTime?: string }) =>
     request('PATCH', '/api/home', changes),

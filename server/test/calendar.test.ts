@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { homeState } from '@weok/shared';
-import type { CalendarData, DateNights, ExerciseSummary } from '@weok/shared';
+import type { CalendarData, DateNights, ExerciseSummary, Me } from '@weok/shared';
 import { buildApp } from '../src/app.ts';
 import { dateNights, eventsInput, isDateNight } from '../src/dateNight.ts';
 import { calendar } from '../src/events.ts';
@@ -53,9 +53,9 @@ test('date night: one a month, read from the calendars by its title; the heart f
   assert.ok(heart(at('2026-12-18T09:00:00Z')).size > heart(at('2026-12-02T09:00:00Z')).size);
   assert.deepEqual(eventsInput(scope, at('2026-12-19T09:00:00Z')), { done: false, daysToNext: 0 });
   assert.equal(heart(at('2026-12-19T09:00:00Z')).state, 'normal');
-  // The day after, it has been: calm and full for the rest of the month.
+  // The day after, it has been: "done" (default size, red heart) for the rest of the month.
   assert.deepEqual(eventsInput(scope, at('2026-12-20T09:00:00Z')), { done: true, daysToNext: null });
-  assert.deepEqual([heart(at('2026-12-31T09:00:00Z')).state, heart(at('2026-12-31T09:00:00Z')).size], ['pressing', 1]);
+  assert.deepEqual([heart(at('2026-12-20T09:00:00Z')).state, heart(at('2026-12-31T09:00:00Z')).state], ['done', 'done']);
   // A new month starts again.
   assert.deepEqual(eventsInput(scope, at('2027-01-02T09:00:00Z')), { done: false, daysToNext: null });
   assert.equal(heart(at('2027-01-02T09:00:00Z')).state, 'sinking');
@@ -200,5 +200,30 @@ test('calendar and events API: shared inside a home, invisible outside; the spor
   assert.equal((await call(g.memberId, 'GET', '/api/events')).statusCode, 404);
   assert.equal((await call(g.memberId, 'DELETE', '/api/events/anything')).statusCode, 404);
   assert.equal((await call(g.memberId, 'DELETE', `/api/recurring/${recurring}`)).statusCode, 200);
+  await app.close();
+});
+
+test('birthdays: either person can set either one, for Weeks of my life; nobody from another home can', async () => {
+  const { db, g, e } = couple();
+  const other = newHome(db, 'X');
+  const app = buildApp(db, { origin: ORIGIN, logger: false });
+  const patch = (memberId: string, id: string, payload: object) =>
+    app.inject({ method: 'PATCH', url: `/api/members/${id}`, headers: as(db, memberId), payload });
+  const me = async (memberId: string) => (await app.inject({ url: '/api/me', headers: as(db, memberId) })).json<Me>();
+
+  // G sets the partner's birthday from the date night settings: it is E's own birthday.
+  assert.equal((await patch(g.memberId, e.memberId, { birthday: '1991-03-14' })).statusCode, 200);
+  assert.equal((await me(e.memberId)).member.birthday, '1991-03-14');
+  assert.deepEqual((await me(g.memberId)).members.map((member) => [member.initial, member.birthday]), [['G', '1990-01-01'], ['E', '1991-03-14']]);
+  // And E can set G's, or their own, the same way.
+  assert.equal((await patch(e.memberId, g.memberId, { birthday: '1993-07-08' })).statusCode, 200);
+  assert.equal((await me(g.memberId)).member.birthday, '1993-07-08');
+  // Only the birthday, only a real date, and only inside the home.
+  assert.equal((await patch(g.memberId, e.memberId, { birthday: 'someday' })).statusCode, 400);
+  assert.equal((await patch(g.memberId, e.memberId, { weeklyTarget: 7 })).statusCode, 400);
+  assert.equal((await patch(other.memberId, e.memberId, { birthday: '2000-01-01' })).statusCode, 404);
+  assert.equal((await patch(g.memberId, other.memberId, { birthday: '2000-01-01' })).statusCode, 404);
+  assert.equal((await me(e.memberId)).member.birthday, '1991-03-14');
+  assert.equal((await app.inject({ method: 'PATCH', url: `/api/members/${e.memberId}`, payload: { birthday: '2000-01-01' } })).statusCode, 401);
   await app.close();
 });

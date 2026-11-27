@@ -3,6 +3,7 @@ import type { Me } from '@weok/shared';
 import { api } from './api.ts';
 import { Calendar } from './Calendar.tsx';
 import { DateNight } from './DateNight.tsx';
+import { DateNightSettings } from './DateNightSettings.tsx';
 import { Exercise } from './Exercise.tsx';
 import { ExerciseSettings } from './ExerciseSettings.tsx';
 import { Home } from './Home.tsx';
@@ -38,6 +39,7 @@ export function App() {
   if (path === '/exercise') return <Exercise />;
   if (path === '/exercise/settings') return <ExerciseSettings me={me} onChanged={refresh} />;
   if (path === '/events') return <DateNight />;
+  if (path === '/events/settings') return <DateNightSettings me={me} onChanged={refresh} />;
   if (path === '/calendar') return <Calendar me={me} />;
   return <Home me={me} />;
 }

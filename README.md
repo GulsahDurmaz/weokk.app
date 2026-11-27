@@ -25,7 +25,8 @@ look for it.
 | **grows and presses the line** | full: a long shopping list, a complete meal plan |
 | **jumps** | both of you reached your weekly sport target |
 
-Red is used for nothing else.
+Red is used for nothing else, with one exception: once this month's date night has been,
+the heart inside its circle turns red. There, and only there, red means "done".
 
 ## What is in it
 

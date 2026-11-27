@@ -23,8 +23,10 @@ export type SectionId = (typeof SECTIONS)[number];
  * normal   – resting on the line
  * pressing – big enough to press the line into a visible dip
  * jumping  – bouncing; `lift` is the jump height
+ * done     – complete for its period (the date night has been): filled, at the default
+ *            size, resting without a dip, its icon red. The one place red means "done"
  */
-export type CircleState = 'empty' | 'sinking' | 'normal' | 'pressing' | 'jumping';
+export type CircleState = 'empty' | 'sinking' | 'normal' | 'pressing' | 'jumping' | 'done';
 
 export interface Circle {
   section: SectionId;
@@ -121,14 +123,15 @@ function exercise(input: HomeInput): Circle {
 
 /**
  * The heart: one date night per calendar month.
- *  - one has been this month: calm and full for the rest of the month;
+ *  - one has been this month: `done` until the end of the month (filled black at the
+ *    default size, no dip, a red heart);
  *  - one is planned for this month: black, resting, growing slightly as it comes closer;
  *  - neither: small, red, sinking. A new month starts again.
  */
 function events(input: HomeInput): Circle {
   const data = input.events;
   if (!data) return empty('events');
-  if (data.done) return settle('events', 1, false);
+  if (data.done) return { section: 'events', size: 1, state: 'done', lift: 0 };
   if (data.daysToNext === null) return settle('events', 0, true);
   const closeness = 1 - Math.min(data.daysToNext, DATE_NIGHT_FAR_DAYS) / DATE_NIGHT_FAR_DAYS;
   return settle('events', DATE_NIGHT_SIZE_FAR + (DATE_NIGHT_SIZE_NEAR - DATE_NIGHT_SIZE_FAR) * closeness, false);

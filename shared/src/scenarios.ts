@@ -89,7 +89,7 @@ export const SCENARIOS: Scenario[] = [
       exercise: pair([4, 0], [4, 0]),
       events: { done: true, daysToNext: null },
     },
-    expect: ['normal', 'normal', 'jumping', 'pressing'],
+    expect: ['normal', 'normal', 'jumping', 'done'],
   },
   {
     screen: '07',

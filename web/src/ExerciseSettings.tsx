@@ -1,14 +1,14 @@
 import { useEffect, useState } from 'react';
-import type { CalendarLinks, ExerciseSummary, Me } from '@weok/shared';
+import type { ExerciseSummary, Me } from '@weok/shared';
 import { api } from './api.ts';
-import { CalendarLinksForm } from './CalendarLinks.tsx';
 import { Icon } from './icons.tsx';
 import { navigate } from './nav.ts';
 import { RecurringEditor } from './Recurring.tsx';
+import { CalendarRow } from './SettingsRows.tsx';
 import { Sheet } from './Sheet.tsx';
 import { IgnoredEditor, StudiosEditor } from './Sports.tsx';
 
-type Open = 'studios' | 'ignored' | 'repeating' | 'calendar' | null;
+type Open = 'studios' | 'ignored' | 'repeating' | null;
 
 /**
  * The sport-related settings rows with their sheets: weekly target, studios, "not
@@ -20,14 +20,11 @@ export function ExerciseRows(props: { me: Me; onChanged: () => void; calendar?: 
   const { me, onChanged } = props;
   const [target, setTarget] = useState(me.member.weeklyTarget ?? 0);
   const [exercise, setExercise] = useState<ExerciseSummary | undefined>(undefined);
-  const [links, setLinks] = useState<CalendarLinks | undefined>(undefined);
   const [open, setOpen] = useState<Open>(null);
   const others = me.members.filter((member) => member.id !== me.member.id);
 
   const loadExercise = () => void api.exercise().then(setExercise, () => {});
-  const loadLinks = () => void (props.calendar ? api.calendarLinks().then(setLinks, () => {}) : undefined);
   useEffect(loadExercise, []);
-  useEffect(loadLinks, []);
 
   function changeTarget(next: number) {
     const value = Math.min(7, Math.max(1, next));
@@ -68,13 +65,7 @@ export function ExerciseRows(props: { me: Me; onChanged: () => void; calendar?: 
         <span className="grow">Repeating sports</span>
         <span className="value">{exercise?.me.recurring.length ?? ''}</span>
       </button>
-      {props.calendar && (
-        <button className="row" onClick={() => setOpen('calendar')}>
-          <Icon name="events" />
-          <span className="grow">Calendar</span>
-          <span className="value">{links === undefined ? '' : links.calendar.linked ? (links.calendar.failing ? 'Could not be read' : 'Linked') : 'Not linked'}</span>
-        </button>
-      )}
+      {props.calendar && <CalendarRow onClosed={loadExercise} />}
 
       {open === 'studios' && exercise && (
         <Sheet label="Studios" onClose={() => setOpen(null)}>
@@ -92,18 +83,6 @@ export function ExerciseRows(props: { me: Me; onChanged: () => void; calendar?: 
         <Sheet label="Repeating sports" onClose={() => setOpen(null)}>
           <p className="sheet-title">Every week</p>
           <RecurringEditor sports={exercise.studios} recurring={exercise.me.recurring} onChanged={loadExercise} />
-        </Sheet>
-      )}
-      {open === 'calendar' && (
-        <Sheet
-          label="Calendar"
-          onClose={() => {
-            setOpen(null);
-            loadLinks();
-            loadExercise();
-          }}
-        >
-          <CalendarLinksForm />
         </Sheet>
       )}
     </>

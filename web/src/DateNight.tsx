@@ -54,9 +54,9 @@ export function DateNight() {
       <button className="back" aria-label="Back" onClick={() => navigate('/')}>
         <Icon name="back" size={22} />
       </button>
-      <span className="page-icon" aria-hidden="true">
+      <button className="page-icon" aria-label="Date night settings" onClick={() => navigate('/events/settings')}>
         <Icon name="events" size={22} />
-      </span>
+      </button>
       <span className="dn-month">{month}</span>
 
       {night ? (

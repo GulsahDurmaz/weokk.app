@@ -45,7 +45,7 @@ const me = {
   home: { name: 'Our home', metOn: '2020-12-03', shoppingTime: '6 10:00', cookingTime: '7 15:00', reminderTime: '18:00', staples: 8 },
   members: [
     { id: 'g', initial: 'G', weeklyTarget: 4 },
-    { id: 'e', initial: 'E', weeklyTarget: 4 },
+    { id: 'e', initial: 'E', birthday: '1991-03-14', weeklyTarget: 4 },
   ],
 };
 const noUpdates = { unread: 0, from: null, items: [] };
@@ -188,6 +188,7 @@ const SCREENS = {
   '17d': { path: '/exercise', fixtures: { 'GET /api/exercise': { ...exercise(70, 30), period: 'Y' } } },
   '17e': { path: '/exercise', fixtures: { 'GET /api/exercise': { ...exercise(70, 30), period: 'Y', pool } }, steps: [{ wait: 1500 }] },
   '17f': { path: '/exercise', fixtures: { 'GET /api/exercise': { ...exercise(70, 30), period: 'Y', pool } }, steps: [{ wait: 1500 }, { js: `document.querySelector('.home.exercise').scrollTo({ top: 5000 })` }, { wait: 400 }] },
+  '34': { path: '/events/settings' },
   '33': { path: '/exercise/settings' },
   '21b': { path: '/exercise', steps: [click('svg.horizon g[role="button"]:nth-of-type(2)')] },
   '21c': { path: '/exercise', fixtures: { 'GET /api/exercise': { ...exercise(2, 3), pool } }, steps: [{ wait: 1200 }, click('.pool-ball')] },

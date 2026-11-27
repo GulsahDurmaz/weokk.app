@@ -21,6 +21,8 @@ export interface BallSpec {
   label: string;
   /** Drawn inside the ball: a section icon, or a short text such as a count. */
   icon?: SectionId;
+  /** The icon's colour when it is not the usual cream (the heart of a date night that has been). */
+  iconColor?: string;
   text?: string;
   /** Drawn under the ball. `initial` captions are a person's initial (bold, 10 px). */
   caption?: string;
@@ -74,7 +76,7 @@ function usePoses(specs: BallSpec[], calm: boolean) {
       let moved = current === null || current.keys !== keys;
       const from = moved ? targets : current!.poses;
       const poses = targets.map((target, index) => {
-        const pose = { ...from[index]! };
+        const pose = { ...from[index]!, flat: target.flat };
         for (const key of POSE_KEYS) {
           let value = pose[key] + (target[key] - pose[key]) * k;
           if (Math.abs(target[key] - value) < 0.01) value = target[key];
@@ -155,7 +157,7 @@ function BallView({ spec, ball, lineY }: { spec: BallSpec; ball: Ball; lineY: nu
           <g
             transform={`translate(${ball.cx - ball.iconSize / 2} ${ball.iconY - ball.iconSize / 2}) scale(${scale})`}
             fill="none"
-            stroke={ball.empty > 0.5 ? 'rgba(26,26,26,0.45)' : CREAM}
+            stroke={spec.iconColor ?? (ball.empty > 0.5 ? 'rgba(26,26,26,0.45)' : CREAM)}
             strokeWidth={1.6 / scale}
             strokeLinecap="round"
             strokeLinejoin="round"

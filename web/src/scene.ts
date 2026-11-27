@@ -44,12 +44,16 @@ export interface Pose {
   lift: number;
   /** 0 filled … 1 empty ring */
   empty: number;
+  /** Rests on the line without pressing a dip into it, whatever its size. Not animated. */
+  flat?: boolean;
 }
 export const POSE_KEYS = ['r', 'sink', 'lift', 'empty'] as const;
 
 export function targetPose(circle: Circle): Pose {
   if (circle.state === 'empty') return { r: EMPTY_RADIUS, sink: 0, lift: 0, empty: 1 };
   if (circle.state === 'sinking') return { r: SINKING_RADIUS, sink: 1, lift: 0, empty: 0 };
+  // Done: filled, at the size of a circle that has no data yet, and calm (no dip).
+  if (circle.state === 'done') return { r: EMPTY_RADIUS, sink: 0, lift: 0, empty: 0, flat: true };
   const [min, max] = RADIUS[circle.section];
   const jumping = circle.state === 'jumping';
   const extra = jumping ? Math.max(0, (circle.lift - JUMP_BASE_LIFT) / JUMP_LIFT_PER_EXTRA) : 0;
@@ -91,7 +95,7 @@ export function layout(poses: Pose[], since: number[], width: number, lineY: num
   const balls = poses.map((pose, index): Ball => {
     const { r } = pose;
     const cx = x + r;
-    const rest = pressDepth(r) * (1 - pose.empty);
+    const rest = pose.flat ? 0 : pressDepth(r) * (1 - pose.empty);
     let depth = rest * (1 - pose.sink);
     let height = 0;
     if (pose.lift > 0.5 && !calm) {

@@ -123,7 +123,7 @@ test('exercise: jumps only when everyone reached their target; lift = 34 + 28 ×
   assert.equal(lift(6, 4).lift, JUMP_BASE_LIFT + 3 * JUMP_LIFT_PER_EXTRA);
 });
 
-test('date night: one per month; red until planned, growing slightly as it comes closer, full once it has been', () => {
+test('date night: one per month; red until planned, growing slightly as it comes closer, "done" once it has been', () => {
   const heart = (done: boolean, daysToNext: number | null) => circle({ events: { done, daysToNext } }, EVENTS);
   // Nothing this month and nothing planned for the rest of it: small, red, sinking.
   assert.deepEqual([heart(false, null).state, heart(false, null).size], ['sinking', 0]);
@@ -133,9 +133,14 @@ test('date night: one per month; red until planned, growing slightly as it comes
   assert.deepEqual([heart(false, 30).size, heart(false, 15).size, heart(false, 0).size], [0.3, 0.5, 0.7]);
   assert.ok(heart(false, 20).size < heart(false, 3).size);
   assert.equal(heart(false, 45).size, 0.3); // no smaller than that, however far away
-  // It has been: calm and full for the rest of the month, whatever else is planned.
-  assert.deepEqual([heart(true, null).state, heart(true, null).size, heart(true, null).lift], ['pressing', 1, 0]);
+  // It has been: "done" for the rest of the month, whatever else is planned. Not pressing
+  // (it is drawn at the default size, without a dip, with a red heart), not jumping.
+  assert.deepEqual(heart(true, null), { section: 'events', size: 1, state: 'done', lift: 0 });
   assert.deepEqual(heart(true, 5), heart(true, null));
+  // A new month has no date night that has been: red again if nothing is planned.
+  assert.equal(heart(false, null).state, 'sinking');
+  // No other circle is ever "done": only the heart has that state.
+  for (const scenario of SCENARIOS) assert.ok(homeState(scenario.input).slice(0, 3).every((c) => c.state !== 'done'), scenario.screen);
   // No data at all (no calendar linked yet): an empty ring, not a red one.
   assert.equal(circle({ events: null }, EVENTS).state, 'empty');
 });

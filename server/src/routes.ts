@@ -285,13 +285,13 @@ export function registerRoutes(
        FROM homes WHERE id = :home_id`,
     );
     const members = scope.all<Me['members'][number]>(
-      'SELECT id, initial, weekly_target AS weeklyTarget FROM members WHERE home_id = :home_id ORDER BY rowid',
+      'SELECT id, initial, birthday, weekly_target AS weeklyTarget FROM members WHERE home_id = :home_id ORDER BY rowid',
     );
     if (!home) throw new HttpError(401, 'Not signed in');
     return { member: { ...member, isSystemAdmin: session.isSystemAdmin }, home, members };
   });
 
-  // A member edits only their own profile.
+  // A member edits their own profile (the weekly target only ever here).
   app.patch('/api/me', (req) => {
     const session = auth(req);
     const changes = z
@@ -312,6 +312,18 @@ export function registerRoutes(
       });
     }
     publish(session.homeId, 'member.updated', session.memberId, changes);
+    return { ok: true };
+  });
+
+  // A birthday of anyone in the home can be set by anyone in the home (the partner's,
+  // from the date night settings). Everything else about a person only they change.
+  app.patch('/api/members/:id', (req) => {
+    const session = auth(req);
+    const { id } = z.object({ id: z.string().min(1).max(64) }).parse(req.params);
+    const { birthday } = z.object({ birthday: dateSchema }).parse(req.body);
+    const changed = homeScope(db, session.homeId).run('UPDATE members SET birthday = :birthday WHERE home_id = :home_id AND id = :id', { id, birthday });
+    if (changed.changes !== 1) throw new HttpError(404, 'No such person');
+    publish(session.homeId, 'member.updated', id, { birthday });
     return { ok: true };
   });
 

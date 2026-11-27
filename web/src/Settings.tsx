@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
-import type { CalendarLinks, Me } from '@weok/shared';
+import type { Me } from '@weok/shared';
 import { api } from './api.ts';
-import { CalendarLinksForm } from './CalendarLinks.tsx';
 import { ExerciseRows } from './ExerciseSettings.tsx';
+import { BirthdayRow, CalendarRow, MetOnRow } from './SettingsRows.tsx';
 import { Icon } from './icons.tsx';
 import { InviteLink, useInviteLink } from './InviteLink.tsx';
 import { navigate } from './nav.ts';
@@ -53,12 +53,8 @@ function WeeklyTimeRow(props: { icon: 'shopping' | 'meals'; label: string; value
  */
 export function Settings(props: { me: Me; onChanged: () => void; onSignedOut: () => void }) {
   const { me, onChanged } = props;
-  const [birthday, setBirthday] = useState(me.member.birthday ?? '');
   const back = () => history.length > 1 ? history.back() : navigate('/');
-  const [metOn, setMetOn] = useState(me.home.metOn ?? '');
   const [homes, setHomes] = useState<number | undefined>(undefined);
-  const [links, setLinks] = useState<CalendarLinks | undefined>(undefined);
-  const [linking, setLinking] = useState(false);
   const [reminder, setReminder] = useState(me.home.reminderTime);
   const [push, setPush] = useState<PushState | undefined>(undefined);
   const [pushNote, setPushNote] = useState('');
@@ -77,9 +73,6 @@ export function Settings(props: { me: Me; onChanged: () => void; onSignedOut: ()
     const { delivered } = await api.testPush().catch(() => ({ delivered: 0 }));
     setPushNote(delivered > 0 ? 'Sent.' : 'It could not be sent.');
   }
-  const loadLinks = () => void api.calendarLinks().then(setLinks, () => {});
-  useEffect(loadLinks, []);
-  const linked = links ? (links.calendar.linked ? (links.calendar.failing ? 'Could not be read' : 'Linked') : 'Not linked') : '';
   const link = useInviteLink();
   const isSystemAdmin = me.member.isSystemAdmin;
 
@@ -153,39 +146,9 @@ export function Settings(props: { me: Me; onChanged: () => void; onSignedOut: ()
             )}
           </div>
         )}
-        <button className="row" onClick={() => setLinking(true)}>
-          <Icon name="events" />
-          <span className="grow">Calendar</span>
-          <span className="value">{linked}</span>
-        </button>
-        <label className="row">
-          <span className="spacer" />
-          <span className="grow">Your birthday</span>
-          <input
-            type="date"
-            className="value"
-            max={today()}
-            value={birthday}
-            onChange={(event) => {
-              setBirthday(event.target.value);
-              if (event.target.value) void save(api.updateMe({ birthday: event.target.value }));
-            }}
-          />
-        </label>
-        <label className="row">
-          <span className="spacer" />
-          <span className="grow">We met on</span>
-          <input
-            type="date"
-            className="value"
-            max={today()}
-            value={metOn}
-            onChange={(event) => {
-              setMetOn(event.target.value);
-              void save(api.updateHome({ metOn: event.target.value || null }));
-            }}
-          />
-        </label>
+        <CalendarRow />
+        <BirthdayRow label="Your birthday" member={{ id: me.member.id, initial: me.member.initial, birthday: me.member.birthday }} onChanged={onChanged} />
+        <MetOnRow me={me} onChanged={onChanged} />
       </div>
 
       <div className="people">
@@ -199,18 +162,6 @@ export function Settings(props: { me: Me; onChanged: () => void; onSignedOut: ()
         </button>
       </div>
       <InviteLink link={link} />
-
-      {linking && (
-        <Sheet
-          label="Calendar"
-          onClose={() => {
-            setLinking(false);
-            loadLinks();
-          }}
-        >
-          <CalendarLinksForm />
-        </Sheet>
-      )}
 
       <div className="footer">
         {isSystemAdmin && (

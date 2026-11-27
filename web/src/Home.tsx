@@ -5,6 +5,7 @@ import { Horizon } from './Horizon.tsx';
 import { useForeground, useLive } from './live.ts';
 import { navigate } from './nav.ts';
 import { targetPose } from './scene.ts';
+import { RED } from './SinkingBall.tsx';
 import { UpdatesCard } from './Updates.tsx';
 import { useLongPress } from './useLongPress.ts';
 
@@ -18,6 +19,7 @@ const STATE_LABEL = {
   normal: '',
   pressing: ' – full',
   jumping: ' – weekly target reached',
+  done: ' – done this month',
 };
 
 /** Each circle opens its section's page. */
@@ -82,6 +84,8 @@ export function Home({ me }: { me: Me }) {
               pose: targetPose(circle),
               label: LABEL[circle.section] + STATE_LABEL[circle.state],
               icon: circle.section,
+              // The one red that means "done": the heart after this month's date night.
+              iconColor: circle.state === 'done' ? RED : undefined,
               onTap: () => navigate(page),
             };
           })}

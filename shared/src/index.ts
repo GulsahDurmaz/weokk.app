@@ -32,7 +32,7 @@ export interface Me {
     /** How many things the home buys every week. */
     staples: number;
   };
-  members: { id: string; initial: string; weeklyTarget: number | null }[];
+  members: { id: string; initial: string; birthday: string | null; weeklyTarget: number | null }[];
 }
 
 /** staple: bought every week; oneoff: bought once. */
