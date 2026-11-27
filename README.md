@@ -13,7 +13,7 @@ or jumps with the state of the week, so you can see what is slipping before you 
 look for it.
 
 <p align="center">
-  <img src="docs/readme/screens.png" alt="Five screens of the app: home, meals, shopping, exercise by sport, and the week calendar." width="100%">
+  <img src="docs/readme/screens.png" alt="Five screens of the app: home, meals, shopping, exercise by studio over the year, and the week calendar." width="100%">
 </p>
 
 ## How it reads
@@ -131,7 +131,7 @@ docs/     system design, screen designs, deployment notes
 Concept, UX and UI design by Gülşah Durmaz. The full case study:
 
 <p align="center">
-  <a href="docs/readme/case-study.png"><img src="docs/readme/case-study.png" alt="weokk case study: the problem, the visual language of four circles on a horizon, the home screen in five different weeks, the inner pages, and the colour and type system." width="720"></a>
+  <a href="docs/readme/case-study.png"><img src="docs/readme/case-study.png" alt="weokk case study: the problem, the visual language of four circles on a horizon, the home screen in five different weeks, the inner pages (meals, shopping, exercise, date night, calendar, weeks of my life), one shared calendar with a pool of bookings, and the colour and type system." width="720"></a>
 </p>
 
 ## License

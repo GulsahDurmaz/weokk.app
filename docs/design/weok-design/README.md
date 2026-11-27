@@ -11,6 +11,8 @@ Both logos are outlined paths: no font needs to be loaded.
 
 ## How to read the screen files
 
+The files are copies of the artboards on the design canvas, refreshed on 2026-11-27. Besides the numbered screens there are `35-meals-drag-to-plan.html` (dragging a food up onto a circle) and `36-date-night-done-on-home.html` (the two options for a date night that has been; B was chosen: grey ring, red heart).
+
 Each `screens/*.html` file is the source of an artboard from a design canvas. It will not run on its own (it expects the canvas runtime: `support.js`, `<x-dc>`, `renderVals()`), but every value is in the markup: inline styles, SVG geometry, sizes, colours and copy. Read them as the exact spec. Frames are 390 × 844 (iPhone).
 
 `08-home-live-physics-prototype.html` contains a working JavaScript implementation of the home screen physics (growth, press, sink, real bounce with ground contact). Use its `renderVals()` and tick loop as the reference for the real animation.
@@ -35,7 +37,7 @@ Shapes are perfect circles only. No faces, no decorative lines or sparkles. Almo
 - Neglected → small, red, sinks below the line with a blurred red reflection.
 - Full / heavy → grows and presses the line into a dip (deeper with size).
 - Weekly sport target reached by both people → the Exercise ball bounces; each workout above target bounces higher. On landing it presses the line, the dip grows with size and fall height.
-- A gear in the top left opens settings; swiping in from the left edge opens the calendar, and swiping in from the calendar's right edge returns home (the page follows the finger). (The canvas still draws the date there.) A small initial in a black circle in the top right means unread updates from the partner; tapping it opens the updates card with one-tap nudges.
+- A gear in the top left opens settings; swiping in from the left edge opens the calendar, and swiping in from the calendar's right edge returns home (the page follows the finger). A small initial in a black circle in the top right means unread updates from the partner; tapping it opens the updates card with one-tap nudges.
 - Reduce Motion: no bouncing; transitions stay.
 
 **Meals**
@@ -48,16 +50,16 @@ Shapes are perfect circles only. No faces, no decorative lines or sparkles. Almo
 - The collection is permanent; a planned food stays in it with a small mark. The bowl icon opens the meals settings (cooking time, default portions, meals per week); the cooking time on the divider can be tapped to change it.
 
 **Shopping**
-- One-off items: a four-column grid of circles, all of them, growing downwards; the page scrolls. Buying one shrinks it away and the grid closes the gap. (The canvas still shows the earlier chain of twelve with a sliver.)
+- One-off items: a four-column grid of circles, all of them, growing downwards; the page scrolls. Buying one shrinks it away and the grid closes the gap.
 - Everything is circles of the same size, in a 4-column grid.
 - Top row = staples (bought every week), horizontally scrollable, 4 visible. Three states: grey empty ring = unknown (nobody has looked); only a small grey dot, no ring = out at home, needs buying (a small grey bowl instead when this week's meals need it); filled black = at home. A tap cycles unknown → out → at home → out …; holding opens "Mark as unknown" and "Remove". Every Sunday at 00:05 the week starts again: what was at home is unknown, what was out stays out.
-- Below = one-off items as one chain in reading order. Empty ring = needed; tap → turns black (bought), then shrinks and disappears and the chain closes the gap. A sliver of the next circle shows at the bottom right when there are more.
+- Below = one-off items in reading order. Empty ring = needed; tap → turns black (bought), then shrinks and disappears and the grid closes the gap.
 - Items show no initials: not who added them, not who bought them.
 - The basket button top right opens one page: the shopping day and time at the top, and under it what was bought this week as black circles with names (resets weekly). Tapping a bought item there undoes the purchase and sends it back to the list. The basket is filled there; tapping it again goes back. Tapping the shopping time on the divider changes it right there.
 
 **Exercise**
-- Personal sports are created by each person (e.g. Pilates, Yoga, Beat81). Logging = tap your ball, pick a sport. No duration.
-- The page always shows exactly two balls with raw counts inside; size = raw count. Compare with: partner, last week, or by sport (W / M / Y).
+- Nothing is logged by hand: workouts are read from the home's calendar. New bookings fall into a pool at the top; a swipe to a side gives one to its owner, a swipe up says "not a workout". Studios (e.g. Beat81, YTTP) are found in the bookings.
+- The page always shows exactly two balls with raw counts inside; size = raw count. Compare with: partner, last period, or studio by studio; each over the week, month or year (W / M / Y). In the studios view the strip scrolls sideways.
 - The heavier ball presses the line. Reaching your weekly target makes your ball start bouncing.
 
 **Events and calendar**

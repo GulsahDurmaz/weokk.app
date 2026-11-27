@@ -14,7 +14,7 @@ a{color:#1A1A1A}a:hover{color:#000}
 </style>
 </helmet>
 <div style="width: 390px; height: 844px; box-sizing: border-box; background: #EEEBE4; color: #1A1A1A; font-family: -apple-system, system-ui, sans-serif; position: relative; overflow: hidden">
-  <button aria-label="Reset the prototype" onClick="{{reset}}" style="position: absolute; left: 16px; top: 56px; height: 44px; min-width: 44px; border: none; background: none; padding: 0 12px; font: inherit; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; color: #1A1A1A; cursor: pointer">26</button>
+  <button aria-label="Settings (in this prototype: reset)" onClick="{{reset}}" style="position: absolute; left: 16px; top: 56px; width: 44px; height: 44px; border: none; background: none; padding: 0; cursor: pointer; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1A1A1A" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"></path></svg></button>
   <svg aria-hidden="true" width="390" height="120" viewBox="0 440 390 120" style="position: absolute; left: 0; top: 440px"><path d="{{linePath}}" fill="none" stroke="#1A1A1A" stroke-opacity="0.2" stroke-width="1"></path></svg>
   <div aria-hidden="true" style="position: absolute; left: {{ex.shLeft}}px; top: 456px; width: {{ex.shW}}px; height: 8px; border-radius: 50%; background: #1A1A1A; opacity: {{ex.shOp}}"></div>
   <div aria-hidden="true" style="position: absolute; left: {{meals.left}}px; top: 460px; width: {{meals.d}}px; height: {{meals.d}}px; overflow: hidden; opacity: {{meals.reflOp}}; pointer-events: none">
@@ -37,7 +37,7 @@ a{color:#1A1A1A}a:hover{color:#000}
     <div style="position: absolute; left: 0; top: {{ex.reflTop}}px; width: {{ex.d}}px; height: {{ex.d}}px; border-radius: 50%; background: #D7261E; filter: blur(9px)"></div>
   </div>
   <div style="position: absolute; left: {{ex.left}}px; top: {{ex.top}}px; width: {{ex.d}}px; height: {{ex.wrapH}}px; overflow: {{ex.overflow}}">
-    <button aria-label="Exercise – tap to log a workout" onClick="{{ex.tap}}" class="{{ex.cls}}" style="display: flex; align-items: center; justify-content: center; width: {{ex.d}}px; height: {{ex.d}}px; border-radius: 50%; border: none; padding: 0; background: {{ex.color}}; cursor: pointer; transition: background 0.5s ease">
+    <button aria-label="Exercise – tap to change the demo count" onClick="{{ex.tap}}" class="{{ex.cls}}" style="display: flex; align-items: center; justify-content: center; width: {{ex.d}}px; height: {{ex.d}}px; border-radius: 50%; border: none; padding: 0; background: {{ex.color}}; cursor: pointer; transition: background 0.5s ease">
       <svg aria-hidden="true" width="{{ex.isz}}" height="{{ex.isz}}" viewBox="0 0 24 24" fill="none" stroke="#EEEBE4" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 6v12M17.5 6v12M3.5 9v6M20.5 9v6M6.5 12h11"></path></svg>
     </button>
   </div>
@@ -45,7 +45,7 @@ a{color:#1A1A1A}a:hover{color:#000}
     <div style="position: absolute; left: 0; top: {{ev.reflTop}}px; width: {{ev.d}}px; height: {{ev.d}}px; border-radius: 50%; background: #D7261E; filter: blur(9px)"></div>
   </div>
   <div style="position: absolute; left: {{ev.left}}px; top: {{ev.top}}px; width: {{ev.d}}px; height: {{ev.wrapH}}px; overflow: {{ev.overflow}}">
-    <button aria-label="Events and our time" onClick="{{ev.tap}}" class="{{ev.cls}}" style="display: flex; align-items: center; justify-content: center; width: {{ev.d}}px; height: {{ev.d}}px; border-radius: 50%; border: none; padding: 0; background: {{ev.color}}; cursor: pointer; transition: background 0.5s ease">
+    <button aria-label="Date night" onClick="{{ev.tap}}" class="{{ev.cls}}" style="display: flex; align-items: center; justify-content: center; width: {{ev.d}}px; height: {{ev.d}}px; border-radius: 50%; border: none; padding: 0; background: {{ev.color}}; cursor: pointer; transition: background 0.5s ease">
       <svg aria-hidden="true" width="{{ev.isz}}" height="{{ev.isz}}" viewBox="0 0 24 24" fill="none" stroke="#EEEBE4" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20s-7.5-4.6-7.5-10.2A4.2 4.2 0 0 1 12 7.3a4.2 4.2 0 0 1 7.5 2.5C19.5 15.4 12 20 12 20z"></path></svg>
     </button>
   </div>
@@ -98,21 +98,26 @@ class Component extends DCLogic {
     var gap = 14, total = 0;
     this.order.forEach(function (k) { total += 2 * cur[k].r; });
     total += gap * 3;
-    var x = (390 - total) / 2, out = {}, press = [];
+    var s = Math.min(1, (390 - 16) / total);
+    gap = gap * s;
+    var x = (390 - total * s) / 2, out = {}, press = [];
     var taps = {
       meals: function () { self.setState({ meals: !self.state.meals }); },
       shop: function () { var n = self.state.shop + 4; self.setState({ shop: n > 22 ? 2 : n }); },
-      ex: function () { var n = self.state.ex + 1; self.setState({ ex: n > 7 ? 0 : n }); },
+      ex: function () { var n = self.state.ex + 1; self.bounceAt = null; self.setState({ ex: n > 7 ? 0 : n }); },
       ev: function () {}
     };
     this.order.forEach(function (k) {
-      var c = cur[k], d = 2 * c.r, cx = x + c.r;
-      var h = 0, dp = self.depth(c.r) * (1 - c.sink);
+      var c0 = cur[k], c = { r: c0.r * s, sink: c0.sink, lift: c0.lift * s }, d = 2 * c.r, cx = x + c.r;
+      var h = 0, dp = self.depth(c0.r) * s * (1 - c.sink);
       if (k === 'ex' && c.lift > 0.5) {
-        var T = 900 + c.lift * 6, f = ((self.state.now || 0) % T) / T, cf = 0.24;
+        var T = 900 + c.lift * 6, cf = 0.24, nowT = self.state.now || 0;
+        if (self.bounceAt == null) self.bounceAt = nowT;
+        var el = nowT - self.bounceAt, once = el >= T;
+        var f = ((el / T) + cf) % 1;
         var calm = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-        var base = self.depth(c.r);
-        if (calm) { h = c.lift * 0.5; dp = 0; }
+        var base = self.depth(c0.r) * s;
+        if (calm || once) { h = 0; dp = base; }
         else if (f < cf) {
           var kk = Math.sin(Math.PI * f / cf);
           h = 0; dp = base + (4 + 0.32 * c.lift) * kk;
@@ -122,7 +127,7 @@ class Component extends DCLogic {
           dp = base * Math.max(0, 1 - h / 12);
         }
       }
-      var bottom = H + dp + c.sink * (c.r + 6) - h;
+      var bottom = H + dp + c.sink * (c.r * 1.25) - h;
       var top = bottom - d;
       var sunk = c.sink > 0.02;
       out[k] = {
@@ -154,7 +159,7 @@ class Component extends DCLogic {
     });
     p += 'H400';
     out.linePath = p;
-    out.reset = function () { self.setState({ ex: 2, meals: false, shop: 6 }); };
+    out.reset = function () { self.bounceAt = null; self.setState({ ex: 2, meals: false, shop: 6 }); };
     return out;
   }
 }

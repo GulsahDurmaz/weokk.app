@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Setup – your sport</title>
+<title>Setup 2 – sport week</title>
 <script src="./support.js"></script>
 </head>
 <body>
@@ -11,35 +11,24 @@
 <style>
 body{margin:0}
 a{color:#1A1A1A}a:hover{color:#000}
-input::placeholder{color:rgba(26,26,26,0.35)}
 </style>
 </helmet>
 <div style="width: 390px; height: 844px; box-sizing: border-box; background: #EEEBE4; color: #1A1A1A; font-family: -apple-system, system-ui, sans-serif; position: relative; overflow: hidden">
-  <button aria-label="Back" style="position: absolute; left: 16px; top: 56px; width: 44px; height: 44px; border: none; background: none; padding: 0; cursor: pointer; display: flex; align-items: center; justify-content: center">
-    <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1A1A1A" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"></path></svg>
-  </button>
-  <span style="position: absolute; left: 24px; top: 130px; font-size: 12px; opacity: 0.5">Your sports</span>
-  <div style="position: absolute; left: 24px; right: 24px; top: 158px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr))">
-    <div style="display: flex; flex-direction: column; align-items: center"><span style="width: 56px; height: 56px; border-radius: 50%; background: #1A1A1A"></span><span style="margin-top: 8px; font-size: 11px">Pilates</span></div><div style="display: flex; flex-direction: column; align-items: center"><span style="width: 56px; height: 56px; border-radius: 50%; background: #1A1A1A"></span><span style="margin-top: 8px; font-size: 11px">Yoga</span></div><div style="display: flex; flex-direction: column; align-items: center"><span style="width: 56px; height: 56px; border-radius: 50%; background: #1A1A1A"></span><span style="margin-top: 8px; font-size: 11px">Beat81</span></div>
-    <button aria-label="Add a sport" style="justify-self: center; width: 56px; height: 56px; border-radius: 50%; border: 1.5px solid rgba(26,26,26,0.35); background: none; padding: 0; cursor: pointer; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1A1A1A" stroke-width="1.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg></button>
+  <button aria-label="Back" style="position: absolute; left: 16px; top: 56px; width: 44px; height: 44px; border: none; background: none; padding: 0; cursor: pointer; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1A1A1A" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"></path></svg></button>
+  <div role="img" aria-label="Step 2 of 3" style="position: absolute; left: 0; right: 0; top: 76px; display: flex; justify-content: center; gap: 8px"><span style="width: 6px; height: 6px; border-radius: 50%; background: #1A1A1A; opacity: 1"></span><span style="width: 6px; height: 6px; border-radius: 50%; background: #1A1A1A; opacity: 1"></span><span style="width: 6px; height: 6px; border-radius: 50%; background: #1A1A1A; opacity: 0.2"></span></div>
+  <h1 style="position: absolute; left: 24px; right: 24px; top: 120px; margin: 0; font-size: 24px; font-weight: 600; line-height: 30px">Your sport week</h1>
+  <div style="position: absolute; left: 24px; right: 24px; top: 200px; display: flex; flex-direction: column">
+    <div style="display: flex; align-items: center; justify-content: space-between; height: 56px; border-bottom: 1px solid rgba(26,26,26,0.08)">
+      <span style="font-size: 15px">Days a week</span>
+      <div style="display: flex; align-items: center; gap: 14px"><button aria-label="Fewer" style="width: 36px; height: 36px; border-radius: 50%; border: 1.5px solid rgba(26,26,26,0.35); background: none; font: inherit; font-size: 18px; cursor: pointer">–</button><span style="font-size: 20px; font-weight: 300; font-variant-numeric: tabular-nums; width: 16px; text-align: center">4</span><button aria-label="More" style="width: 36px; height: 36px; border-radius: 50%; border: 1.5px solid rgba(26,26,26,0.35); background: none; font: inherit; font-size: 18px; cursor: pointer">+</button></div>
+    </div>
+    <div style="display: flex; align-items: center; justify-content: space-between; height: 56px; border-bottom: 1px solid rgba(26,26,26,0.08)">
+      <span style="font-size: 15px">Every week</span>
+      <button style="border: none; background: none; padding: 0 4px; min-height: 44px; font: inherit; font-size: 14px; color: #6B6964; cursor: pointer">Beat81 · Tue 07:00</button>
+    </div>
   </div>
-  <span style="position: absolute; left: 24px; top: 286px; font-size: 12px; opacity: 0.5">Days a week</span>
-  <div style="position: absolute; left: 24px; right: 24px; top: 310px; display: flex; align-items: center; gap: 16px">
-    <span style="width: 28px; height: 28px; border-radius: 50%; background: #1A1A1A; color: #EEEBE4; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 600">G</span>
-    <span style="flex: 1; font-size: 14px">Weekly target</span>
-    <button aria-label="Fewer" style="width: 44px; height: 44px; border-radius: 50%; border: 1px solid rgba(26,26,26,0.2); background: none; padding: 0; font: inherit; font-size: 18px; color: #1A1A1A; cursor: pointer">−</button>
-    <span style="width: 32px; text-align: center; font-size: 24px; font-weight: 300; font-variant-numeric: tabular-nums">4</span>
-    <button aria-label="More" style="width: 44px; height: 44px; border-radius: 50%; border: 1px solid rgba(26,26,26,0.2); background: none; padding: 0; font: inherit; font-size: 18px; color: #1A1A1A; cursor: pointer">+</button>
-  </div>
-  <span style="position: absolute; left: 24px; top: 406px; font-size: 12px; opacity: 0.5">Every week</span>
-  <div style="position: absolute; left: 24px; right: 24px; top: 430px; display: flex; flex-direction: column">
-    <div style="height: 48px; display: flex; align-items: center; gap: 12px; border-bottom: 1px solid rgba(26,26,26,0.08)"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#1A1A1A" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M6.5 6v12M17.5 6v12M3.5 9v6M20.5 9v6M6.5 12h11"></path></svg><span style="flex: 1; font-size: 14px">Pilates</span><span style="font-size: 12px; opacity: 0.5">Thu 18:30</span></div>
-    <button style="height: 48px; display: flex; align-items: center; gap: 12px; border: none; background: none; padding: 0; font: inherit; font-size: 14px; color: #1A1A1A; opacity: 0.5; cursor: pointer; text-align: left"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#1A1A1A" stroke-width="1.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg>Add a repeating sport</button>
-  </div>
-  <span style="position: absolute; left: 24px; bottom: 74px; font-size: 12px; opacity: 0.5; font-variant-numeric: tabular-nums">2 / 3</span>
-  <button aria-label="Continue" style="position: absolute; right: 24px; bottom: 56px; width: 56px; height: 56px; border-radius: 50%; border: none; background: #1A1A1A; padding: 0; cursor: pointer; display: flex; align-items: center; justify-content: center">
-    <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#EEEBE4" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>
-  </button>
+  <p style="position: absolute; left: 24px; right: 24px; top: 344px; margin: 0; font-size: 13px; line-height: 19px; color: #6B6964">Studios are found in your calendar. Bookings from Urban Sports Club, Wellhub and ClassPass are recognised on their own.</p>
+  <button style="position: absolute; left: 24px; right: 24px; bottom: 48px; height: 52px; border-radius: 26px; border: none; background: #1A1A1A; color: #EEEBE4; font: inherit; font-size: 16px; cursor: pointer">Next</button>
 </div>
 </x-dc>
 <script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
