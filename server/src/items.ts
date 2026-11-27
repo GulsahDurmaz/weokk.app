@@ -13,7 +13,7 @@ import { recordActivity } from './updates.ts';
 
 /** Which states each kind of item can be in. */
 const STATES: Record<ItemKind, ItemState[]> = {
-  staple: ['home', 'needed'],
+  staple: ['unknown', 'needed', 'home'],
   oneoff: ['needed', 'bought'],
 };
 
@@ -43,15 +43,17 @@ export function listItems(scope: HomeScope, now = new Date()): ShoppingList {
     staples: rows.filter((row) => row.kind === 'staple').map(item),
     needed: rows.filter((row) => row.kind === 'oneoff' && row.state === 'needed').map(item),
     bought: rows
-      .filter((row) => row.state !== 'needed' && row.boughtAt !== null && row.boughtAt >= monday)
+      .filter((row) => (row.state === 'home' || row.state === 'bought') && row.boughtAt !== null && row.boughtAt >= monday)
       .sort((a, b) => a.boughtAt!.localeCompare(b.boughtAt!))
       .map(item),
   };
 }
 
 /**
- * Adds an item as needed. Adding something that is already on the list (same name and
- * kind, still relevant) does not duplicate it: a staple is marked as needed again.
+ * Adds an item. A one-off is needed. A new staple starts as unknown (nobody has looked
+ * whether it is at home), unless a recipe asks for it: then it is needed. Adding
+ * something that is already on the list (same name and kind, still relevant) does not
+ * duplicate it: a staple is marked as needed, since someone just asked for it.
  */
 export function addItem(
   scope: HomeScope,
@@ -79,8 +81,8 @@ export function addItem(
   const id = randomUUID();
   scope.run(
     `INSERT INTO items (id, home_id, name, kind, state, for_meal, from_food_id, added_by)
-     VALUES (:id, :home_id, :name, :kind, 'needed', :forMeal, :food, :member)`,
-    { id, name, kind, forMeal: food ? 1 : 0, food, member: memberId },
+     VALUES (:id, :home_id, :name, :kind, :state, :forMeal, :food, :member)`,
+    { id, name, kind, state: kind === 'staple' && !food ? 'unknown' : 'needed', forMeal: food ? 1 : 0, food, member: memberId },
   );
   return id;
 }
@@ -96,9 +98,9 @@ export function setItemState(
   const item = scope.get<{ kind: ItemKind }>('SELECT kind FROM items WHERE home_id = :home_id AND id = :id', { id });
   if (!item) return false;
   if (!STATES[item.kind].includes(state)) throw new HttpError(400, `A ${item.kind} item cannot be "${state}"`);
-  // Leaving "needed" means someone just bought it (so no meal is waiting for it any more);
-  // going back to "needed" forgets who bought it.
-  const bought = state !== 'needed';
+  // "home" and "bought" mean someone just bought it (so no meal is waiting for it any
+  // more). "needed" and "unknown" forget who bought it; unknown also forgets the meal.
+  const bought = state === 'home' || state === 'bought';
   scope.run(
     `UPDATE items SET state = :state, bought_by = :by, bought_at = :at,
             for_meal = CASE WHEN :state = 'needed' THEN for_meal ELSE 0 END
@@ -112,7 +114,11 @@ export function deleteItem(scope: HomeScope, id: string): boolean {
   return scope.run('DELETE FROM items WHERE home_id = :home_id AND id = :id', { id }).changes === 1;
 }
 
-/** The shopping part of the home screen input; null while the home has never had an item. */
+/**
+ * The shopping part of the home screen input; null while the home has never had an item.
+ * What counts is what is still to buy: staples that are out and one-off items. A staple
+ * nobody has looked at (unknown) does not count.
+ */
 export function shoppingInput(scope: HomeScope, now: HomeInput['now']): HomeInput['shopping'] {
   const row = scope.get<{ total: number; needed: number; shoppingTime: string | null }>(
     `SELECT (SELECT count(*) FROM items WHERE home_id = :home_id) AS total,
@@ -151,7 +157,7 @@ export function registerItemRoutes(
   app.patch('/api/items/:id', (req) => {
     const session = auth(req);
     const { id } = idSchema.parse(req.params);
-    const { state } = z.object({ state: z.enum(['home', 'needed', 'bought']) }).parse(req.body);
+    const { state } = z.object({ state: z.enum(['unknown', 'home', 'needed', 'bought']) }).parse(req.body);
     if (!setItemState(homeScope(db, session.homeId), session.memberId, id, state)) {
       throw new HttpError(404, 'No such item');
     }

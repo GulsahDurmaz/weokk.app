@@ -33,8 +33,9 @@ There, and only there, red means "done".
 
 - **Meals**: a collection of foods with optional recipes, up to four meals a week, and
   portions that fade as they are eaten. A recipe sends its ingredients to the shopping list in one tap.
-- **Shopping**: things you buy every week stand on a shelf (full means at home, empty means
-  buy); one-off items form a chain of circles that closes up as you buy them.
+- **Shopping**: things you buy every week stand on a shelf: an empty ring means nobody has
+  looked, a red dot means it is out, full means it is at home. One-off items form a chain
+  of circles that closes up as you buy them.
 - **Exercise**: nothing is logged by hand. Workouts are read from the calendar your booking
   apps write to, and one swipe says whose each one is. Two balls sized by raw count compare
   you with your partner, with last week, or studio by studio; the studios are found in the
@@ -62,6 +63,9 @@ There, and only there, red means "done".
 - **Shapes, not words.** Cream, ink and one red; perfect circles only; the system typeface.
 - **Read, don't ask.** Workouts and date nights come from the calendars you already keep.
   Nothing is logged or added by hand; the app only asks you to correct what it got wrong.
+- **A red dot is "out".** On the shopping shelf a small red dot (or a red bowl, when a meal
+  needs it) inside a ring says that thing has run out: red, as always, for what needs
+  attention. Shopping shows no initials; who bought what is not the point.
 - **A count is a size.** On the exercise page a ball's area is its number of workouts, the
   same in every view. On the home screen a circle's size is its section's state, not a count.
 

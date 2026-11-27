@@ -2,50 +2,15 @@ import { useEffect, useState } from 'react';
 import type { Me } from '@weok/shared';
 import { api } from './api.ts';
 import { ExerciseRows } from './ExerciseSettings.tsx';
-import { BirthdayRow, CalendarRow, MetOnRow } from './SettingsRows.tsx';
+import { BirthdayRow, CalendarRow, MetOnRow, ShoppingTimeRow, StaplesRow, WeeklyTimeRow } from './SettingsRows.tsx';
 import { Icon } from './icons.tsx';
 import { InviteLink, useInviteLink } from './InviteLink.tsx';
 import { navigate } from './nav.ts';
 import { pushState, turnOff, turnOn } from './push.ts';
 import type { PushState } from './push.ts';
 import { Sheet } from './Sheet.tsx';
-import { parseWeeklyTime, WEEKDAYS } from './time.ts';
 
 const today = () => new Date().toISOString().slice(0, 10);
-
-/** A settings row for a weekly time such as "Sat 10:00": a day and a time of day. */
-function WeeklyTimeRow(props: { icon: 'shopping' | 'meals'; label: string; value: string | null; onChange: (value: string) => void }) {
-  const [current, setCurrent] = useState(() => parseWeeklyTime(props.value));
-  const change = (next: { weekday: number; time: string }) => {
-    setCurrent(next);
-    if (next.time) props.onChange(`${next.weekday} ${next.time}`);
-  };
-  return (
-    <div className="row">
-      <Icon name={props.icon} />
-      <span className="grow">{props.label}</span>
-      <select
-        className="value"
-        aria-label={`${props.label}: day`}
-        value={current.weekday}
-        onChange={(event) => change({ ...current, weekday: Number(event.target.value) })}
-      >
-        {WEEKDAYS.map((day, index) => (
-          <option key={day} value={index + 1}>
-            {day}
-          </option>
-        ))}
-      </select>
-      <input
-        type="time"
-        className="value"
-        aria-label={`${props.label}: time`}
-        value={current.time}
-        onChange={(event) => change({ ...current, time: event.target.value })}
-      />
-    </div>
-  );
-}
 
 /**
  * Settings (design 32). The sport-related rows are `ExerciseRows`, which the exercise
@@ -96,17 +61,8 @@ export function Settings(props: { me: Me; onChanged: () => void; onSignedOut: ()
 
       <div className="rows">
         <ExerciseRows me={me} onChanged={onChanged} />
-        <button className="row" onClick={() => navigate('/shopping')}>
-          <Icon name="shopping" />
-          <span className="grow">Bought every week</span>
-          <span className="value">{me.home.staples}</span>
-        </button>
-        <WeeklyTimeRow
-          icon="shopping"
-          label="Shopping time"
-          value={me.home.shoppingTime}
-          onChange={(shoppingTime) => void save(api.updateHome({ shoppingTime }))}
-        />
+        <StaplesRow onChanged={onChanged} />
+        <ShoppingTimeRow me={me} onChanged={onChanged} />
         <WeeklyTimeRow
           icon="meals"
           label="Cooking time"

@@ -46,7 +46,7 @@ SQLite holds 19 tables; each one belongs either to a home (`home_id`) or to a pe
 | `sessions` | person | id, token_hash, member_id, expires_at |
 | `foods` | home | id, home_id, name, favorite, recipe_note, ingredients (JSON), created_by |
 | `planned_meals` | home | id, home_id, week_start, food_id, portions_total, portions_left (a food at most once per week) |
-| `items` | home | id, home_id, name, kind (`staple`/`oneoff`), state (staple: `home`/`needed`; one-off: `needed`/`bought`), for_meal, from_food_id?, added_by, bought_by?, bought_at? |
+| `items` | home | id, home_id, name, kind (`staple`/`oneoff`), state (staple: `unknown`/`needed`/`home`; one-off: `needed`/`bought`), for_meal, from_food_id?, added_by, bought_by?, bought_at? |
 | `studios` | home | id, home_id, name (as shown), key (lower case; unique in the home). Where workouts take place: detected from calendar events, corrected by people |
 | `studio_aliases` | home | home_id, alias (a detected name, lower case), studio_id: remembers renames and merges |
 | `studio_titles` | home | home_id, title (lower case), studio_id: remembers one event's corrected studio for every event with that title |
@@ -67,6 +67,10 @@ SQLite holds 19 tables; each one belongs either to a home (`home_id`) or to a pe
 - **Bought list** is not a separate table: it is the `items` whose `bought_at` falls after this week's Monday (00:00 in the home's time zone). Marking an item as needed again clears `bought_by` and `bought_at`.
 - **Weekly times** (`shopping_time`, `cooking_time`, `reminder_time`) are stored as `D HH:MM`, where D is the ISO weekday (1 = Monday). Shopping time defaults to Saturday 10:00.
 - **Adding an item that is already listed** (same name and kind, still needed, or any staple) does not create a second row; a staple is marked as needed again.
+- **Staples have three states.** `unknown`: no information, nobody has looked (a grey empty ring). `needed`: out at home, needs buying (a small red dot inside the ring; a small red bowl instead when this week's meals need it). `home`: we have it (filled black). A tap cycles unknown → out → at home → out → at home …; holding a staple opens a sheet with "Mark as unknown" and "Remove". A new staple starts as unknown, unless a recipe asks for it (then it is needed). The home screen's shopping circle counts what is still to buy: staples that are out and one-off items. Unknown staples do not count, and neither does the two-hour reminder count them.
+- **No initials in shopping.** Items do not show who added or bought them (the server still records it).
+- **Shopping settings:** the basket at the top right of the shopping page is a button ("Shopping settings") that opens a page with: Bought this week (the earlier basket view, now its own page), Bought every week (the staples, to add and remove), and Shopping time. Its back button returns to the shopping page. The last two are the same rows as on the main settings page.
+- **Shopping time, in place:** tapping the divider on the shopping page ("Sat 10:00") shows a day and a time to pick right there and saves at once. It is the same value as in settings (`homes.shopping_time`).
 - **Deletion:** deleting a home deletes every row that belongs to it (`ON DELETE CASCADE`).
 
 ## Accounts, homes and invites

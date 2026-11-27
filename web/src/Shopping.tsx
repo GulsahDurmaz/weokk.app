@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { FormEvent, PointerEvent } from 'react';
-import type { Item, ShoppingList } from '@weok/shared';
+import type { Item, ItemState, ShoppingList } from '@weok/shared';
 import { api } from './api.ts';
 import { Icon } from './icons.tsx';
 import { useForeground, useLive } from './live.ts';
 import { navigate } from './nav.ts';
+import { WeeklyTimePicker } from './SettingsRows.tsx';
 import { Sheet } from './Sheet.tsx';
 import { formatWeeklyTime } from './time.ts';
 import { useLongPress } from './useLongPress.ts';
@@ -19,6 +20,26 @@ const SHRINK_MS = 300;
 
 type Leaving = 'bought' | 'shrinking';
 
+/** What a tap on a staple makes of it: unknown → out → at home → out → at home … */
+export const nextStapleState = (state: ItemState): ItemState => (state === 'needed' ? 'home' : 'needed');
+
+const STAPLE_LABEL: Record<string, string> = { unknown: 'not checked yet', needed: 'out, needs buying', home: 'at home' };
+
+/**
+ * A staple's circle says one of three things: a grey empty ring = unknown (nobody has
+ * looked); a small red dot in the ring = out at home, needs buying (a small red bowl
+ * instead when this week's meals need it); filled black = at home.
+ */
+export function StapleCircle({ item }: { item: Item }) {
+  if (item.state === 'home') return <span className="item-circle filled" />;
+  return (
+    <span className="item-circle">
+      {item.state === 'needed' && (item.forMeal ? <span className="staple-bowl"><Icon name="meals" size={14} /></span> : <span className="staple-dot" />)}
+    </span>
+  );
+}
+
+/** A one-off item's circle: an empty ring (with a bowl when a meal needs it), black once bought. */
 function Circle({ item, filled }: { item: Item; filled: boolean }) {
   return (
     <span className={filled ? 'item-circle filled' : 'item-circle'}>
@@ -27,14 +48,13 @@ function Circle({ item, filled }: { item: Item; filled: boolean }) {
   );
 }
 
-function ItemButton(props: { item: Item; filled: boolean; label: string; className?: string; onTap: () => void; onRemove: () => void }) {
+function ItemButton(props: { item: Item; filled: boolean; label: string; className?: string; onTap: () => void; onHold: () => void }) {
   const { item } = props;
-  const press = useLongPress(props.onRemove, props.onTap);
+  const press = useLongPress(props.onHold, props.onTap);
   return (
     <button className={`item ${props.className ?? ''}`} aria-label={props.label} {...press}>
-      <Circle item={item} filled={props.filled} />
+      {item.kind === 'staple' ? <StapleCircle item={item} /> : <Circle item={item} filled={props.filled} />}
       <span className="item-name">{item.name}</span>
-      {item.kind === 'oneoff' && <span className="item-by">{item.addedBy}</span>}
     </button>
   );
 }
@@ -78,9 +98,11 @@ function AddSheet({ onAdd, onClose }: { onAdd: (name: string, everyWeek: boolean
 
 export function Shopping() {
   const [list, setList] = useState<ShoppingList | undefined>(undefined);
-  const [view, setView] = useState<'list' | 'bought'>('list');
   const [adding, setAdding] = useState(false);
-  const [removing, setRemoving] = useState<Item | null>(null);
+  /** The item whose sheet is open (held): a staple or a one-off. */
+  const [held, setHeld] = useState<Item | null>(null);
+  /** The shopping time is being changed, right where it stands. */
+  const [timing, setTiming] = useState(false);
   // One-off items on their way out: just bought (black), then shrinking.
   const [leaving, setLeaving] = useState<Record<string, Leaving>>({});
   // How many balls the chain has been swiped along.
@@ -110,8 +132,7 @@ export function Shopping() {
     await load();
   }
 
-  function toggleStaple(item: Item) {
-    const state = item.state === 'home' ? 'needed' : 'home';
+  function setStaple(item: Item, state: ItemState) {
     void change(
       (current) => ({ ...current, staples: current.staples.map((s) => (s.id === item.id ? { ...s, state } : s)) }),
       api.setItemState(item.id, state),
@@ -149,7 +170,7 @@ export function Shopping() {
   }
 
   function remove(item: Item) {
-    setRemoving(null);
+    setHeld(null);
     void change(
       (current) => ({
         ...current,
@@ -202,79 +223,88 @@ export function Shopping() {
       <button className="back" aria-label="Back" onClick={() => navigate('/')}>
         <Icon name="back" size={22} />
       </button>
-      <button
-        className={view === 'bought' ? 'basket on' : 'basket'}
-        aria-label="Bought this week"
-        aria-pressed={view === 'bought'}
-        onClick={() => setView(view === 'bought' ? 'list' : 'bought')}
-      >
-        <Icon name="shopping" size={view === 'bought' ? 20 : 22} />
+      <button className="basket" aria-label="Shopping settings" onClick={() => navigate('/shopping/settings')}>
+        <Icon name="shopping" size={22} />
       </button>
 
-      {view === 'bought' ? (
-        <div className="item-grid" role="list" aria-label="Bought this week">
-          {list.bought.map((item) => (
-            <div key={item.id} className="item" role="listitem" aria-label={`${item.name}, bought by ${item.boughtBy ?? '?'}`}>
-              <span className="item-circle filled" />
-              <span className="item-name">{item.name}</span>
-              <span className="item-by">{item.boughtBy}</span>
-            </div>
+      <div className="shelf">
+        <div className="staples">
+          {list.staples.map((item) => (
+            <ItemButton
+              key={item.id}
+              item={item}
+              filled={item.state === 'home'}
+              label={`${item.name} – ${item.state === 'needed' && item.forMeal ? 'out, needed for a meal' : STAPLE_LABEL[item.state]}. Hold for more`}
+              onTap={() => setStaple(item, nextStapleState(item.state))}
+              onHold={() => setHeld(item)}
+            />
           ))}
         </div>
-      ) : (
-        <>
-          <div className="shelf">
-          <div className="staples">
-            {list.staples.map((item) => (
-              <ItemButton
-                key={item.id}
-                item={item}
-                filled={item.state === 'home'}
-                label={`${item.name} – ${item.state === 'home' ? 'at home' : item.forMeal ? 'needs buying for a meal' : 'needs buying'}`}
-                onTap={() => toggleStaple(item)}
-                onRemove={() => setRemoving(item)}
-              />
-            ))}
-          </div>
+      </div>
 
-          </div>
-
-          <div className="weekly-time">
-            <span className="rule" />
-            {list.shoppingTime && <span>{formatWeeklyTime(list.shoppingTime)}</span>}
-            <span className="rule short" />
-          </div>
-
-          <div className="item-grid" aria-label={chain.length > VISIBLE ? `${chain.length} things to buy; swipe sideways for more` : undefined} {...swipe}>
-            {shown.map((item, index) => (
-              <div key={item.id} className="item-cell">
-                <ItemButton
-                  item={item}
-                  filled={Boolean(leaving[item.id])}
-                  className={leaving[item.id] === 'shrinking' ? 'shrinking' : ''}
-                  label={`${item.name} – ${leaving[item.id] ? 'bought' : item.forMeal ? 'needs buying for a meal' : 'needs buying'}, added by ${item.addedBy ?? '?'}`}
-                  onTap={() => tapOneOff(item)}
-                  onRemove={() => setRemoving(item)}
-                />
-                {/* More than fits: a sliver of the next circle peeks in at the bottom right. */}
-                {index === VISIBLE - 1 && start < furthest && <span className="item-circle sliver" aria-hidden="true" />}
-              </div>
-            ))}
-          </div>
-
-          <button className="add" aria-label="Add an item" onClick={() => setAdding(true)}>
-            <Icon name="plus" size={18} />
+      {/* The shopping time divides the page; a tap changes it right here. */}
+      <div className="weekly-time">
+        <span className="rule" />
+        {timing ? (
+          <span className="time-pick">
+            <WeeklyTimePicker
+              label="Shopping time"
+              value={list.shoppingTime}
+              onChange={(shoppingTime) => void change((current) => ({ ...current, shoppingTime }), api.updateHome({ shoppingTime }))}
+            />
+            <button className="quiet" onClick={() => setTiming(false)}>
+              Done
+            </button>
+          </span>
+        ) : (
+          <button className="time-tap" aria-label={`Shopping time: ${list.shoppingTime ? formatWeeklyTime(list.shoppingTime) : 'not set'}. Change`} onClick={() => setTiming(true)}>
+            {list.shoppingTime ? formatWeeklyTime(list.shoppingTime) : 'Set a time'}
           </button>
-        </>
-      )}
+        )}
+        <span className="rule short" />
+      </div>
+
+      <div className="item-grid" aria-label={chain.length > VISIBLE ? `${chain.length} things to buy; swipe sideways for more` : undefined} {...swipe}>
+        {shown.map((item, index) => (
+          <div key={item.id} className="item-cell">
+            <ItemButton
+              item={item}
+              filled={Boolean(leaving[item.id])}
+              className={leaving[item.id] === 'shrinking' ? 'shrinking' : ''}
+              label={`${item.name} – ${leaving[item.id] ? 'bought' : item.forMeal ? 'needs buying for a meal' : 'needs buying'}`}
+              onTap={() => tapOneOff(item)}
+              onHold={() => setHeld(item)}
+            />
+            {/* More than fits: a sliver of the next circle peeks in at the bottom right. */}
+            {index === VISIBLE - 1 && start < furthest && <span className="item-circle sliver" aria-hidden="true" />}
+          </div>
+        ))}
+      </div>
+
+      <button className="add" aria-label="Add an item" onClick={() => setAdding(true)}>
+        <Icon name="plus" size={18} />
+      </button>
 
       {adding && <AddSheet onAdd={add} onClose={() => setAdding(false)} />}
-      {removing && (
-        <Sheet label={removing.name} onClose={() => setRemoving(null)}>
-          <p className="sheet-title">{removing.name}</p>
-          <button className="pill" onClick={() => remove(removing)}>
-            Remove
-          </button>
+      {held && (
+        <Sheet label={held.name} onClose={() => setHeld(null)}>
+          <p className="sheet-title">{held.name}</p>
+          <div className="sheet-actions">
+            {held.kind === 'staple' && held.state !== 'unknown' && (
+              <button
+                className="pill"
+                onClick={() => {
+                  setStaple(held, 'unknown');
+                  setHeld(null);
+                }}
+              >
+                Mark as unknown
+              </button>
+            )}
+            <button className="pill" onClick={() => remove(held)}>
+              Remove
+            </button>
+          </div>
         </Sheet>
       )}
     </main>

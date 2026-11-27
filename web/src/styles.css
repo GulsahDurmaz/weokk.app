@@ -501,15 +501,38 @@ select.value {
   overflow-wrap: anywhere;
 }
 
-.item-by {
-  margin-top: 6px;
-  height: 14px;
+/* A staple that is out at home: a small red dot in its ring, or a small red bowl when
+   this week's meals need it. (Unknown is the bare ring; at home is filled.) */
+.staple-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--red);
+}
+
+.staple-bowl {
+  display: flex;
+  color: var(--red);
+}
+
+/* The shopping time in the divider is a button; tapping it shows the day and time to pick. */
+.time-tap {
+  min-height: 44px;
+  padding: 0 4px;
+  font: inherit;
+  letter-spacing: inherit;
+}
+
+.time-pick {
   display: flex;
   align-items: center;
-  font-size: 10px;
-  line-height: 1;
-  font-weight: 600;
-  letter-spacing: 0.02em;
+  gap: 10px;
+}
+
+.sheet-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
 }
 
 /* Bought: the circle shrinks away and the chain closes the gap. */

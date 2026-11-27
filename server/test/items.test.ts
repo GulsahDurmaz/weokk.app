@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import { test } from 'node:test';
 import type { Circle, ShoppingList } from '@weok/shared';
 import { buildApp } from '../src/app.ts';
@@ -9,7 +11,7 @@ import { as, freshDb, join, newHome, ORIGIN } from './helpers.ts';
 
 const names = (items: { name: string }[]) => items.map((item) => item.name);
 
-test('staples toggle between home and needed; one-offs go from needed to bought', () => {
+test('staples are unknown, out or at home; one-offs go from needed to bought', () => {
   const db = freshDb();
   const g = newHome(db, 'G');
   const e = join(db, g, 'E');
@@ -19,8 +21,11 @@ test('staples toggle between home and needed; one-offs go from needed to bought'
   const lemons = addItem(scope, e.memberId, { name: 'Lemons', kind: 'oneoff' });
   let list = listItems(scope);
   assert.deepEqual(list.staples, [
-    { id: milk, name: 'Milk', kind: 'staple', state: 'needed', forMeal: false, addedBy: 'G', boughtBy: null },
+    { id: milk, name: 'Milk', kind: 'staple', state: 'unknown', forMeal: false, addedBy: 'G', boughtBy: null }, // nobody has looked yet
   ]);
+  // Looked: it is out.
+  setItemState(scope, g.memberId, milk, 'needed');
+  assert.equal(listItems(scope).staples[0]!.state, 'needed');
   assert.deepEqual(list.needed, [
     { id: lemons, name: 'Lemons', kind: 'oneoff', state: 'needed', forMeal: false, addedBy: 'E', boughtBy: null },
   ]);
@@ -40,6 +45,15 @@ test('staples toggle between home and needed; one-offs go from needed to bought'
   assert.equal(list.staples[0]!.state, 'needed');
   assert.deepEqual(names(list.bought), ['Lemons']);
 
+  // "Unknown" again: it is neither bought nor to buy, and no meal is waiting for it.
+  setItemState(scope, e.memberId, milk, 'home');
+  db.prepare('UPDATE items SET for_meal = 1 WHERE id = ?').run(milk);
+  setItemState(scope, g.memberId, milk, 'unknown');
+  list = listItems(scope);
+  assert.deepEqual([list.staples[0]!.state, list.staples[0]!.forMeal, list.staples[0]!.boughtBy], ['unknown', false, null]);
+  assert.deepEqual(names(list.bought), ['Lemons']);
+  assert.throws(() => setItemState(scope, g.memberId, lemons, 'unknown'), /cannot be/); // only a staple can be unknown
+
   // A state that makes no sense for the kind is refused.
   assert.throws(() => setItemState(scope, g.memberId, milk, 'bought'), /cannot be/);
   assert.throws(() => setItemState(scope, g.memberId, lemons, 'home'), /cannot be/);
@@ -54,7 +68,12 @@ test('adding something already on the list does not duplicate it', () => {
   const milk = addItem(scope, g.memberId, { name: 'Milk', kind: 'staple' });
   setItemState(scope, g.memberId, milk, 'home');
   assert.equal(addItem(scope, g.memberId, { name: 'milk', kind: 'staple' }), milk);
-  assert.equal(listItems(scope).staples[0]!.state, 'needed');
+  assert.equal(listItems(scope).staples[0]!.state, 'needed'); // asked for again: it is out
+  // A staple a recipe asks for is needed from the start, for that meal.
+  addItem(scope, g.memberId, { name: 'Rice', kind: 'staple', forFoodId: 'some-food' });
+  const rice = listItems(scope).staples.find((item) => item.name === 'Rice')!;
+  assert.deepEqual([rice.state, rice.forMeal], ['needed', true]);
+  setItemState(scope, g.memberId, rice.id, 'unknown');
 
   const soap = addItem(scope, g.memberId, { name: 'Dish soap', kind: 'oneoff' });
   assert.equal(addItem(scope, g.memberId, { name: 'dish soap', kind: 'oneoff' }), soap);
@@ -96,7 +115,12 @@ test('the home screen follows the list: empty ring, growing, red before shopping
 
   assert.equal(shoppingInput(scope, thursday), null); // never had an item: empty ring
   const milk = addItem(scope, g.memberId, { name: 'Milk', kind: 'staple' });
+  addItem(scope, g.memberId, { name: 'Butter', kind: 'staple' });
+  // Staples nobody has looked at do not count: nothing is known to be missing.
+  assert.deepEqual(shoppingInput(scope, thursday), { needed: 0, minutesToShopping: 46 * 60 });
   addItem(scope, g.memberId, { name: 'Lemons', kind: 'oneoff' });
+  setItemState(scope, g.memberId, milk, 'needed');
+  // What counts: staples that are out and one-off items still to buy. Butter stays unknown.
   // Shopping time defaults to Saturday 10:00: 1 day 22 hours away.
   assert.deepEqual(shoppingInput(scope, thursday), { needed: 2, minutesToShopping: 46 * 60 });
   setItemState(scope, g.memberId, milk, 'home');
@@ -138,7 +162,7 @@ test('shopping API: one home cannot see or change another home\'s items', async 
   assert.deepEqual([listB.staples, listB.needed, listB.bought], [[], [], []]);
   assert.equal((await call(b.memberId, 'PATCH', `/api/items/${id}`, { state: 'home' })).statusCode, 404);
   assert.equal((await call(b.memberId, 'DELETE', `/api/items/${id}`)).statusCode, 404);
-  assert.equal((await call(a.memberId, 'GET', '/api/items')).json<ShoppingList>().staples[0]!.state, 'needed');
+  assert.equal((await call(a.memberId, 'GET', '/api/items')).json<ShoppingList>().staples[0]!.state, 'unknown');
 
   // Validation and auth.
   assert.equal((await call(a.memberId, 'POST', '/api/items', { name: '   ', kind: 'oneoff' })).statusCode, 400);
@@ -146,8 +170,12 @@ test('shopping API: one home cannot see or change another home\'s items', async 
   assert.equal((await call(a.memberId, 'PATCH', `/api/items/${id}`, { state: 'bought' })).statusCode, 400);
   assert.equal((await app.inject({ url: '/api/items' })).statusCode, 401);
 
-  // The owner can change and remove it.
-  assert.equal((await call(a.memberId, 'PATCH', `/api/items/${id}`, { state: 'home' })).statusCode, 200);
+  // The owner can change and remove it: out, at home, unknown again.
+  for (const state of ['needed', 'home', 'needed', 'unknown', 'home']) {
+    assert.equal((await call(a.memberId, 'PATCH', `/api/items/${id}`, { state })).statusCode, 200, state);
+    assert.equal((await call(a.memberId, 'GET', '/api/items')).json<ShoppingList>().staples[0]!.state, state);
+  }
+  assert.equal((await call(a.memberId, 'PATCH', `/api/items/${id}`, { state: 'gone' })).statusCode, 400);
   assert.equal((await call(a.memberId, 'DELETE', `/api/items/${id}`)).statusCode, 200);
   assert.deepEqual((await call(a.memberId, 'GET', '/api/items')).json<ShoppingList>().staples, []);
 
@@ -157,4 +185,23 @@ test('shopping API: one home cannot see or change another home\'s items', async 
   assert.equal((await call(a.memberId, 'GET', '/api/items')).json<ShoppingList>().shoppingTime, '5 18:30');
   assert.equal((await call(b.memberId, 'GET', '/api/items')).json<ShoppingList>().shoppingTime, '6 10:00');
   await app.close();
+});
+
+test('migration: staples keep what they said; the table accepts "unknown" only for staples', () => {
+  const db = freshDb();
+  const g = newHome(db, 'G');
+  const insert = db.prepare('INSERT INTO items (id, home_id, name, kind, state) VALUES (?, ?, ?, ?, ?)');
+  insert.run('out', g.homeId, 'Milk', 'staple', 'needed');
+  insert.run('in', g.homeId, 'Eggs', 'staple', 'home');
+  insert.run('once', g.homeId, 'Lemons', 'oneoff', 'needed');
+  // The rebuild is run again over these rows, as it ran over the real ones.
+  db.exec(fs.readFileSync(path.resolve(import.meta.dirname, '..', 'migrations', '019_staple_unknown.sql'), 'utf8'));
+  assert.deepEqual(db.prepare('SELECT id, state FROM items ORDER BY rowid').all(), [
+    { id: 'out', state: 'needed' },
+    { id: 'in', state: 'home' },
+    { id: 'once', state: 'needed' },
+  ]);
+  insert.run('new', g.homeId, 'Butter', 'staple', 'unknown');
+  assert.throws(() => insert.run('bad', g.homeId, 'Soap', 'oneoff', 'unknown'), /CHECK/);
+  assert.equal(db.prepare('PRAGMA foreign_key_check').all().length, 0);
 });

@@ -37,8 +37,11 @@ export interface Me {
 
 /** staple: bought every week; oneoff: bought once. */
 export type ItemKind = 'staple' | 'oneoff';
-/** A staple is 'home' (we have it) or 'needed'; a one-off is 'needed' or 'bought'. */
-export type ItemState = 'home' | 'needed' | 'bought';
+/**
+ * A staple is 'unknown' (no information yet), 'needed' (out at home: needs buying) or
+ * 'home' (we have it); a one-off is 'needed' or 'bought'.
+ */
+export type ItemState = 'unknown' | 'home' | 'needed' | 'bought';
 
 export interface Item {
   id: string;
@@ -55,7 +58,7 @@ export interface Item {
 /** Response of GET /api/items: everything the shopping page shows. */
 export interface ShoppingList {
   shoppingTime: string | null;
-  /** Everything bought every week, at home or needed. */
+  /** Everything bought every week: at home, out, or unknown. */
   staples: Item[];
   /** One-off items still to buy, oldest first. */
   needed: Item[];

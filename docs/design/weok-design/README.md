@@ -45,10 +45,10 @@ Shapes are perfect circles only. No faces, no decorative lines or sparkles. Almo
 
 **Shopping**
 - Everything is circles of the same size, in a 4-column grid.
-- Top row = staples (bought every week), horizontally scrollable, 4 visible. Filled = at home; empty ring = needs buying; tap toggles. A small meal icon inside an empty ring = needed for this week's meals.
+- Top row = staples (bought every week), horizontally scrollable, 4 visible. Three states: grey empty ring = unknown (nobody has looked); a small red dot inside the ring = out at home, needs buying (a small red bowl instead when this week's meals need it); filled black = at home. A tap cycles unknown → out → at home → out …; holding opens "Mark as unknown" and "Remove".
 - Below = one-off items as one chain in reading order. Empty ring = needed; tap → turns black (bought), then shrinks and disappears and the chain closes the gap. A sliver of the next circle shows at the bottom right when there are more.
-- Under each item, the initial of who added it.
-- The basket button top right shows "bought this week" (resets weekly).
+- Items show no initials: not who added them, not who bought them.
+- The basket button top right opens "Shopping settings": Bought this week (resets weekly), Bought every week, Shopping time. Tapping the shopping time on the divider changes it right there.
 
 **Exercise**
 - Personal sports are created by each person (e.g. Pilates, Yoga, Beat81). Logging = tap your ball, pick a sport. No duration.

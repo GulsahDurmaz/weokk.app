@@ -13,6 +13,7 @@ import { navigate, usePath } from './nav.ts';
 import { Recover } from './Recover.tsx';
 import { Settings } from './Settings.tsx';
 import { Shopping } from './Shopping.tsx';
+import { BoughtThisWeek, ShoppingSettings } from './ShoppingSettings.tsx';
 import { SignIn } from './SignIn.tsx';
 
 export function App() {
@@ -35,6 +36,8 @@ export function App() {
   }
   if (path === '/settings') return <Settings me={me} onChanged={refresh} onSignedOut={enter} />;
   if (path === '/shopping') return <Shopping />;
+  if (path === '/shopping/settings') return <ShoppingSettings me={me} onChanged={refresh} />;
+  if (path === '/shopping/bought') return <BoughtThisWeek />;
   if (path === '/meals') return <Meals />;
   if (path === '/exercise') return <Exercise />;
   if (path === '/exercise/settings') return <ExerciseSettings me={me} onChanged={refresh} />;

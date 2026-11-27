@@ -91,7 +91,7 @@ Work on one milestone at a time, only when asked. Commit to git at the end of ev
 ## Shopping
 
 - `server/src/items.ts` holds the rules and the routes (`/api/items`); `web/src/Shopping.tsx` is the page (designs 14–16 and 30).
-- A staple is `home` or `needed`; a one-off is `needed` or `bought`. Leaving `needed` records who bought it and when. "Bought this week" is computed at read time from `bought_at` (since Monday 00:00 in the home's time zone); nothing is deleted yet — the Monday clean-up job comes with milestone 8.
+- A staple is `unknown` (nobody has looked: the default for a new one), `needed` (out) or `home`; a one-off is `needed` or `bought`. `home` and `bought` record who bought it and when. Only `needed` counts for the home circle and the reminder. "Bought this week" is computed at read time from `bought_at` (since Monday 00:00 in the home's time zone); nothing is deleted yet — the Monday clean-up job comes with milestone 8.
 - The home's shopping time is `homes.shopping_time`, stored as `'D HH:MM'` (D = ISO weekday). Time-zone helpers are in `server/src/time.ts`.
 - The grid shows 12 needed one-off items at a time: one chain in reading order. A sideways swipe shifts the whole chain by one ball; a sliver of the next ball shows at the bottom right while there is more. Holding an item opens the remove sheet.
 
@@ -147,7 +147,7 @@ Work on one milestone at a time, only when asked. Commit to git at the end of ev
 - **Server:** `GET /api/home` returns `homeState(homeInput(scope))`. `server/src/home.ts` builds the input in the home's time zone (`homes.timezone`). All four sections are live: each is `null` (an empty ring) only while the home has never had any data for it.
 - **Drawing:** the client only draws. `web/src/scene.ts` (geometry, dips, bounce; ported from design screen 08), `web/src/Horizon.tsx` (SVG, easing loop, Reduce Motion) and `web/src/Home.tsx` (the screen). Pixel radii per section live in `scene.ts`, not in `homeState`.
 - **The heart when done:** `homeState` gives the date night circle the state `done` after this month's date night: a grey empty ring at the default size without a dip (`Pose.flat`), with a solid red heart inside (`BallSpec.iconColor` and `iconFilled`). The only place red does not mean "needs attention".
-- **Shared settings rows** live in `web/src/SettingsRows.tsx` (calendar, we met on, birthday) and `ExerciseRows`; the section settings pages (`/exercise/settings`, `/events/settings`) and the main settings page all use them. Never copy a row.
+- **Shared settings rows** live in `web/src/SettingsRows.tsx` (calendar, we met on, birthday, bought every week, shopping time, weekly time picker) and `ExerciseRows`; the section settings pages (`/exercise/settings`, `/events/settings`, `/shopping/settings`) and the main settings page all use them. Never copy a row.
 - **Red balls:** a "needs attention" ball is always drawn by `SinkingBall` (`web/src/SinkingBall.tsx`): crisp above the line, a blurred reflection below. Never draw a red ball any other way; `Horizon` uses it for sinking circles and the date night page for a month without one.
 - **Dev panel:** `web/src/DevPanel.tsx` fakes the sections' data and is loaded only when `import.meta.env.DEV`; it must never appear in a production build.
 - **Header:** the date (top left) opens the calendar, whose header has the gear for settings; holding the date for half a second is a shortcut to settings. The partner's initial (top right) is always visible and opens the updates card: filled while something is unread, outlined otherwise.

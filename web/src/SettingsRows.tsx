@@ -1,11 +1,13 @@
 // Settings rows that are shown on more than one settings page (the main one, the exercise
 // page's and the date night page's). Each is written once here, with its own saving.
 import { useEffect, useState } from 'react';
-import type { CalendarLinks, Me } from '@weok/shared';
+import type { FormEvent } from 'react';
+import type { CalendarLinks, Item, Me } from '@weok/shared';
 import { api } from './api.ts';
 import { CalendarLinksForm } from './CalendarLinks.tsx';
 import { Icon } from './icons.tsx';
 import { Sheet } from './Sheet.tsx';
+import { parseWeeklyTime, WEEKDAYS } from './time.ts';
 
 const today = () => new Date().toISOString().slice(0, 10);
 
@@ -85,5 +87,117 @@ export function BirthdayRow(props: { label: string; member: { id: string; birthd
         }}
       />
     </label>
+  );
+}
+
+/** A day of the week and a time of day ("Sat 10:00"), saved as soon as both are there. */
+export function WeeklyTimePicker(props: { label: string; value: string | null; onChange: (value: string) => void }) {
+  const [current, setCurrent] = useState(() => parseWeeklyTime(props.value));
+  const change = (next: { weekday: number; time: string }) => {
+    setCurrent(next);
+    if (next.time) props.onChange(`${next.weekday} ${next.time}`);
+  };
+  return (
+    <>
+      <select
+        className="value"
+        aria-label={`${props.label}: day`}
+        value={current.weekday}
+        onChange={(event) => change({ ...current, weekday: Number(event.target.value) })}
+      >
+        {WEEKDAYS.map((day, index) => (
+          <option key={day} value={index + 1}>
+            {day}
+          </option>
+        ))}
+      </select>
+      <input
+        type="time"
+        className="value"
+        aria-label={`${props.label}: time`}
+        value={current.time}
+        onChange={(event) => change({ ...current, time: event.target.value })}
+      />
+    </>
+  );
+}
+
+/** A settings row for a weekly time such as "Sat 10:00": a day and a time of day. */
+export function WeeklyTimeRow(props: { icon: 'shopping' | 'meals'; label: string; value: string | null; onChange: (value: string) => void }) {
+  return (
+    <div className="row">
+      <Icon name={props.icon} />
+      <span className="grow">{props.label}</span>
+      <WeeklyTimePicker label={props.label} value={props.value} onChange={props.onChange} />
+    </div>
+  );
+}
+
+/** When the home goes shopping. The same value as the divider on the shopping page. */
+export function ShoppingTimeRow({ me, onChanged }: { me: Me; onChanged: () => void }) {
+  return (
+    <WeeklyTimeRow
+      icon="shopping"
+      label="Shopping time"
+      value={me.home.shoppingTime}
+      onChange={(shoppingTime) => void api.updateHome({ shoppingTime }).then(onChanged, onChanged)}
+    />
+  );
+}
+
+const STAPLE_STATE: Record<string, string> = { unknown: 'Unknown', needed: 'Out', home: 'At home' };
+
+/** What the home buys every week: the list, with a row to add one and "Remove" on each. */
+export function StaplesRow({ onChanged }: { onChanged: () => void }) {
+  const [staples, setStaples] = useState<Item[] | undefined>(undefined);
+  const [open, setOpen] = useState(false);
+  const [name, setName] = useState('');
+  const load = () => void api.items().then((list) => setStaples(list.staples), () => {});
+  useEffect(load, []);
+  const after = (request: Promise<unknown>) =>
+    void request.catch(() => {}).then(() => {
+      load();
+      onChanged();
+    });
+
+  function add(event: FormEvent) {
+    event.preventDefault();
+    const trimmed = name.trim();
+    if (!trimmed) return;
+    setName('');
+    after(api.addItem(trimmed, 'staple'));
+  }
+
+  return (
+    <>
+      <button className="row" onClick={() => setOpen(true)}>
+        <Icon name="shopping" />
+        <span className="grow">Bought every week</span>
+        <span className="value">{staples?.length ?? ''}</span>
+      </button>
+      {open && (
+        <Sheet label="Bought every week" onClose={() => setOpen(false)}>
+          <p className="sheet-title">Bought every week</p>
+          <div className="rows flush">
+            {(staples ?? []).map((item) => (
+              <div key={item.id} className="row short">
+                <span className="grow">{item.name}</span>
+                <span className="value">{STAPLE_STATE[item.state]}</span>
+                <button className="quiet" aria-label={`Remove ${item.name}`} onClick={() => after(api.deleteItem(item.id))}>
+                  Remove
+                </button>
+              </div>
+            ))}
+            <form className="sheet-row" onSubmit={add}>
+              <Icon name="shopping" size={20} />
+              <input aria-label="Item" placeholder="Milk, Eggs …" value={name} onChange={(event) => setName(event.target.value)} maxLength={40} enterKeyHint="done" />
+              <button className="ring small" aria-label="Add">
+                <Icon name="plus" size={14} />
+              </button>
+            </form>
+          </div>
+        </Sheet>
+      )}
+    </>
   );
 }

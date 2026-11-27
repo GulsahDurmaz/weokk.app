@@ -168,13 +168,17 @@ const SCREENS = {
   '14': { path: '/shopping' },
   '15': { path: '/shopping', fixtures: { 'GET /api/items': { ...shopping, needed: manyItems } } },
   // The same list after one swipe to the left: the whole chain has moved on by one ball.
+  '14b': { path: '/shopping/settings' },
+  '14c': { path: '/shopping', steps: [click('.time-tap'), { wait: 300 }] },
   '15b': {
     path: '/shopping',
     fixtures: { 'GET /api/items': { ...shopping, needed: [...manyItems, item('Sponges', 'needed', 'G')] } },
     steps: [{ js: `(() => { const grid = document.querySelector('.item-grid'); const at = { bubbles: true, clientX: 300, clientY: 500 };
       grid.dispatchEvent(new PointerEvent('pointerdown', at)); grid.dispatchEvent(new PointerEvent('pointerup', { ...at, clientX: 200 })); })()` }, { wait: 300 }],
   },
-  '16': { path: '/shopping', steps: [click('.basket')] },
+  '16': { path: '/shopping/bought' },
+  '14d': { path: '/shopping', fixtures: { 'GET /api/items': { ...shopping, staples: [item('Milk', 'home', 'G', false, 'staple'), item('Eggs', 'needed', 'G', false, 'staple'), item('Rice', 'needed', 'G', true, 'staple'), item('Butter', 'unknown', 'G', false, 'staple'), item('Coffee', 'unknown', 'G', false, 'staple'), item('Bread', 'home', 'G', false, 'staple')] } }, steps: [{ js: `document.querySelectorAll('.staples .item')[1].dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))` }, { wait: 700 }] },
+  '14e': { path: '/shopping', fixtures: { 'GET /api/items': { ...shopping, staples: [item('Milk', 'home', 'G', false, 'staple'), item('Eggs', 'needed', 'G', false, 'staple'), item('Rice', 'needed', 'G', true, 'staple'), item('Butter', 'unknown', 'G', false, 'staple'), item('Coffee', 'unknown', 'G', false, 'staple'), item('Bread', 'home', 'G', false, 'staple')] } } },
   '17': { path: '/exercise' },
   '17b': { path: '/exercise', fixtures: { 'GET /api/exercise': { ...exercise(2, 3), pool } }, steps: [{ wait: 1200 }] },
   '18': { path: '/exercise', fixtures: { 'GET /api/exercise': exercise(2, 3, 0) }, steps: [click('.tabs.compare .tab:nth-child(2)')] },

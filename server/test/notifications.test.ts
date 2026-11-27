@@ -275,7 +275,8 @@ test('shopping reminder: two hours before shopping time, only if something is ne
   await jobs.tick(new Date('2026-12-05T07:00:00Z'));
   assert.equal(sent.length, 0); // nothing on the list
 
-  addItem(scope, g.memberId, { name: 'Milk', kind: 'staple' });
+  setItemState(scope, g.memberId, addItem(scope, g.memberId, { name: 'Milk', kind: 'staple' }), 'needed'); // out at home
+  addItem(scope, g.memberId, { name: 'Butter', kind: 'staple' }); // nobody has looked: it does not count
   addItem(scope, g.memberId, { name: 'Lemons', kind: 'oneoff' });
   await jobs.tick(new Date('2026-12-12T06:59:00Z'));
   assert.equal(sent.length, 0);
