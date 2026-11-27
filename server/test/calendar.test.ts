@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { homeState } from '@weok/shared';
-import type { CalendarData, EventList, ExerciseSummary, SportStat } from '@weok/shared';
+import type { CalendarData, EventList, ExerciseSummary } from '@weok/shared';
 import { buildApp } from '../src/app.ts';
 import { addEvent, calendar, deleteEvent, eventsInput, listEvents } from '../src/events.ts';
 import { addRecurring, addSport, deleteRecurring, exerciseInput, exerciseSummary } from '../src/exercise.ts';
@@ -68,16 +68,18 @@ test('a later day is booked; a booking counts as done from its own day on', () =
 
   const progress = (date: Date) => exerciseInput(scope, date)!.members[0];
   assert.deepEqual(progress(MONDAY), { target: 2, done: 1, booked: 1 });
-  assert.deepEqual(exerciseSummary(scope, g.memberId, MONDAY).me.workouts.map((w) => [w.date, w.time, w.done]), [
+  // The exercise page's ball holds only what is done; the booking is in the calendar.
+  assert.deepEqual(exerciseSummary(scope, g.memberId, 'W', MONDAY).me.now.map((w) => [w.date, w.time, w.done]), [['2026-11-30', null, true]]);
+  assert.deepEqual(calendar(scope, {}, MONDAY).workouts.map((w) => [w.date, w.time, w.done]), [
     ['2026-11-30', null, true],
     ['2026-12-03', '18:30', false],
   ]);
   // The exercise page counts what is done; the booking is not done yet.
-  assert.equal(exerciseSummary(scope, g.memberId, WEDNESDAY).me.thisWeek, 1);
+  assert.equal(exerciseSummary(scope, g.memberId, 'W', WEDNESDAY).me.now.length, 1);
   // On Thursday itself it is done.
   assert.deepEqual(progress(new Date('2026-12-03T20:00:00Z')), { target: 2, done: 2, booked: 0 });
   assert.deepEqual(progress(SATURDAY), { target: 2, done: 2, booked: 0 });
-  assert.equal(exerciseSummary(scope, g.memberId, SATURDAY).me.thisWeek, 2);
+  assert.equal(exerciseSummary(scope, g.memberId, 'W', SATURDAY).me.now.length, 2);
 });
 
 test('the shared calendar shows everyone\'s workouts and repeating sports', () => {
@@ -148,10 +150,9 @@ test('calendar and events API: shared inside a home, invisible outside; the spor
   assert.deepEqual(shared.recurring.map((r) => [r.initial, r.sport]), [['G', 'Yoga']]);
   assert.deepEqual(shared.events.map((ev) => [ev.title, ev.together]), [['Dinner', true]]);
   assert.equal((await json<EventList>(e.memberId, '/api/events')).togetherSoon, true);
-  // But the per-sport breakdown and the list of sports stay G's own.
-  assert.deepEqual((await json<{ sports: SportStat[] }>(e.memberId, '/api/exercise/stats?period=Y')).sports, []);
+  // But the list of sports and the repeating sports are not handed to the partner as theirs.
   const partner = await json<ExerciseSummary>(e.memberId, '/api/exercise');
-  assert.deepEqual([partner.me.sports, partner.me.recurring, partner.me.workouts], [[], [], []]);
+  assert.deepEqual([partner.me.sports, partner.me.recurring, partner.me.now], [[], [], []]);
   // And the partner still cannot change G's things.
   assert.equal((await call(e.memberId, 'DELETE', `/api/recurring/${recurring}`)).statusCode, 404);
   assert.equal((await call(e.memberId, 'POST', '/api/recurring', { sportId: sport, weekday: 1 })).statusCode, 404);

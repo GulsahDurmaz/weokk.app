@@ -51,6 +51,9 @@ export function formatWhen(day: string, today: string): string {
   return `${dayOfMonth(day)} ${MONTHS[Number(day.slice(5, 7)) - 1]}`;
 }
 
+/** A day without its year: "26 Nov". */
+export const shortDate = (day: string) => `${dayOfMonth(day)} ${MONTHS[Number(day.slice(5, 7)) - 1]}`;
+
 /** First and last day of the month a date is in, or of a month some months away from it. */
 export function monthRange(day: string, monthsAway = 0): { from: string; to: string } {
   const first = utc(`${day.slice(0, 8)}01`);

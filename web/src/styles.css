@@ -907,8 +907,9 @@ select.value {
   gap: 24px;
 }
 
+/* Two selectors, one above the other: the period, and what to compare with. */
 .tabs.periods {
-  top: calc(var(--top) + 120px);
+  bottom: calc(env(safe-area-inset-bottom) + 112px);
   gap: 8px;
 }
 
@@ -1111,6 +1112,29 @@ button.pool-ball.held {
 
 .value.day {
   width: 32px;
+}
+
+/* A day with its month ("26 Nov"), in the month and year lists. */
+.value.day.dated {
+  width: 48px;
+}
+
+/* A workout in a ball's list: held to say whose it is. */
+.row.workout {
+  height: auto;
+  min-height: 52px;
+  padding: 8px 0;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.row.workout .grow {
+  overflow-wrap: anywhere;
+}
+
+.who.none {
+  opacity: 0.35;
 }
 
 .setup-sport {

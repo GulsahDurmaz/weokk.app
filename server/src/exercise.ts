@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { SPORT_BOOKING_APPS, SUNDAY } from '@weok/shared';
-import type { ExerciseSummary, HomeInput, PoolWorkout, RecurringSport, Sport, SportStat, StatsPeriod, Workout } from '@weok/shared';
+import type { ExerciseSummary, HomeInput, RecurringSport, Sport, StatsPeriod, Workout } from '@weok/shared';
 import type { Db } from './db.ts';
 import { HttpError } from './errors.ts';
 import type { Publish } from './live.ts';
@@ -32,40 +32,54 @@ export function trackedWeek(zone: string, date = new Date()): { weekStart: strin
   return weekday === SUNDAY ? { weekStart: addDays(monday, 7), daysLeft: 7 } : { weekStart: monday, daysLeft: 8 - weekday };
 }
 
+/** First day of the week, month or year a day is in, and of the one before it. */
+export function periodStarts(period: StatsPeriod, zone: string, now: Date): { start: string; before: string } {
+  const today = localDate(zone, now);
+  const [year, month] = [Number(today.slice(0, 4)), Number(today.slice(5, 7))];
+  if (period === 'W') {
+    const start = weekStartDate(zone, now);
+    return { start, before: addDays(start, -7) };
+  }
+  if (period === 'Y') return { start: `${year}-01-01`, before: `${year - 1}-01-01` };
+  const previous = month === 1 ? `${year - 1}-12` : `${year}-${String(month - 1).padStart(2, '0')}`;
+  return { start: `${today.slice(0, 7)}-01`, before: `${previous}-01` };
+}
+
 /**
- * What the exercise page shows to one person: their own sports, repeating sports and
- * this week's workouts; of everyone else in the home the counts and this week's workouts
- * (the calendar they come from is shared anyway), but not their sports; and the pool.
+ * What the exercise page shows to one person, for this week, month or year: their own
+ * sports and repeating sports; for themselves and everyone else in the home the done
+ * workouts of the period (each ball is the length of such a list); and the pool.
+ *
+ * A workout is in a person's list only if it is theirs (`member_id` is that person).
+ * Pool workouts have no owner and are in nobody's list, whatever the period or view.
  */
-export function exerciseSummary(scope: HomeScope, memberId: string, now = new Date()): ExerciseSummary {
+export function exerciseSummary(scope: HomeScope, memberId: string, period: StatsPeriod = 'W', now = new Date()): ExerciseSummary {
   const zone = timeZone(scope);
   const today = localDate(zone, now);
-  const thisWeek = weekStartDate(zone, now);
-  const range = { today, last: addDays(thisWeek, -7), start: thisWeek, end: addDays(thisWeek, 7) };
-  const members = scope.all<{ id: string; initial: string; target: number | null; thisWeek: number; lastWeek: number }>(
-    `SELECT m.id, m.initial, m.weekly_target AS target,
-            (SELECT count(*) FROM workouts w WHERE w.home_id = :home_id AND w.member_id = m.id
-               AND ${DONE} AND w.date >= :start AND w.date < :end) AS thisWeek,
-            (SELECT count(*) FROM workouts w WHERE w.home_id = :home_id AND w.member_id = m.id
-               AND ${DONE} AND w.date >= :last AND w.date < :start) AS lastWeek
-     FROM members m WHERE m.home_id = :home_id ORDER BY m.rowid`,
-    range,
+  const { start, before } = periodStarts(period, zone, now);
+  const list = (where: string, params: Record<string, unknown> = {}) =>
+    scope
+      .all<Omit<Workout, 'done' | 'fromCalendar'> & { done: number; fromCalendar: number }>(
+        `SELECT w.id, w.date, w.time, w.label AS sport, coalesce(w.title, w.label) AS title, ${DONE} AS done,
+                w.source = 'calendar' AS fromCalendar, w.member_id AS ownerId, m.initial AS owner
+         FROM workouts w LEFT JOIN members m ON m.id = w.member_id
+         WHERE w.home_id = :home_id AND w.ignored = 0 AND ${where}
+         ORDER BY w.date, w.time IS NULL, w.time, w.rowid`,
+        { today, ...params },
+      )
+      .map((workout): Workout => ({ ...workout, done: workout.done === 1, fromCalendar: workout.fromCalendar === 1 }));
+  /** One person's done workouts from a day up to (not including) another, or up to today. */
+  const done = (member: string, from: string, until?: string) =>
+    list(`w.member_id = :member AND ${DONE} AND w.date >= :from${until ? ' AND w.date < :until' : ''}`, { member, from, ...(until ? { until } : {}) });
+
+  const members = scope.all<{ id: string; initial: string; target: number | null }>(
+    'SELECT id, initial, weekly_target AS target FROM members WHERE home_id = :home_id ORDER BY rowid',
   );
   const me = members.find((member) => member.id === memberId);
   if (!me) throw new HttpError(401, 'Not signed in');
-  /** A person's workouts of this week, done and booked, oldest first. */
-  const week = (member: string) =>
-    scope
-      .all<Omit<Workout, 'done' | 'fromCalendar'> & { done: number; fromCalendar: number }>(
-        `SELECT w.id, w.date, w.time, w.label AS sport, coalesce(w.title, w.label) AS title, ${DONE} AS done, w.source = 'calendar' AS fromCalendar
-         FROM workouts w
-         WHERE w.home_id = :home_id AND w.member_id = :member AND w.date >= :start AND w.date < :end
-         ORDER BY w.date, w.time, w.rowid`,
-        { member, today, start: range.start, end: range.end },
-      )
-      .map((workout): Workout => ({ ...workout, done: workout.done === 1, fromCalendar: workout.fromCalendar === 1 }));
   return {
     today,
+    period,
     me: {
       ...me,
       sports: scope.all<Sport>(
@@ -79,15 +93,11 @@ export function exerciseSummary(scope: HomeScope, memberId: string, now = new Da
          ORDER BY r.weekday, r.time`,
         { member: memberId },
       ),
-      workouts: week(memberId),
+      now: done(memberId, start),
+      before: done(memberId, before, start),
     },
-    others: members
-      .filter((member) => member.id !== memberId)
-      .map(({ id, initial, target, thisWeek: count }) => ({ id, initial, target, thisWeek: count, workouts: week(id) })),
-    pool: scope.all<PoolWorkout>(
-      `SELECT id, label AS sport, coalesce(title, label) AS title, date, time FROM workouts
-       WHERE home_id = :home_id AND member_id IS NULL AND ignored = 0 ORDER BY date, time IS NULL, time, rowid`,
-    ),
+    others: members.filter((member) => member.id !== memberId).map((member) => ({ ...member, now: done(member.id, start) })),
+    pool: list('w.member_id IS NULL'),
     ignored: scope.all<{ id: string; sport: string; count: number }>(
       `SELECT min(id) AS id, min(coalesce(title, label)) AS sport, count(*) AS count FROM workouts
        WHERE home_id = :home_id AND ignored = 1
@@ -298,25 +308,6 @@ export function deleteRecurring(scope: HomeScope, memberId: string, id: string):
   );
 }
 
-/**
- * A person's own done workouts by sport: this week, this month or this year. Bookings
- * for later days and pool workouts are not in it. This breakdown is private; it is never
- * computed for anyone but the person asking.
- */
-export function sportStats(scope: HomeScope, memberId: string, period: StatsPeriod, now = new Date()): SportStat[] {
-  const zone = timeZone(scope);
-  const today = localDate(zone, now);
-  const from = { W: weekStartDate(zone, now), M: `${today.slice(0, 7)}-01`, Y: `${today.slice(0, 4)}-01-01` }[period];
-  return scope.all<SportStat>(
-    `SELECT min(w.label) AS name, count(*) AS count
-     FROM workouts w
-     WHERE w.home_id = :home_id AND w.member_id = :member AND ${DONE} AND w.date >= :from
-     GROUP BY lower(w.label)
-     ORDER BY count DESC, name`,
-    { member: memberId, from, today },
-  );
-}
-
 /** Per person: target, done and booked in a week. Used by the home screen and the calendar. */
 export function weekProgress(scope: HomeScope, weekStart: string, today: string) {
   const count = (which: string) =>
@@ -369,13 +360,8 @@ export function registerExerciseRoutes(
 
   app.get('/api/exercise', (req): ExerciseSummary => {
     const { session, scope } = context(req);
-    return exerciseSummary(scope, session.memberId);
-  });
-
-  app.get('/api/exercise/stats', (req): { sports: SportStat[] } => {
-    const { session, scope } = context(req);
-    const { period } = z.object({ period: z.enum(['W', 'M', 'Y']) }).parse(req.query);
-    return { sports: sportStats(scope, session.memberId, period) };
+    const { period } = z.object({ period: z.enum(['W', 'M', 'Y']).default('W') }).parse(req.query);
+    return exerciseSummary(scope, session.memberId, period);
   });
 
   app.post('/api/sports', (req) => {

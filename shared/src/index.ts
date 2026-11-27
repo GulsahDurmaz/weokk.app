@@ -109,18 +109,11 @@ export interface Workout {
   title: string;
   /** False while it is only booked (a later day). */
   done: boolean;
-  /** Came from a calendar, so it can be given to someone else. */
+  /** Came from a calendar, so the home can say whose it is, or that it is not a workout. */
   fromCalendar: boolean;
-}
-
-/** A workout found in a calendar that nobody has been given yet. */
-export interface PoolWorkout {
-  id: string;
-  sport: string;
-  /** The calendar event's full title: what tells two bookings of the same sport apart. */
-  title: string;
-  date: string;
-  time: string | null;
+  /** Whose it is: both null while it is in the pool (unassigned). */
+  ownerId: string | null;
+  owner: string | null;
 }
 
 /** "Every week I do this sport on this day." weekday: 1 = Monday. */
@@ -132,40 +125,39 @@ export interface RecurringSport {
   time: string | null;
 }
 
+/** W: this week, M: this month, Y: this year. */
+export type StatsPeriod = 'W' | 'M' | 'Y';
+
 /**
- * Response of GET /api/exercise. A person sees their own sports and workouts, and of the
- * others in the home their counts and this week's workouts (with full titles), but not
- * their sports or the per-sport breakdown.
+ * Response of GET /api/exercise?period=W|M|Y. Every number the exercise page shows is the
+ * length of one of these lists, so every ball can show exactly the workouts it counts.
+ * The lists hold done workouts only (today or earlier) that are someone's: a workout in
+ * the pool is in `pool` and in no person's list.
  */
 export interface ExerciseSummary {
   /** Today in the home's time zone, YYYY-MM-DD. */
   today: string;
+  period: StatsPeriod;
   me: {
     id: string;
     initial: string;
     target: number | null;
-    thisWeek: number;
-    lastWeek: number;
     sports: Sport[];
     recurring: RecurringSport[];
-    /** This week's workouts, done and booked, oldest first. */
-    workouts: Workout[];
+    /** Done in this week, month or year, oldest first. */
+    now: Workout[];
+    /** Done in the one before: last week, last month or last year. */
+    before: Workout[];
   };
-  others: { id: string; initial: string; target: number | null; thisWeek: number; workouts: Workout[] }[];
-  /** Workouts waiting to be given to someone, oldest first. The whole home sees them. */
-  pool: PoolWorkout[];
+  /** Everyone else in the home, for the same period. */
+  others: { id: string; initial: string; target: number | null; now: Workout[] }[];
+  /** Workouts waiting to be given to someone, oldest first, of any day. The whole home sees them. */
+  pool: Workout[];
   /**
    * What the home has called "not a workout", one entry per title, newest first. `id` is
    * one of its events: putting that one back into the pool brings all of them back.
    */
   ignored: { id: string; sport: string; count: number }[];
-}
-
-/** W: this week, M: this month, Y: this year. */
-export type StatsPeriod = 'W' | 'M' | 'Y';
-export interface SportStat {
-  name: string;
-  count: number;
 }
 
 /** Something on the home's calendar. Date and time are wall-clock in the home's zone. */

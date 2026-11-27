@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { CSSProperties, PointerEvent } from 'react';
 import { JUMP_BASE_LIFT, JUMP_LIFT_PER_EXTRA } from '@weok/shared';
-import type { ExerciseSummary, PoolWorkout, SportStat, StatsPeriod, Workout } from '@weok/shared';
+import type { ExerciseSummary, StatsPeriod, Workout } from '@weok/shared';
 import { api } from './api.ts';
 import { Horizon } from './Horizon.tsx';
 import type { BallSpec } from './Horizon.tsx';
@@ -10,7 +10,7 @@ import { useForeground, useLive } from './live.ts';
 import { navigate } from './nav.ts';
 import type { Pose } from './scene.ts';
 import { Sheet } from './Sheet.tsx';
-import { formatWhen, WEEKDAYS, weekdayOf } from './time.ts';
+import { formatWhen, shortDate, WEEKDAYS, weekdayOf } from './time.ts';
 import { useLongPress } from './useLongPress.ts';
 
 /** The horizon sits at 480 of 844 px on this page. */
@@ -27,9 +27,13 @@ const MAX_EXTRA = 3;
 const MAX_SPORTS = 4;
 /** The pool shows this many balls; the rest wait above, out of sight. */
 const POOL_PILE = 4;
-/** A pool ball dragged further than this sideways is given to that side's person. */
+/** A pool ball dragged further than this is given to that side's person (or, upwards, put aside). */
 const SWIPE_PX = 64;
 const FLY_OUT_MS = 180;
+
+const PERIODS = ['W', 'M', 'Y'] as const;
+const THIS: Record<StatsPeriod, string> = { W: 'This week', M: 'This month', Y: 'This year' };
+const LAST: Record<StatsPeriod, string> = { W: 'Last week', M: 'Last month', Y: 'Last year' };
 
 type Person = { id: string; initial: string };
 
@@ -57,16 +61,16 @@ const when = (workout: { date: string; time: string | null }, today: string) =>
  * The pool: workouts found in the calendar that nobody has been given yet. They fall in
  * from above when the page opens. Swiping the front ball left gives it to the person on
  * the left of the page, right to the person on the right, and up (back where it came
- * from) says it is not a workout at all; a tap offers the same as buttons.
+ * from) says it is not a workout at all. Like every ball, a tap lists what it counts.
  */
 function Pool(props: {
-  items: PoolWorkout[];
+  items: Workout[];
   today: string;
   left: Person;
   right: Person | null;
-  onAssign: (item: PoolWorkout, memberId: string) => void;
-  onIgnore: (item: PoolWorkout) => void;
-  onOpen: (item: PoolWorkout) => void;
+  onAssign: (item: Workout, memberId: string) => void;
+  onIgnore: (item: Workout) => void;
+  onOpen: () => void;
 }) {
   // The ball follows the finger along one axis: sideways, or up.
   const [drag, setDrag] = useState({ x: 0, y: 0 });
@@ -117,9 +121,9 @@ function Pool(props: {
       setHeld(false);
       setDrag({ x: 0, y: 0 });
     },
-    // A tap (or Enter): choose with buttons instead.
+    // A tap (or Enter): the list of everything in the pool.
     onClick: () => {
-      if (!moved.current) props.onOpen(front);
+      if (!moved.current) props.onOpen();
     },
   };
   const leaning = Math.abs(drag.x) > 8 ? towards(drag.x) : null;
@@ -137,7 +141,7 @@ function Pool(props: {
                 <button
                   className={held ? 'pool-ball held' : 'pool-ball'}
                   style={{ transform: `translate(${drag.x}px, ${drag.y}px)` }}
-                  aria-label={`${count} ${count === 1 ? 'workout' : 'workouts'} to sort. ${item.title}, ${when(item, props.today)}. Swipe left for ${props.left.initial}${props.right ? `, right for ${props.right.initial}` : ''}, up if it is not a workout, or tap to choose`}
+                  aria-label={`${count} unassigned ${count === 1 ? 'workout' : 'workouts'}. ${item.title}, ${when(item, props.today)}. Swipe left for ${props.left.initial}${props.right ? `, right for ${props.right.initial}` : ''}, up if it is not a workout, or tap to see them all`}
                   {...handlers}
                 >
                   {count}
@@ -157,34 +161,43 @@ function Pool(props: {
   );
 }
 
-function WorkoutRow({ workout, today, onHold }: { workout: Workout; today: string; onHold?: () => void }) {
+/** One workout in a ball's list: day, full title and time, and whose it is. Hold it to change that. */
+function WorkoutRow({ workout, dated, onHold }: { workout: Workout; dated: boolean; onHold?: () => void }) {
   const press = useLongPress(onHold ?? (() => {}));
+  const owner = workout.owner ?? 'unassigned';
   return (
-    <div className="row" {...(onHold ? press : {})}>
-      <span className="value day">{WEEKDAYS[weekdayOf(workout.date) - 1]}</span>
+    <div
+      className="row workout"
+      tabIndex={onHold ? 0 : undefined}
+      aria-label={`${workout.title}, ${shortDate(workout.date)}${workout.time ? ` ${workout.time}` : ''}, ${owner}${onHold ? '. Hold to change whose it is' : ''}`}
+      onKeyDown={onHold ? (event) => event.key === 'Enter' && onHold() : undefined}
+      {...(onHold ? press : {})}
+    >
+      <span className={dated ? 'value day dated' : 'value day'}>{dated ? shortDate(workout.date) : WEEKDAYS[weekdayOf(workout.date) - 1]}</span>
       <span className="grow">
         {workout.title}
-        {!workout.done && <span className="value"> · booked {when(workout, today).toLowerCase()}</span>}
+        {workout.time && <span className="value"> · {workout.time}</span>}
+        {!workout.done && <span className="value"> · booked</span>}
       </span>
+      <span className={workout.owner ? 'who' : 'who none'}>{workout.owner ?? '–'}</span>
     </div>
   );
 }
 
-type Mode = { kind: 'person'; id: string } | { kind: 'last' } | { kind: 'sports' };
-/** `week` is whose week is listed; `owner` whose the workout is now (null: in the pool). */
-type Open = { sheet: 'week'; person: string } | { sheet: 'assign'; workout: PoolWorkout | Workout; owner: string | null } | null;
+type Compare = { kind: 'person'; id: string } | { kind: 'last' } | { kind: 'sports' };
+/** Something countable on the page: a ball, or the pool. A tap lists exactly these workouts. */
+type Counted = { title: string; workouts: Workout[]; dated: boolean };
+/** `list` names what is listed (a key of the page's lists); `back` is the list a sheet returns to. */
+type Open = { sheet: 'list'; list: string } | { sheet: 'assign'; workout: Workout; back: string } | null;
 
 export function Exercise() {
   const [data, setData] = useState<ExerciseSummary | undefined>(undefined);
-  const [mode, setMode] = useState<Mode | null>(null);
-  const [period, setPeriod] = useState<StatsPeriod>('M');
-  const [stats, setStats] = useState<SportStat[]>([]);
+  // Two independent choices: what to compare with, and over which period.
+  const [compare, setCompare] = useState<Compare | null>(null);
+  const [period, setPeriod] = useState<StatsPeriod>('W');
   const [open, setOpen] = useState<Open>(null);
 
-  const load = useCallback(async () => {
-    await api.exercise().then(setData, () => {});
-    await api.sportStats(period).then((result) => setStats(result.sports), () => {});
-  }, [period]);
+  const load = useCallback(() => api.exercise(period).then(setData, () => {}), [period]);
   useEffect(() => void load(), [load]);
   // Opening the page reads the linked calendars; what changed arrives as an event.
   useEffect(() => void api.refreshCalendars().catch(() => {}), []);
@@ -195,80 +208,73 @@ export function Exercise() {
 
   if (!data) return <main className="screen page" />;
   const { me, others, pool } = data;
-  // Compare with the partner by default; alone, with last week.
-  const current: Mode = mode ?? (others[0] ? { kind: 'person', id: others[0].id } : { kind: 'last' });
+  // Compare with the partner by default; alone, with the period before.
+  const current: Compare = compare ?? (others[0] ? { kind: 'person', id: others[0].id } : { kind: 'last' });
   const other = current.kind === 'person' ? others.find((member) => member.id === current.id) : undefined;
+  const shown = data.period;
+  const dated = shown !== 'W';
   const people: Person[] = [me, ...others];
 
-  const assign = async (id: string, memberId: string) => {
+  const change = async (request: Promise<unknown>, id: string) => {
     // Out of the pool at once; the server's answer follows.
-    setData((shown) => shown && { ...shown, pool: shown.pool.filter((workout) => workout.id !== id) });
-    await api.assignWorkout(id, memberId).catch(() => {});
+    setData((seen) => seen && { ...seen, pool: seen.pool.filter((workout) => workout.id !== id) });
+    await request.catch(() => {});
     await load();
   };
+  const assign = (id: string, memberId: string) => void change(api.assignWorkout(id, memberId), id);
+  const ignore = (id: string) => void change(api.ignoreWorkout(id), id);
 
-  const ignore = async (id: string) => {
-    setData((shown) => shown && { ...shown, pool: shown.pool.filter((workout) => workout.id !== id) });
-    await api.ignoreWorkout(id).catch(() => {});
-    await load();
+  // Everything that carries a number, by key. A ball's number is the length of its list.
+  const lists: Record<string, Counted> = { pool: { title: 'Unassigned', workouts: pool, dated: true } };
+  const counted = (key: string, title: string, workouts: Workout[]) => {
+    lists[key] = { title, workouts, dated };
+    return { key, text: String(workouts.length), onTap: () => setOpen({ sheet: 'list', list: key }) };
   };
+  // Only the week has a target to reach, so only then a ball can jump.
+  const target = (person: { target: number | null }) => (shown === 'W' ? person.target : null);
 
-  // Tapping your own ball shows your week. Nothing is logged by hand: workouts come from the calendar.
-  const mine = { onTap: () => setOpen({ sheet: 'week', person: me.id }) };
   let balls: BallSpec[];
   if (current.kind === 'sports') {
-    const top = stats.slice(0, MAX_SPORTS);
-    const sized = poses(top.map((stat) => stat.count));
-    balls = top.map((stat, index) => ({
-      key: `sport:${stat.name}`,
-      pose: sized[index]!,
-      label: `${stat.name}: ${stat.count} times`,
-      text: String(stat.count),
-      caption: stat.name,
-    }));
+    // One ball per sport of your own workouts in the period, the most frequent first.
+    const bySport = new Map<string, Workout[]>();
+    for (const workout of me.now) {
+      const key = workout.sport.toLowerCase();
+      bySport.set(key, [...(bySport.get(key) ?? []), workout]);
+    }
+    const top = [...bySport.values()].sort((a, b) => b.length - a.length || a[0]!.sport.localeCompare(b[0]!.sport)).slice(0, MAX_SPORTS);
+    const sized = poses(top.map((workouts) => workouts.length));
+    balls = top.map((workouts, index) => {
+      const name = workouts[0]!.sport;
+      return {
+        ...counted(`sport:${name.toLowerCase()}`, `${name} · ${THIS[shown]}`, workouts),
+        pose: sized[index]!,
+        label: `${name}: ${workouts.length} ${THIS[shown].toLowerCase()} – tap to see them`,
+        caption: name,
+      };
+    });
   } else if (other) {
-    const sized = poses([me.thisWeek, other.thisWeek], [me.target, other.target]);
-    balls = [
-      {
-        key: 'me',
-        pose: sized[0]!,
-        label: `${me.initial}: ${me.thisWeek} this week – tap to see the week`,
-        text: String(me.thisWeek),
-        caption: me.initial,
-        captionKind: 'initial',
-        ...mine,
-      },
-      {
-        key: `other:${other.id}`,
-        pose: sized[1]!,
-        label: `${other.initial}: ${other.thisWeek} this week – tap to see the week`,
-        // The partner's ball (and the initial under it) shows their week the same way.
-        onTap: () => setOpen({ sheet: 'week', person: other.id }),
-        text: String(other.thisWeek),
-        caption: other.initial,
-        captionKind: 'initial',
-      },
-    ];
+    const sized = poses([me.now.length, other.now.length], [target(me), target(other)]);
+    balls = [me, other].map((person, index) => ({
+      ...counted(person === me ? 'me' : `other:${person.id}`, `${person.initial} · ${THIS[shown]}`, person.now),
+      pose: sized[index]!,
+      label: `${person.initial}: ${person.now.length} ${THIS[shown].toLowerCase()} – tap to see them`,
+      caption: person.initial,
+      captionKind: 'initial' as const,
+    }));
   } else {
-    const sized = poses([me.thisWeek, me.lastWeek], [me.target]);
+    const sized = poses([me.now.length, me.before.length], [target(me)]);
     balls = [
-      {
-        key: 'me',
-        pose: sized[0]!,
-        label: `This week: ${me.thisWeek} – tap to see the week`,
-        text: String(me.thisWeek),
-        caption: 'This week',
-        ...mine,
-      },
-      { key: 'last', pose: sized[1]!, label: `Last week: ${me.lastWeek}`, text: String(me.lastWeek), caption: 'Last week' },
+      { ...counted('me', THIS[shown], me.now), pose: sized[0]!, label: `${THIS[shown]}: ${me.now.length} – tap to see them`, caption: THIS[shown] },
+      { ...counted('before', LAST[shown], me.before), pose: sized[1]!, label: `${LAST[shown]}: ${me.before.length} – tap to see them`, caption: LAST[shown] },
     ];
   }
 
-  const tab = (label: string, target: Mode, selected: boolean) => (
-    <button key={label} role="tab" aria-selected={selected} className={selected ? 'tab on' : 'tab'} onClick={() => setMode(target)}>
+  const tab = (label: string, selected: boolean, onClick: () => void, name = label) => (
+    <button key={label} role="tab" aria-selected={selected} aria-label={name} className={selected ? 'tab on' : 'tab'} onClick={onClick}>
       {label}
     </button>
   );
+  const listed = open?.sheet === 'list' ? lists[open.list] : undefined;
 
   return (
     <main className="home">
@@ -280,79 +286,61 @@ export function Exercise() {
         <Icon name="exercise" size={22} />
       </span>
 
-      {/* Same order as the two balls: you on the left, the person you compare with on the right. */}
-      {current.kind !== 'sports' && (
-        <Pool
-          items={pool}
-          today={data.today}
-          left={me}
-          right={other ?? others[0] ?? null}
-          onAssign={(workout, memberId) => void assign(workout.id, memberId)}
-          onIgnore={(workout) => void ignore(workout.id)}
-          onOpen={(workout) => setOpen({ sheet: 'assign', workout, owner: null })}
-        />
-      )}
+      {/* In every view. Same order as the two balls: you on the left, the other person on the right. */}
+      <Pool
+        items={pool}
+        today={data.today}
+        left={me}
+        right={other ?? others[0] ?? null}
+        onAssign={(workout, memberId) => assign(workout.id, memberId)}
+        onIgnore={(workout) => ignore(workout.id)}
+        onOpen={() => setOpen({ sheet: 'list', list: 'pool' })}
+      />
 
-      {current.kind === 'sports' && (
-        <div className="tabs periods" role="tablist" aria-label="Period">
-          {(['W', 'M', 'Y'] as const).map((value) => (
-            <button key={value} role="tab" aria-selected={period === value} className={period === value ? 'tab on' : 'tab'} onClick={() => setPeriod(value)}>
-              {value}
-            </button>
-          ))}
-        </div>
-      )}
-
+      <div className="tabs periods" role="tablist" aria-label="Period">
+        {PERIODS.map((value) => tab(value, period === value, () => setPeriod(value), THIS[value]))}
+      </div>
       <div className="tabs compare" role="tablist" aria-label="Compare with">
-        {others.map((member) => tab(member.initial, { kind: 'person', id: member.id }, other?.id === member.id))}
-        {tab('Last week', { kind: 'last' }, current.kind === 'last' || (current.kind === 'person' && !other))}
-        {tab('Sports', { kind: 'sports' }, current.kind === 'sports')}
+        {others.map((member) => tab(member.initial, other?.id === member.id, () => setCompare({ kind: 'person', id: member.id })))}
+        {tab('Last', current.kind === 'last' || (current.kind === 'person' && !other), () => setCompare({ kind: 'last' }), LAST[shown])}
+        {tab('Sports', current.kind === 'sports', () => setCompare({ kind: 'sports' }))}
       </div>
 
-      {open?.sheet === 'week' &&
-        (() => {
-          // Your own week, or the week of someone else in the home: the same list.
-          const shown = open.person === me.id ? me : others.find((member) => member.id === open.person);
-          if (!shown) return null;
-          const title = shown === me ? 'This week' : `${shown.initial} · This week`;
-          return (
-            <Sheet label={title} onClose={() => setOpen(null)}>
-              <p className="sheet-title">{title}</p>
-              <div className="rows flush">
-                {shown.workouts.map((workout) => (
-                  <WorkoutRow
-                    key={workout.id}
-                    workout={workout}
-                    today={data.today}
-                    onHold={workout.fromCalendar ? () => setOpen({ sheet: 'assign', workout, owner: shown.id }) : undefined}
-                  />
-                ))}
-                {shown.workouts.length === 0 && <p className="hint">Nothing yet. Workouts come from the sport calendar.</p>}
-                {shown.workouts.some((workout) => workout.fromCalendar) && (
-                  <p className="hint">{shown === me ? 'Not yours' : `Not ${shown.initial}’s`}, or not a workout? Hold it.</p>
-                )}
-              </div>
-            </Sheet>
-          );
-        })()}
+      {open?.sheet === 'list' && listed && (
+        <Sheet label={listed.title} onClose={() => setOpen(null)}>
+          <p className="sheet-title">{listed.title}</p>
+          <div className="rows flush">
+            {listed.workouts.map((workout) => (
+              <WorkoutRow
+                key={workout.id}
+                workout={workout}
+                dated={listed.dated}
+                onHold={workout.fromCalendar ? () => setOpen({ sheet: 'assign', workout, back: open.list }) : undefined}
+              />
+            ))}
+            {listed.workouts.length === 0 && <p className="hint">Nothing here. Workouts come from the sport calendar.</p>}
+            {listed.workouts.some((workout) => workout.fromCalendar) && <p className="hint">Hold a workout to say whose it is, or that it is not a workout.</p>}
+          </div>
+        </Sheet>
+      )}
       {open?.sheet === 'assign' && (
-        <Sheet label="Whose workout is it?" onClose={() => setOpen(open.owner ? { sheet: 'week', person: open.owner } : null)}>
+        <Sheet label="Whose workout is it?" onClose={() => setOpen({ sheet: 'list', list: open.back })}>
           <p className="sheet-title full">{open.workout.title}</p>
           <p className="hint">
             {open.workout.sport !== open.workout.title && `${open.workout.sport} · `}
-            {when(open.workout, data.today)}
+            {when(open.workout, data.today)} · {open.workout.owner ?? 'unassigned'}
           </p>
           <div className="chips">
             {people
-              .filter((person) => person.id !== open.owner)
+              .filter((person) => person.id !== open.workout.ownerId)
               .map((person) => (
                 <button
                   key={person.id}
                   className="chip"
                   aria-label={`Give it to ${person.initial}`}
                   onClick={() => {
-                    setOpen(null);
-                    void assign(open.workout.id, person.id);
+                    setOpen({ sheet: 'list', list: open.back });
+                    assign(open.workout.id, person.id);
                   }}
                 >
                   {person.initial}
@@ -362,8 +350,8 @@ export function Exercise() {
           <button
             className="quiet not-a-workout"
             onClick={() => {
-              setOpen(null);
-              void ignore(open.workout.id);
+              setOpen({ sheet: 'list', list: open.back });
+              ignore(open.workout.id);
             }}
           >
             Not a workout

@@ -81,16 +81,22 @@ const manyItems = [
   ['Dish soap', 'G', 0], ['Rice', 'E', 1], ['Onions', 'G', 1], ['Garlic', 'G', 1], ['Lemons', 'E', 0], ['Paper towels', 'E', 0], ['Spinach', 'G', 1],
   ['Chickpeas', 'E', 1], ['Shampoo', 'G', 0], ['Feta', 'E', 1], ['Trash bags', 'G', 0], ['Apples', 'G', 0], ['Oat milk', 'E', 0],
 ].map(([name, by, forMeal]) => item(name, 'needed', by, Boolean(forMeal)));
+const SPORTS = ['Pilates', 'Beat81', 'Yoga'];
+const done = (owner, count, from = '2026-11-23') =>
+  Array.from({ length: count }, (_, index) => {
+    const sport = SPORTS[index % SPORTS.length];
+    const date = new Date(Date.parse(`${from}T00:00:00Z`) + (index % 4) * 86_400_000).toISOString().slice(0, 10);
+    return { id: `${owner}${from}${index}`, date, time: index % 2 ? '18:30' : null, sport, title: owner === 'E' ? `Wellhub: ${sport} Mitte` : `${sport} Mitte`, done: true, fromCalendar: true, ownerId: owner.toLowerCase(), owner };
+  });
 const exercise = (mine, theirs, last = 0) => ({
   today: THURSDAY,
-  me: { id: 'g', initial: 'G', target: 4, thisWeek: mine, lastWeek: last, sports: ['Pilates', 'Yoga', 'Beat81'].map((name) => ({ id: name, name })), recurring: [{ id: 'r1', sportId: 'Pilates', sport: 'Pilates', weekday: 4, time: '18:30' }], workouts: [] },
-  others: [{ id: 'e', initial: 'E', target: 4, thisWeek: theirs, workouts: [] }],
+  period: 'W',
+  me: { id: 'g', initial: 'G', target: 4, sports: ['Pilates', 'Yoga', 'Beat81'].map((name) => ({ id: name, name })), recurring: [{ id: 'r1', sportId: 'Pilates', sport: 'Pilates', weekday: 4, time: '18:30' }], now: done('G', mine), before: done('G', last, '2026-11-16') },
+  others: [{ id: 'e', initial: 'E', target: 4, now: done('E', theirs) }],
   pool: [],
   ignored: [],
 });
-const pool = [['Beat81 Park', '2026-11-27', '07:00'], ['Reformer Mitte', '2026-11-24', '18:00'], ['Bouldering', '2026-11-25', '19:00']].map(([sport, date, time]) => ({ id: sport, sport, title: sport === 'Beat81 Park' ? 'Wellhub: Beat81 Park Workout' : sport, date, time }));
-const week = [['2026-11-23', 'Pilates', null, true], ['2026-11-25', 'Yoga', null, true], ['2026-11-27', 'Beat81', '07:00', false]].map(([date, sport, time, done]) => ({ id: date, date, time, sport, title: `${sport} Mitte`, done, fromCalendar: true }));
-const stats = { sports: [['Pilates', 5], ['Beat81', 4], ['Yoga', 3]].map(([name, count]) => ({ name, count })) };
+const pool = [['Beat81 Park', '2026-11-27', '07:00'], ['Reformer Mitte', '2026-11-24', '18:00'], ['Bouldering', '2026-11-25', '19:00']].map(([sport, date, time]) => ({ id: sport, sport, title: sport === 'Beat81 Park' ? 'Wellhub: Beat81 Park Workout' : sport, date, time, done: date <= THURSDAY, fromCalendar: true, ownerId: null, owner: null }));
 const eventList = {
   today: THURSDAY,
   togetherSoon: false,
@@ -121,7 +127,6 @@ const base = {
   'GET /api/items': shopping,
   'GET /api/meals': weekMeals,
   'GET /api/exercise': exercise(2, 3),
-  'GET /api/exercise/stats': stats,
   'GET /api/events': eventList,
   'GET /api/calendar': (url) => calendar(url.searchParams.get('from') ?? '2026-11-23', url.searchParams.get('to') ?? '2026-11-29'),
   'GET /api/calendar-links': { sport: { linked: true, checkedAt: null, failing: false }, us: { linked: true, checkedAt: null, failing: false }, feedUrl: null },
@@ -177,8 +182,9 @@ const SCREENS = {
   '18': { path: '/exercise', fixtures: { 'GET /api/exercise': exercise(2, 3, 0) }, steps: [click('.tabs.compare .tab:nth-child(2)')] },
   '19': { path: '/exercise', steps: [click('.tabs.compare .tab:nth-child(3)')] },
   '20': { path: '/exercise', fixtures: { 'GET /api/exercise': exercise(4, 3) } },
-  '21b': { path: '/exercise', fixtures: { 'GET /api/exercise': { ...exercise(2, 2), others: [{ ...exercise(2, 2).others[0], workouts: week.map((entry) => ({ ...entry, title: `Wellhub: ${entry.sport} Mitte` })) }] } }, steps: [click('svg.horizon g[role="button"]:nth-of-type(2)')] },
-  '21': { path: '/exercise', fixtures: { 'GET /api/exercise': { ...exercise(2, 2), me: { ...exercise(2, 2).me, workouts: week } } }, steps: [click('svg.horizon g[role="button"]')] },
+  '21b': { path: '/exercise', steps: [click('svg.horizon g[role="button"]:nth-of-type(2)')] },
+  '21c': { path: '/exercise', fixtures: { 'GET /api/exercise': { ...exercise(2, 3), pool } }, steps: [{ wait: 1200 }, click('.pool-ball')] },
+  '21': { path: '/exercise', fixtures: { 'GET /api/exercise': exercise(2, 2) }, steps: [click('svg.horizon g[role="button"]')] },
   '22': { path: '/events' },
   '23': { path: '/events', steps: [click('[aria-label^="Housewarming"]')] },
   '24': { path: '/calendar' },

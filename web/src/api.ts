@@ -18,7 +18,6 @@ import type {
   Me,
   MealPlan,
   ShoppingList,
-  SportStat,
   StatsPeriod,
 } from '@weok/shared';
 
@@ -120,10 +119,9 @@ export const api = {
 
   removeMeal: (id: string) => request('DELETE', `/api/meals/${id}`),
 
-  exercise: () => request<ExerciseSummary>('GET', '/api/exercise'),
+  /** Everything the exercise page shows, for this week (the default), month or year. */
+  exercise: (period: StatsPeriod = 'W') => request<ExerciseSummary>('GET', `/api/exercise?period=${period}`),
 
-  /** Your own workouts by sport: this week, month or year. */
-  sportStats: (period: StatsPeriod) => request<{ sports: SportStat[] }>('GET', `/api/exercise/stats?period=${period}`),
 
   addSport: (name: string) => request<{ id: string }>('POST', '/api/sports', { name }),
 
