@@ -104,3 +104,8 @@ Concept, UX and UI design by Gülşah Durmaz. The full case study:
 <p align="center">
   <a href="docs/readme/case-study.png"><img src="docs/readme/case-study.png" alt="weokk case study: the problem, the visual language of four circles on a horizon, the home screen in five different weeks, the inner pages, and the colour and type system." width="720"></a>
 </p>
+
+## License
+
+The code is released under the [MIT License](LICENSE). The design work, the case study,
+the logo and the name weokk are not: they remain © Gülşah Durmaz, all rights reserved.
