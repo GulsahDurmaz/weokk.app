@@ -33,8 +33,9 @@ Red is used for nothing else.
   portions that fade as they are eaten. A recipe sends its ingredients to the shopping list in one tap.
 - **Shopping**: things you buy every week stand on a shelf (full means at home, empty means
   buy); one-off items form a chain of circles that closes up as you buy them.
-- **Exercise**: your own sports, logged with a tap and no duration. Two balls sized by raw
-  count compare you with your partner, with last week, or sport by sport.
+- **Exercise**: nothing is logged by hand. Workouts are read from the calendar your booking
+  apps write to, and one swipe says whose each one is. Two balls sized by raw count compare
+  you with your partner, with last week, or sport by sport.
 - **Events and calendar**: the closer an event, the bigger its circle. A week and month
   view, and *Weeks of my life*: a hundred years of weeks, the ones together in black.
 - **Two people, one home**: changes appear on the other phone at once, initials show who

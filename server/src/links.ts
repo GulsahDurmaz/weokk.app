@@ -9,6 +9,7 @@ import type { CalendarLinks, LinkStatus } from '@weok/shared';
 import { randomToken, sha256 } from './crypto.ts';
 import type { Db } from './db.ts';
 import { HttpError } from './errors.ts';
+import { autoAssign, sportNames, workoutLabel } from './exercise.ts';
 import { buildFeed, parseIcs } from './ics.ts';
 import type { Occurrence } from './ics.ts';
 import type { Publish } from './live.ts';
@@ -76,51 +77,52 @@ export function isDue(lastChecked: string | null, home: { weekday: number; minut
 }
 
 /**
- * Sport calendar: an event whose title contains one of the person's sport names becomes a
- * booked workout; other events are ignored. Matching rows are updated, vanished ones removed.
+ * Sport calendar: events that are workouts (see `workoutLabel`) become workouts of the
+ * home. A calendar cannot say whose booking it is, so new ones start in the pool and
+ * `autoAssign` hands out those it is sure about. One event is one workout however many
+ * people link the same calendar: whichever link saw it first keeps it. Rows of this link
+ * are updated when the event changes and removed when it has vanished.
  */
-function syncSport(scope: HomeScope, memberId: string, found: Occurrence[], from: string, to: string): boolean {
-  const sports = scope
-    .all<{ id: string; name: string }>('SELECT id, name FROM sports WHERE home_id = :home_id AND member_id = :member', {
-      member: memberId,
-    })
-    .sort((a, b) => b.name.length - a.name.length); // "Hot yoga" before "Yoga"
-  const wanted = new Map<string, { sport: string; date: string; time: string | null }>();
+function syncSport(scope: HomeScope, linkId: string, found: Occurrence[], from: string, to: string): boolean {
+  const names = sportNames(scope);
+  const wanted = new Map<string, { title: string; label: string; date: string; time: string | null }>();
   for (const occurrence of found) {
-    const title = occurrence.title.toLowerCase();
-    const sport = sports.find((candidate) => title.includes(candidate.name.toLowerCase()));
-    if (sport) wanted.set(occurrence.uid, { sport: sport.id, date: occurrence.date, time: occurrence.time });
+    const label = workoutLabel(occurrence, names);
+    if (label) wanted.set(occurrence.uid, { title: occurrence.title, label, date: occurrence.date, time: occurrence.time });
   }
 
-  const existing = scope.all<{ id: string; uid: string; sport: string | null; date: string; time: string | null }>(
-    `SELECT id, external_uid AS uid, sport_id AS sport, date, time FROM workouts
-     WHERE home_id = :home_id AND member_id = :member AND source = 'calendar' AND date >= :from AND date <= :to`,
-    { member: memberId, from, to },
+  const existing = scope.all<{ id: string; uid: string; link: string | null; title: string | null; label: string; date: string; time: string | null }>(
+    `SELECT id, external_uid AS uid, link_id AS link, title, label, date, time FROM workouts
+     WHERE home_id = :home_id AND source = 'calendar' AND external_uid IS NOT NULL`,
   );
   let changed = false;
   for (const row of existing) {
     const next = wanted.get(row.uid);
     wanted.delete(row.uid);
+    // Another link's workout: the same event seen through someone else's link. Leave it.
+    if (row.link !== null && row.link !== linkId) continue;
     if (!next) {
-      scope.run('DELETE FROM workouts WHERE home_id = :home_id AND id = :id', { id: row.id });
-      changed = true;
-    } else if (next.sport !== row.sport || next.date !== row.date || next.time !== row.time) {
-      scope.run('UPDATE workouts SET sport_id = :sport, date = :date, time = :time WHERE home_id = :home_id AND id = :id', {
-        id: row.id,
-        ...next,
-      });
+      if (row.link === linkId && row.date >= from && row.date <= to) {
+        scope.run('DELETE FROM workouts WHERE home_id = :home_id AND id = :id', { id: row.id });
+        changed = true;
+      }
+    } else if (row.link !== linkId || next.title !== row.title || next.label !== row.label || next.date !== row.date || next.time !== row.time) {
+      scope.run(
+        'UPDATE workouts SET link_id = :link, title = :title, label = :label, date = :date, time = :time WHERE home_id = :home_id AND id = :id',
+        { id: row.id, link: linkId, ...next },
+      );
       changed = true;
     }
   }
   for (const [uid, next] of wanted) {
     scope.run(
-      `INSERT INTO workouts (id, home_id, member_id, sport_id, date, time, state, source, external_uid)
-       VALUES (:id, :home_id, :member, :sport, :date, :time, 'booked', 'calendar', :uid)`,
-      { id: randomUUID(), member: memberId, uid, ...next },
+      `INSERT INTO workouts (id, home_id, member_id, label, title, date, time, source, external_uid, link_id)
+       VALUES (:id, :home_id, NULL, :label, :title, :date, :time, 'calendar', :uid, :link)`,
+      { id: randomUUID(), uid, link: linkId, ...next },
     );
     changed = true;
   }
-  return changed;
+  return autoAssign(scope) || changed;
 }
 
 /** Us calendar: every event becomes an event together. */
@@ -206,7 +208,7 @@ export function createBridge(
       const [from, to] = [addDays(today, -PAST_DAYS), addDays(today, FUTURE_DAYS)];
       const found = parseIcs(text, { zone, from, to });
       const changed = db.transaction(() =>
-        link.kind === 'sport' ? syncSport(scope, link.member_id!, found, from, to) : syncUs(scope, found, from, to),
+        link.kind === 'sport' ? syncSport(scope, link.id, found, from, to) : syncUs(scope, found, from, to),
       )();
       mark('etag = :etag, last_modified = :modified, failures = 0, last_error = NULL', {
         etag: response.headers.get('etag'),
@@ -282,27 +284,55 @@ function linkStatus(scope: HomeScope, cipher: Cipher, origin: string, memberId: 
   };
 }
 
-/** Sets, replaces or (with null) removes a link. Removing it removes what it brought in from today on. */
+/**
+ * Sets, replaces or (with null) removes a link. Removing the Us link removes the events
+ * it brought in from today on. Removing a sport link hands its workouts to another sport
+ * link of the home if there is one (the same shared calendar is usually linked twice),
+ * which then keeps or drops them at its next reading; otherwise they go, from today on.
+ */
 function setLink(scope: HomeScope, cipher: Cipher, today: string, kind: 'sport' | 'us', memberId: string, url: string | null): void {
-  const member = kind === 'sport' ? memberId : null;
   const owner = kind === 'sport' ? "kind = 'sport' AND member_id = :member" : "kind = 'us'";
-  scope.run(`DELETE FROM calendar_links WHERE home_id = :home_id AND ${owner}`, kind === 'sport' ? { member } : {});
-  if (url === null) {
-    if (kind === 'sport') {
+  const old = scope.get<{ id: string }>(
+    `SELECT id FROM calendar_links WHERE home_id = :home_id AND ${owner}`,
+    kind === 'sport' ? { member: memberId } : {},
+  );
+  if (url !== null) {
+    const encrypted = cipher.encrypt(normalizeCalendarUrl(url));
+    if (old) {
+      // The same link with a new address: what it brought in is checked against the new calendar.
       scope.run(
-        "DELETE FROM workouts WHERE home_id = :home_id AND member_id = :member AND source = 'calendar' AND date >= :today",
-        { member, today },
+        `UPDATE calendar_links SET url_encrypted = :url, etag = NULL, last_modified = NULL, last_checked = NULL,
+                failures = 0, last_error = NULL WHERE home_id = :home_id AND id = :id`,
+        { id: old.id, url: encrypted },
       );
     } else {
-      scope.run("DELETE FROM events WHERE home_id = :home_id AND source = 'calendar' AND date >= :today", { today });
+      scope.run(
+        `INSERT INTO calendar_links (id, home_id, member_id, kind, url_encrypted)
+         VALUES (:id, :home_id, :member, :kind, :url)`,
+        { id: randomUUID(), member: kind === 'sport' ? memberId : null, kind, url: encrypted },
+      );
     }
     return;
   }
-  scope.run(
-    `INSERT INTO calendar_links (id, home_id, member_id, kind, url_encrypted)
-     VALUES (:id, :home_id, :member, :kind, :url)`,
-    { id: randomUUID(), member, kind, url: cipher.encrypt(normalizeCalendarUrl(url)) },
-  );
+  if (!old) return;
+  if (kind === 'us') {
+    scope.run("DELETE FROM events WHERE home_id = :home_id AND source = 'calendar' AND date >= :today", { today });
+  } else {
+    const heir = scope.get<{ id: string }>(
+      "SELECT id FROM calendar_links WHERE home_id = :home_id AND kind = 'sport' AND id <> :id ORDER BY rowid LIMIT 1",
+      { id: old.id },
+    );
+    if (heir) {
+      scope.run('UPDATE workouts SET link_id = :heir WHERE home_id = :home_id AND link_id = :id', { id: old.id, heir: heir.id });
+      scope.run(
+        'UPDATE calendar_links SET etag = NULL, last_modified = NULL, last_checked = NULL WHERE home_id = :home_id AND id = :heir',
+        { heir: heir.id },
+      );
+    } else {
+      scope.run('DELETE FROM workouts WHERE home_id = :home_id AND link_id = :id AND date >= :today', { id: old.id, today });
+    }
+  }
+  scope.run('DELETE FROM calendar_links WHERE home_id = :home_id AND id = :id', { id: old.id });
 }
 
 /** Our feed: events added in the app (not the ones we imported) plus shopping and cooking times. */

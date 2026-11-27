@@ -21,7 +21,7 @@ interface Entry {
  * (workouts, shopping, cooking), filled dots are events, a small red ring is a repeating
  * sport nobody has booked yet.
  */
-function dayEntries(data: CalendarData, day: string, myId: string, onBook: (sportId: string, day: string, time: string | null) => void): Entry[] {
+function dayEntries(data: CalendarData, day: string): Entry[] {
   const weekday = weekdayOf(day);
   const entries: Entry[] = [];
 
@@ -33,38 +33,32 @@ function dayEntries(data: CalendarData, day: string, myId: string, onBook: (spor
       node: (
         <>
           <span className="mark ring" />
-          <span>{workout.sport ?? 'Workout'}</span>
+          <span>{workout.sport}</span>
           {workout.time && <span className="at">{workout.time}</span>}
-          <span className="who">{workout.initial}</span>
+          {workout.initial && <span className="who">{workout.initial}</span>}
         </>
       ),
     });
   }
 
-  // A repeating sport with no booking (or workout) of that person and sport on its day.
+  // A repeating sport with no workout of that sport on its day, theirs or still in the pool.
   if (day >= data.today) {
     for (const repeat of data.recurring) {
       if (repeat.weekday !== weekday) continue;
-      const covered = data.workouts.some((w) => w.date === day && w.memberId === repeat.memberId && w.sportId === repeat.sportId);
-      if (covered) continue;
-      const mine = repeat.memberId === myId;
-      const content = (
-        <>
-          <span className="mark unbooked" />
-          <span>{repeat.sport}</span>
-          {repeat.time && <span className="at">{repeat.time}</span>}
-          <span className="who">{repeat.initial}</span>
-        </>
+      const covered = data.workouts.some(
+        (w) => w.date === day && (w.memberId === repeat.memberId || w.memberId === null) && w.sport.toLowerCase() === repeat.sport.toLowerCase(),
       );
+      if (covered) continue;
       entries.push({
         key: `${repeat.id}:${day}`,
         time: repeat.time,
-        node: mine ? (
-          <button className="entry-button" aria-label={`${repeat.sport} is not booked yet – tap to book it`} onClick={() => onBook(repeat.sportId, day, repeat.time)}>
-            {content}
-          </button>
-        ) : (
-          content
+        node: (
+          <>
+            <span className="mark unbooked" />
+            <span>{repeat.sport}</span>
+            {repeat.time && <span className="at">{repeat.time}</span>}
+            <span className="who">{repeat.initial}</span>
+          </>
         ),
       });
     }
@@ -125,7 +119,7 @@ function Targets({ data }: { data: CalendarData }) {
   );
 }
 
-function Week({ data, myId, onBook }: { data: CalendarData; myId: string; onBook: (sportId: string, day: string, time: string | null) => void }) {
+function Week({ data }: { data: CalendarData }) {
   return (
     <>
       <Targets data={data} />
@@ -141,7 +135,7 @@ function Week({ data, myId, onBook }: { data: CalendarData; myId: string; onBook
                 <span className="day-number">{dayOfMonth(day)}</span>
               </div>
               <div className="entries">
-                {dayEntries(data, day, myId, onBook).map((entry) => (
+                {dayEntries(data, day).map((entry) => (
                   <span key={entry.key} className="entry">
                     {entry.node}
                   </span>
@@ -149,7 +143,7 @@ function Week({ data, myId, onBook }: { data: CalendarData; myId: string; onBook
               </div>
               {/* Who worked out that day. */}
               <div className="done">
-                {[...new Set(done.map((workout) => workout.initial))].map((initial) => (
+                {[...new Set(done.flatMap((workout) => workout.initial ?? []))].map((initial) => (
                   <span key={initial} className="who">
                     {initial}
                   </span>
@@ -168,12 +162,10 @@ const SWIPE_PX = 50;
 
 function Month(props: {
   data: CalendarData;
-  myId: string;
-  onBook: (sportId: string, day: string, time: string | null) => void;
   /** +1: the next month, -1: the previous one. */
   onMove: (months: number) => void;
 }) {
-  const { data, myId, onBook } = props;
+  const { data } = props;
   // Today when this is the current month, otherwise its first day.
   const [selected, setSelected] = useState(data.today >= data.from && data.today <= data.to ? data.today : data.from);
   const start = useRef<{ x: number; y: number } | null>(null);
@@ -221,7 +213,7 @@ function Month(props: {
       </div>
       <div className="month-rule" />
       <div className="entries selected-day" aria-label={selected}>
-        {dayEntries(data, selected, myId, onBook).map((entry) => (
+        {dayEntries(data, selected).map((entry) => (
           <span key={entry.key} className="entry">
             {entry.node}
           </span>
@@ -326,8 +318,6 @@ export function Calendar({ me }: { me: Me }) {
     if (event.type !== 'home.state') void load();
   });
 
-  const book = (sportId: string, day: string, time: string | null) => void api.logWorkout(sportId, { date: day, time }).then(load, load);
-
   return (
     <main className="screen page calendar">
       <button className="back" aria-label="Back" onClick={() => navigate('/')}>
@@ -344,9 +334,9 @@ export function Calendar({ me }: { me: Me }) {
         ))}
       </div>
 
-      {view === 'W' && week && <Week data={week} myId={me.member.id} onBook={book} />}
+      {view === 'W' && week && <Week data={week} />}
       {view === 'M' && month && (
-        <Month key={month.from} data={month} myId={me.member.id} onBook={book} onMove={(months) => setOffset(offset + months)} />
+        <Month key={month.from} data={month} onMove={(months) => setOffset(offset + months)} />
       )}
       {view === 'L' && week && <Life me={me} today={week.today} />}
 

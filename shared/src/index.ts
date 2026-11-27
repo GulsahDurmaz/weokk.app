@@ -98,14 +98,25 @@ export interface Sport {
   name: string;
 }
 
-/** A workout: a day, optionally a time, and a sport. No duration. */
+/** A workout: a day, optionally a time, and what it was. No duration. */
 export interface Workout {
   id: string;
   date: string;
   time: string | null;
-  sport: string | null;
-  /** False while it is only booked (today or later). */
+  /** The sport name found in the calendar event's title, otherwise the title. */
+  sport: string;
+  /** False while it is only booked (a later day). */
   done: boolean;
+  /** Came from a calendar, so it can be given to someone else. */
+  fromCalendar: boolean;
+}
+
+/** A workout found in a calendar that nobody has been given yet. */
+export interface PoolWorkout {
+  id: string;
+  sport: string;
+  date: string;
+  time: string | null;
 }
 
 /** "Every week I do this sport on this day." weekday: 1 = Monday. */
@@ -136,13 +147,13 @@ export interface ExerciseSummary {
     workouts: Workout[];
   };
   others: { id: string; initial: string; target: number | null; thisWeek: number }[];
+  /** Workouts waiting to be given to someone, oldest first. The whole home sees them. */
+  pool: PoolWorkout[];
 }
 
 /** W: this week, M: this month, Y: this year. */
 export type StatsPeriod = 'W' | 'M' | 'Y';
 export interface SportStat {
-  /** Null for workouts whose sport was deleted since. */
-  sportId: string | null;
   name: string;
   count: number;
 }
@@ -182,12 +193,12 @@ export interface CalendarData {
   events: EventItem[];
   workouts: {
     id: string;
-    memberId: string;
-    initial: string;
+    /** Both null while the workout is in the pool. */
+    memberId: string | null;
+    initial: string | null;
     date: string;
     time: string | null;
-    sport: string | null;
-    sportId: string | null;
+    sport: string;
     done: boolean;
   }[];
   recurring: (RecurringSport & { memberId: string; initial: string })[];
@@ -256,8 +267,7 @@ export type LiveEvent =
         | 'meal.removed'
         | 'sport.created'
         | 'sport.deleted'
-        | 'workout.created'
-        | 'workout.deleted'
+        | 'workout.assigned'
         | 'recurring.created'
         | 'recurring.deleted'
         | 'event.created'

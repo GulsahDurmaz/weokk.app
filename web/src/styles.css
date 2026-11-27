@@ -930,6 +930,136 @@ select.value {
   bottom: calc(env(safe-area-inset-bottom) + 124px);
 }
 
+/* The pool: calendar workouts nobody has been given yet, piled at the top of the page.
+   The front ball carries the count and is swiped left or right, towards an initial. */
+.pool {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(var(--top) + 56px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  pointer-events: none;
+}
+
+.pool-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 44px;
+}
+
+.pool-side {
+  width: 24px;
+  line-height: 56px;
+  text-align: center;
+  font-size: 10px;
+  font-weight: 600;
+  opacity: 0.3;
+  transition: opacity 0.15s ease;
+}
+
+.pool-side.on {
+  opacity: 1;
+}
+
+.pool-pile {
+  position: relative;
+  width: 56px;
+  height: 116px;
+}
+
+/* Slot 0 is the front ball; the ones behind are smaller and peek out above it. */
+.pool-slot {
+  position: absolute;
+  left: calc(var(--i) * 5px);
+  bottom: calc(var(--i) * 20px);
+  width: calc(56px - var(--i) * 10px);
+  height: calc(56px - var(--i) * 10px);
+  z-index: calc(10 - var(--i));
+  transition:
+    left 0.25s ease,
+    bottom 0.25s ease,
+    width 0.25s ease,
+    height 0.25s ease;
+  animation: pool-fall 0.62s cubic-bezier(0.5, 0, 0.9, 0.6) both;
+  animation-delay: calc(var(--i) * 90ms);
+}
+
+@keyframes pool-fall {
+  0% {
+    transform: translateY(-320px);
+  }
+  58% {
+    transform: translateY(0);
+    animation-timing-function: ease-out;
+  }
+  76% {
+    transform: translateY(-12px);
+    animation-timing-function: ease-in;
+  }
+  100% {
+    transform: translateY(0);
+  }
+}
+
+.pool-ball {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--ink);
+  color: var(--cream);
+  font-size: 22px;
+  font-weight: 300;
+  font-variant-numeric: tabular-nums;
+}
+
+button.pool-ball {
+  pointer-events: auto;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: grab;
+  transition: transform 0.18s ease;
+}
+
+button.pool-ball.held {
+  transition: none;
+}
+
+/* Further back is paler. */
+.pool-ball.behind {
+  background: color-mix(in srgb, var(--ink) 34%, var(--cream));
+}
+
+.pool-slot:nth-child(3) .pool-ball.behind {
+  background: color-mix(in srgb, var(--ink) 22%, var(--cream));
+}
+
+.pool-slot:nth-child(4) .pool-ball.behind {
+  background: color-mix(in srgb, var(--ink) 12%, var(--cream));
+}
+
+.pool-caption {
+  margin-top: 12px;
+  max-width: 260px;
+  font-size: 11px;
+  line-height: 15px;
+  text-align: center;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pool-slot {
+    animation: none;
+  }
+}
+
 .sport-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));

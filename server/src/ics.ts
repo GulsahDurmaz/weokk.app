@@ -10,6 +10,8 @@ export interface Occurrence {
   title: string;
   date: string; // YYYY-MM-DD
   time: string | null; // HH:MM, null for all-day events
+  /** The app that created the event (X-APPLE-CREATOR-IDENTITY, a bundle id), if it says so. */
+  creator: string | null;
 }
 
 /**
@@ -57,17 +59,16 @@ export function parseIcs(text: string, options: { zone: string; from: string; to
 
   const { zone, from, to } = options;
   const found: Occurrence[] = [];
-  const keep = (uid: string, title: string, start: ICAL.Time): 'before' | 'kept' | 'after' => {
+  const keep = (uid: string, item: ICAL.Event, start: ICAL.Time): void => {
     const when = inZone(start, zone);
-    if (when.date > to) return 'after';
-    if (when.date < from) return 'before';
-    found.push({ uid, title: title || 'Untitled', ...when });
-    return 'kept';
+    if (when.date > to || when.date < from) return;
+    const creator = item.component.getFirstPropertyValue('x-apple-creator-identity');
+    found.push({ uid, title: item.summary || 'Untitled', ...when, creator: typeof creator === 'string' && creator ? creator : null });
   };
 
   for (const event of events.values()) {
     if (!event.isRecurring()) {
-      keep(event.uid, event.summary, event.startDate);
+      keep(event.uid, event, event.startDate);
       continue;
     }
     const iterator = event.iterator();
@@ -80,7 +81,7 @@ export function parseIcs(text: string, options: { zone: string; from: string; to
       if (scheduled > to) break;
       if (scheduled < from) continue;
       const details = event.getOccurrenceDetails(next);
-      keep(`${event.uid}:${details.recurrenceId.toString()}`, details.item.summary, details.startDate);
+      keep(`${event.uid}:${details.recurrenceId.toString()}`, details.item, details.startDate);
     }
   }
   return found.sort((a, b) => a.date.localeCompare(b.date) || (a.time ?? '').localeCompare(b.time ?? ''));

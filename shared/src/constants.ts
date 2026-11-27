@@ -32,6 +32,17 @@ export const SHOPPING_WARN_MINUTES = 120;
 export const JUMP_BASE_LIFT = 34;
 export const JUMP_LIFT_PER_EXTRA = 28;
 
+/**
+ * Calendar events created by these sports booking apps are workouts whatever their title
+ * says. The value is what the app writes into X-APPLE-CREATOR-IDENTITY (its bundle id).
+ * Add Beat81's id here once we have seen it in a calendar.
+ */
+export const SPORT_BOOKING_APPS: readonly string[] = [
+  'com.urbansportclub.UrbanSportsClub',
+  'com.gympass.gympass',
+  'com.classpass.classpass',
+];
+
 // Events
 /** Nothing together within this many days is "needs attention"; closer events are bigger. */
 export const EVENTS_HORIZON_DAYS = 14;

@@ -47,9 +47,14 @@ export interface HomeInput {
   /**
    * One entry per person, for the tracked week (it switches to the coming week on Sunday
    * 00:00). daysLeft: days of that week still available for a workout, today included
-   * (7 while the week has not started yet).
+   * (7 while the week has not started yet). pool: workouts of that week that nobody has
+   * been given yet; they count for the home, not for a person.
    */
-  exercise: { daysLeft: number; members: { target: number; done: number; booked: number }[] } | null;
+  exercise: {
+    daysLeft: number;
+    members: { target: number; done: number; booked: number }[];
+    pool?: { done: number; booked: number };
+  } | null;
   /** Days until the next thing planned together, null if nothing is planned. */
   events: { daysToNextTogether: number | null } | null;
 }
@@ -93,12 +98,14 @@ function exercise(input: HomeInput): Circle {
   if (!data) return empty('exercise');
   const target = data.members.reduce((sum, member) => sum + member.target, 0);
   if (target <= 0) return settle('exercise', 0, false);
-  const planned = data.members.reduce((sum, member) => sum + member.done + member.booked, 0);
+  const planned =
+    data.members.reduce((sum, member) => sum + member.done + member.booked, 0) + (data.pool ? data.pool.done + data.pool.booked : 0);
 
   if (data.members.every((member) => member.done >= member.target)) {
     const extra = data.members.reduce((sum, member) => sum + (member.done - member.target), 0);
     return { section: 'exercise', size: 1, state: 'jumping', lift: JUMP_BASE_LIFT + JUMP_LIFT_PER_EXTRA * extra };
   }
+  // Jumping needs everyone to reach their own target, so the pool cannot cause it.
   // Red when nothing at all is planned or done for the week, or when the target can no
   // longer be reached at one workout a day: fewer days left than workouts still unplanned.
   // Otherwise the circle is black and grows with what is done and booked.

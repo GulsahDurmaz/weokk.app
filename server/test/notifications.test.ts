@@ -8,7 +8,7 @@ import type { Updates } from '@weok/shared';
 import { buildApp } from '../src/app.ts';
 import type { Db } from '../src/db.ts';
 import { addEvent } from '../src/events.ts';
-import { addSport, logWorkout } from '../src/exercise.ts';
+import { addSport } from '../src/exercise.ts';
 import { addItem, listItems, setItemState } from '../src/items.ts';
 import { BACKUPS_KEPT, createJobs, lastOccurrence } from '../src/jobs.ts';
 import { createBridge } from '../src/links.ts';
@@ -16,7 +16,7 @@ import { createPusher, encryptPayload, vapidAuthorization, vapidKeys } from '../
 import type { PushMessage } from '../src/push.ts';
 import { homeScope } from '../src/scope.ts';
 import { createCipher, newVapidKey } from '../src/secrets.ts';
-import { as, freshDb, join, newHome, ORIGIN } from './helpers.ts';
+import { as, freshDb, join, newHome, ORIGIN, workout } from './helpers.ts';
 
 /** A browser's side of a push subscription. */
 function browser() {
@@ -163,10 +163,9 @@ test('updates and nudges: the others\' activity is unread until seen; only a nud
   state.sent.length = 0;
 
   // E does things; ordinary additions never push.
-  const sport = (await call(e.memberId, 'POST', '/api/sports', { name: 'Beat81' })).json<{ id: string }>().id;
+  await call(e.memberId, 'POST', '/api/sports', { name: 'Beat81' });
   await call(e.memberId, 'POST', '/api/items', { name: 'Tomatoes', kind: 'oneoff' });
   const tomorrow = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
-  await call(e.memberId, 'POST', '/api/workouts', { sportId: sport, date: tomorrow, time: '07:00' });
   await call(e.memberId, 'POST', '/api/events', { title: 'Housewarming', date: tomorrow });
   for (const name of ['Chili', 'Curry', 'Soup']) {
     const food = (await call(e.memberId, 'POST', '/api/foods', { name })).json<{ id: string }>().id;
@@ -175,11 +174,10 @@ test('updates and nudges: the others\' activity is unread until seen; only a nud
   assert.equal(state.sent.length, 0);
 
   const mine = await updates(g.memberId);
-  assert.deepEqual([mine.unread, mine.from], [4, 'E']);
+  assert.deepEqual([mine.unread, mine.from], [3, 'E']);
   const texts = mine.items.map((item) => [item.section, item.text.replace(/ · \w{3}/, ' · day')]);
   assert.deepEqual(texts.sort(), [
     ['events', 'Added Housewarming'],
-    ['exercise', 'Booked Beat81 · day 07:00'],
     ['meals', mine.items.find((item) => item.section === 'meals')!.text], // "this" or "next" week, by the day
     ['shopping', 'Added Tomatoes'],
   ].sort());
@@ -189,7 +187,7 @@ test('updates and nudges: the others\' activity is unread until seen; only a nud
 
   // Opening the card marks everything as seen.
   assert.equal((await call(g.memberId, 'POST', '/api/updates/seen')).statusCode, 200);
-  assert.deepEqual([(await updates(g.memberId)).unread, (await updates(g.memberId)).from, (await updates(g.memberId)).items.length], [0, null, 4]);
+  assert.deepEqual([(await updates(g.memberId)).unread, (await updates(g.memberId)).from, (await updates(g.memberId)).items.length], [0, null, 3]);
 
   // A nudge reaches the partner as a push and as an unread update.
   assert.equal((await call(e.memberId, 'POST', '/api/nudges', { kind: 'going_shopping' })).statusCode, 200);
@@ -249,10 +247,10 @@ test('the latest occurrence of a daily or weekly time', () => {
 
 test('planning reminder: Sunday at the reminder time, only to those who still have planning to do', async () => {
   const { db, g, e, scope, sent, jobs } = jobSetup();
-  const swim = addSport(scope, e.memberId, 'Swim');
+  addSport(scope, e.memberId, 'Swim');
   // E has next week planned; G has not.
-  logWorkout(scope, e.memberId, swim, new Date('2026-12-06T10:00:00Z'), { date: '2026-12-08' });
-  logWorkout(scope, e.memberId, swim, new Date('2026-12-06T10:00:00Z'), { date: '2026-12-10' });
+  workout(db, g.homeId, e.memberId, 'Swim', '2026-12-08');
+  workout(db, g.homeId, e.memberId, 'Swim', '2026-12-10');
 
   await jobs.tick(new Date('2026-12-06T16:59:00Z')); // Sunday 17:59 in Berlin: not yet
   assert.equal(sent.length, 0);

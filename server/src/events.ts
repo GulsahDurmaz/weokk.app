@@ -5,7 +5,7 @@ import { EVENTS_HORIZON_DAYS } from '@weok/shared';
 import type { CalendarData, EventItem, EventList, HomeInput } from '@weok/shared';
 import type { Db } from './db.ts';
 import { HttpError } from './errors.ts';
-import { BOOKED, DONE, timeZone, trackedWeek, weekProgress } from './exercise.ts';
+import { DONE, timeZone, trackedWeek, weekProgress } from './exercise.ts';
 import type { Publish } from './live.ts';
 import { listMeals } from './meals.ts';
 import { homeScope } from './scope.ts';
@@ -138,9 +138,9 @@ export function calendar(scope: HomeScope, range: { from?: string; to?: string }
     events: eventsBetween(scope, from, to),
     workouts: scope
       .all<Omit<CalendarData['workouts'][number], 'done'> & { done: number }>(
-        `SELECT w.id, w.member_id AS memberId, m.initial, w.date, w.time, s.name AS sport, s.id AS sportId, ${DONE} AS done
-         FROM workouts w JOIN members m ON m.id = w.member_id LEFT JOIN sports s ON s.id = w.sport_id
-         WHERE w.home_id = :home_id AND w.date >= :from AND w.date <= :to AND (${DONE} OR ${BOOKED})
+        `SELECT w.id, w.member_id AS memberId, m.initial, w.date, w.time, w.label AS sport, ${DONE} AS done
+         FROM workouts w LEFT JOIN members m ON m.id = w.member_id
+         WHERE w.home_id = :home_id AND w.date >= :from AND w.date <= :to
          ORDER BY w.date, w.time IS NULL, w.time, w.rowid`,
         { today, from, to },
       )

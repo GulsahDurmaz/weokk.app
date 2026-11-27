@@ -96,6 +96,25 @@ test('exercise: red when fewer days are left than workouts still needed', () => 
   assert.equal(sport(1, [4, 2, 2], [4, 0, 4]).state, 'pressing');
 });
 
+test('exercise: workouts in the pool count for the home, but cannot make it jump', () => {
+  const withPool = (pool: { done: number; booked: number }, ...members: [number, number, number][]) =>
+    homeState({
+      now: { weekday: 4, minutes: 600 },
+      meals: null,
+      shopping: null,
+      exercise: { daysLeft: 4, pool, members: members.map(([target, done, booked]) => ({ target, done, booked })) },
+      events: null,
+    })[2]!;
+  // Nothing is anybody's yet, but two are in the pool: black, half full.
+  const waiting = withPool({ done: 1, booked: 1 }, [2, 0, 0], [2, 0, 0]);
+  assert.deepEqual([waiting.state, waiting.size], ['normal', 0.5]);
+  // Five missing with four days left is red; a pool booking makes it four.
+  assert.equal(withPool({ done: 0, booked: 0 }, [4, 2, 0], [4, 0, 1]).state, 'sinking');
+  assert.equal(withPool({ done: 0, booked: 1 }, [4, 2, 0], [4, 0, 1]).state, 'normal');
+  // E is one short: the pool fills the home's circle, but nobody jumps for E.
+  assert.equal(withPool({ done: 1, booked: 0 }, [4, 4, 0], [4, 3, 0]).state, 'pressing');
+});
+
 test('exercise: jumps only when everyone reached their target; lift = 34 + 28 × extra', () => {
   const lift = (a: number, b: number) => sport(3, [4, a, 0], [3, b, 0]);
   assert.equal(lift(4, 2).state, 'pressing'); // 6 of 7, one of them is not there yet

@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
-import { SUNDAY } from '@weok/shared';
-import type { ExerciseSummary, HomeInput, RecurringSport, Sport, SportStat, StatsPeriod, Workout } from '@weok/shared';
+import { SPORT_BOOKING_APPS, SUNDAY } from '@weok/shared';
+import type { ExerciseSummary, HomeInput, PoolWorkout, RecurringSport, Sport, SportStat, StatsPeriod, Workout } from '@weok/shared';
 import type { Db } from './db.ts';
 import { HttpError } from './errors.ts';
 import type { Publish } from './live.ts';
@@ -10,21 +10,16 @@ import { homeScope } from './scope.ts';
 import type { HomeScope } from './scope.ts';
 import type { Session } from './sessions.ts';
 import { addDays, localDate, weekStartDate, zonedTime } from './time.ts';
-import { recordActivity } from './updates.ts';
 
 export const timeZone = (scope: HomeScope) =>
   scope.get<{ timezone: string }>('SELECT timezone FROM homes WHERE id = :home_id')?.timezone ?? 'UTC';
 
 /**
- * A workout counts as done once it was logged as done, or once the day it was booked for
- * has passed. Booked means: still ahead, today included. Both need `:today`.
+ * A workout is done on its day: today or earlier. Booked means a later day. Both need
+ * `:today`. Workouts come from calendars, so there is nothing else to tell them apart by.
  */
-export const DONE = "(w.state = 'done' OR w.date < :today)";
-export const BOOKED = "(w.state = 'booked' AND w.date >= :today)";
-
-/** How far a workout may be logged back or booked ahead, in days. */
-const LOG_BACK_DAYS = 7;
-const BOOK_AHEAD_DAYS = 60;
+export const DONE = '(w.date <= :today)';
+export const BOOKED = '(w.date > :today)';
 
 /**
  * The week the home screen's exercise circle and the calendar's target dots are about,
@@ -39,7 +34,7 @@ export function trackedWeek(zone: string, date = new Date()): { weekStart: strin
 
 /**
  * What the exercise page shows to one person: their own sports, repeating sports and
- * this week's workouts, and of everyone else in the home only the counts.
+ * this week's workouts, of everyone else in the home only the counts, and the pool.
  */
 export function exerciseSummary(scope: HomeScope, memberId: string, now = new Date()): ExerciseSummary {
   const zone = timeZone(scope);
@@ -73,18 +68,22 @@ export function exerciseSummary(scope: HomeScope, memberId: string, now = new Da
         { member: memberId },
       ),
       workouts: scope
-        .all<Omit<Workout, 'done'> & { done: number }>(
-          `SELECT w.id, w.date, w.time, s.name AS sport, ${DONE} AS done
-           FROM workouts w LEFT JOIN sports s ON s.id = w.sport_id
+        .all<Omit<Workout, 'done' | 'fromCalendar'> & { done: number; fromCalendar: number }>(
+          `SELECT w.id, w.date, w.time, w.label AS sport, ${DONE} AS done, w.source = 'calendar' AS fromCalendar
+           FROM workouts w
            WHERE w.home_id = :home_id AND w.member_id = :member AND w.date >= :start AND w.date < :end
            ORDER BY w.date, w.time, w.rowid`,
           { member: memberId, today, start: range.start, end: range.end },
         )
-        .map((workout): Workout => ({ ...workout, done: workout.done === 1 })),
+        .map((workout): Workout => ({ ...workout, done: workout.done === 1, fromCalendar: workout.fromCalendar === 1 })),
     },
     others: members
       .filter((member) => member.id !== memberId)
       .map(({ id, initial, target, thisWeek: count }) => ({ id, initial, target, thisWeek: count })),
+    pool: scope.all<PoolWorkout>(
+      `SELECT id, label AS sport, date, time FROM workouts
+       WHERE home_id = :home_id AND member_id IS NULL ORDER BY date, time IS NULL, time, rowid`,
+    ),
   };
 }
 
@@ -94,6 +93,14 @@ function ownSport(scope: HomeScope, memberId: string, sportId: string): void {
     id: sportId,
   });
   if (!sport) throw new HttpError(404, 'No such sport');
+}
+
+/**
+ * Which calendar events are workouts depends on the home's sport names, so after a change
+ * every sport calendar is read again in full (no conditional request) at its next turn.
+ */
+function rereadSportCalendars(scope: HomeScope): void {
+  scope.run("UPDATE calendar_links SET etag = NULL, last_modified = NULL WHERE home_id = :home_id AND kind = 'sport'");
 }
 
 /** A person's own sport. The same name twice returns the existing one. */
@@ -109,54 +116,120 @@ export function addSport(scope: HomeScope, memberId: string, name: string): stri
     member: memberId,
     name,
   });
+  rereadSportCalendars(scope);
   return id;
 }
 
-/** Only its owner can delete a sport. Workouts already logged with it are kept. */
+/** Only its owner can delete a sport. Workouts already found with its name are kept. */
 export function deleteSport(scope: HomeScope, memberId: string, id: string): boolean {
-  return (
+  const deleted =
     scope.run('DELETE FROM sports WHERE home_id = :home_id AND member_id = :member AND id = :id', {
       member: memberId,
       id,
-    }).changes === 1
-  );
+    }).changes === 1;
+  if (deleted) rereadSportCalendars(scope);
+  return deleted;
+}
+
+/** Every sport name anyone in the home has, longest first ("Hot yoga" before "Yoga"). */
+export function sportNames(scope: HomeScope): string[] {
+  return scope
+    .all<{ name: string }>('SELECT DISTINCT name FROM sports WHERE home_id = :home_id')
+    .map((sport) => sport.name)
+    .sort((a, b) => b.length - a.length);
 }
 
 /**
- * Logs a workout with one of the person's own sports. No duration. Without a date it is
- * done today; a future date books it (optionally with a time); a recent past date logs
- * it after the fact.
+ * Decides whether a calendar event is a workout, and what its ball is called. It is one
+ * when a sports booking app created it, or when its title contains one of the home's
+ * sport names. The label is the sport name found in the title, otherwise the title.
  */
-export function logWorkout(
-  scope: HomeScope,
-  memberId: string,
-  sportId: string,
-  now = new Date(),
-  when: { date?: string; time?: string | null } = {},
-): string {
-  ownSport(scope, memberId, sportId);
-  const today = localDate(timeZone(scope), now);
-  const date = when.date ?? today;
-  if (date < addDays(today, -LOG_BACK_DAYS) || date > addDays(today, BOOK_AHEAD_DAYS)) {
-    throw new HttpError(400, 'That day is too far away');
-  }
-  const id = randomUUID();
-  scope.run(
-    `INSERT INTO workouts (id, home_id, member_id, sport_id, date, time, state, source)
-     VALUES (:id, :home_id, :member, :sport, :date, :time, :state, 'manual')`,
-    { id, member: memberId, sport: sportId, date, time: when.time ?? null, state: date > today ? 'booked' : 'done' },
-  );
-  return id;
+export function workoutLabel(event: { title: string; creator: string | null }, names: string[]): string | null {
+  const title = event.title.toLowerCase();
+  const sport = names.find((name) => title.includes(name.toLowerCase()));
+  if (sport) return sport;
+  return event.creator !== null && SPORT_BOOKING_APPS.includes(event.creator) ? event.title : null;
 }
 
-/** Only the person whose workout it is can remove it. */
-export function deleteWorkout(scope: HomeScope, memberId: string, id: string): boolean {
-  return (
-    scope.run('DELETE FROM workouts WHERE home_id = :home_id AND member_id = :member AND id = :id', {
-      member: memberId,
-      id,
-    }).changes === 1
+/**
+ * Gives pool workouts to a person where that is certain, and leaves the rest in the pool:
+ *  - the home has said before whose this exact title is (`workout_titles`);
+ *  - events with the same title at the same time, exactly one per person: one each.
+ * Returns whether anything changed.
+ */
+export function autoAssign(scope: HomeScope): boolean {
+  const rows = scope.all<{ id: string; member: string | null; title: string; date: string; time: string | null }>(
+    `SELECT id, member_id AS member, lower(title) AS title, date, time FROM workouts
+     WHERE home_id = :home_id AND title IS NOT NULL
+       AND date >= (SELECT min(date) FROM workouts WHERE home_id = :home_id AND member_id IS NULL)
+     ORDER BY date, time, rowid`,
   );
+  if (rows.length === 0) return false;
+  const members = scope
+    .all<{ id: string }>('SELECT id FROM members WHERE home_id = :home_id ORDER BY rowid')
+    .map((member) => member.id);
+  const learned = new Map(
+    scope
+      .all<{ title: string; member: string }>('SELECT title, member_id AS member FROM workout_titles WHERE home_id = :home_id')
+      .map((entry) => [entry.title, entry.member]),
+  );
+  const groups = new Map<string, typeof rows>();
+  for (const row of rows) {
+    const key = JSON.stringify([row.title, row.date, row.time]);
+    groups.set(key, [...(groups.get(key) ?? []), row]);
+  }
+
+  let changed = false;
+  const give = (id: string, member: string) => {
+    scope.run('UPDATE workouts SET member_id = :member WHERE home_id = :home_id AND id = :id', { id, member });
+    changed = true;
+  };
+  for (const group of groups.values()) {
+    const open = group.filter((row) => row.member === null);
+    if (open.length === 0) continue;
+    if (group.length === 1) {
+      const member = learned.get(open[0]!.title);
+      if (member) give(open[0]!.id, member);
+      continue;
+    }
+    // The same class booked for several people: one each, but only if it works out exactly.
+    const taken = group.flatMap((row) => row.member ?? []);
+    if (group.length !== members.length || new Set(taken).size !== taken.length) continue;
+    const free = members.filter((member) => !taken.includes(member));
+    open.forEach((row, index) => give(row.id, free[index]!));
+  }
+  return changed;
+}
+
+/**
+ * Gives a calendar workout to a person (out of the pool, or away from someone else), or
+ * with null puts it back into the pool. Anyone in the home may do this: the calendar is
+ * shared. The home learns from it: other and future events with exactly this title go to
+ * the same person. Returns false if there is no such workout.
+ */
+export function assignWorkout(scope: HomeScope, id: string, memberId: string | null): boolean {
+  const workout = scope.get<{ title: string | null }>(
+    "SELECT title FROM workouts WHERE home_id = :home_id AND id = :id AND source = 'calendar'",
+    { id },
+  );
+  if (!workout) return false;
+  if (memberId !== null && !scope.get('SELECT 1 FROM members WHERE home_id = :home_id AND id = :member', { member: memberId })) {
+    throw new HttpError(404, 'No such person');
+  }
+  scope.run('UPDATE workouts SET member_id = :member WHERE home_id = :home_id AND id = :id', { id, member: memberId });
+  if (workout.title === null) return true;
+  const title = workout.title.toLowerCase();
+  if (memberId === null) {
+    scope.run('DELETE FROM workout_titles WHERE home_id = :home_id AND title = :title', { title });
+  } else {
+    scope.run(
+      `INSERT INTO workout_titles (home_id, title, member_id) VALUES (:home_id, :title, :member)
+       ON CONFLICT (home_id, title) DO UPDATE SET member_id = excluded.member_id`,
+      { title, member: memberId },
+    );
+    autoAssign(scope);
+  }
+  return true;
 }
 
 /** "Every week I do this sport on this day": an expectation the calendar checks bookings against. */
@@ -185,18 +258,19 @@ export function deleteRecurring(scope: HomeScope, memberId: string, id: string):
 }
 
 /**
- * A person's own workouts by sport: this week, this month or this year. This breakdown
- * is private; it is never computed for anyone but the person asking.
+ * A person's own done workouts by sport: this week, this month or this year. Bookings
+ * for later days and pool workouts are not in it. This breakdown is private; it is never
+ * computed for anyone but the person asking.
  */
 export function sportStats(scope: HomeScope, memberId: string, period: StatsPeriod, now = new Date()): SportStat[] {
   const zone = timeZone(scope);
   const today = localDate(zone, now);
   const from = { W: weekStartDate(zone, now), M: `${today.slice(0, 7)}-01`, Y: `${today.slice(0, 4)}-01-01` }[period];
   return scope.all<SportStat>(
-    `SELECT s.id AS sportId, coalesce(s.name, 'Other') AS name, count(*) AS count
-     FROM workouts w LEFT JOIN sports s ON s.id = w.sport_id
-     WHERE w.home_id = :home_id AND w.member_id = :member AND ${DONE} AND w.date >= :from AND w.date <= :today
-     GROUP BY s.id
+    `SELECT min(w.label) AS name, count(*) AS count
+     FROM workouts w
+     WHERE w.home_id = :home_id AND w.member_id = :member AND ${DONE} AND w.date >= :from
+     GROUP BY lower(w.label)
      ORDER BY count DESC, name`,
     { member: memberId, from, today },
   );
@@ -215,6 +289,15 @@ export function weekProgress(scope: HomeScope, weekStart: string, today: string)
   );
 }
 
+/** The pool's workouts in a week: they count for the home's circle, not for a person. */
+export function poolProgress(scope: HomeScope, weekStart: string, today: string): { done: number; booked: number } {
+  return scope.get<{ done: number; booked: number }>(
+    `SELECT coalesce(sum(${DONE}), 0) AS done, coalesce(sum(${BOOKED}), 0) AS booked FROM workouts w
+     WHERE w.home_id = :home_id AND w.member_id IS NULL AND w.date >= :start AND w.date < :end`,
+    { today, start: weekStart, end: addDays(weekStart, 7) },
+  )!;
+}
+
 /** The exercise part of the home screen input; null while nobody has a sport or a workout. */
 export function exerciseInput(scope: HomeScope, date = new Date()): HomeInput['exercise'] {
   const any = scope.get<{ n: number }>(
@@ -224,16 +307,12 @@ export function exerciseInput(scope: HomeScope, date = new Date()): HomeInput['e
   if (!any || any.n === 0) return null;
   const zone = timeZone(scope);
   const { weekStart, daysLeft } = trackedWeek(zone, date);
-  const members = weekProgress(scope, weekStart, localDate(zone, date)).map(({ target, done, booked }) => ({
-    target,
-    done,
-    booked,
-  }));
-  return { daysLeft, members };
+  const today = localDate(zone, date);
+  const members = weekProgress(scope, weekStart, today).map(({ target, done, booked }) => ({ target, done, booked }));
+  return { daysLeft, members, pool: poolProgress(scope, weekStart, today) };
 }
 
 const idSchema = z.object({ id: z.string().min(1).max(64) });
-const dateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const timeSchema = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
 
 export function registerExerciseRoutes(
@@ -274,25 +353,14 @@ export function registerExerciseRoutes(
     return { ok: true };
   });
 
-  app.post('/api/workouts', (req) => {
-    const { session, scope } = context(req);
-    const { sportId, date, time } = z
-      .object({ sportId: z.string().min(1).max(64), date: dateSchema.optional(), time: timeSchema.nullish() })
-      .parse(req.body);
-    const id = logWorkout(scope, session.memberId, sportId, new Date(), { date, time });
-    const sport = scope.get<{ name: string }>('SELECT name FROM sports WHERE home_id = :home_id AND id = :sportId', { sportId })?.name ?? 'a workout';
-    const booked = date !== undefined && date > localDate(timeZone(scope));
-    const day = date ? ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][new Date(`${date}T00:00:00Z`).getUTCDay()] : '';
-    recordActivity(scope, session.memberId, 'exercise', booked ? `Booked ${sport} · ${day}${time ? ` ${time}` : ''}` : `Did ${sport}`);
-    publish(session.homeId, 'workout.created', id, { memberId: session.memberId });
-    return { id };
-  });
-
-  app.delete('/api/workouts/:id', (req) => {
+  // Workouts are never created or removed here: they come from the calendars. The one
+  // thing people decide is whose a workout is.
+  app.post('/api/workouts/:id/assign', (req) => {
     const { session, scope } = context(req);
     const { id } = idSchema.parse(req.params);
-    if (!deleteWorkout(scope, session.memberId, id)) throw new HttpError(404, 'No such workout');
-    publish(session.homeId, 'workout.deleted', id, { memberId: session.memberId });
+    const { memberId } = z.object({ memberId: z.string().min(1).max(64).nullable() }).parse(req.body);
+    if (!db.transaction(() => assignWorkout(scope, id, memberId))()) throw new HttpError(404, 'No such workout');
+    publish(session.homeId, 'workout.assigned', id, { memberId });
     return { ok: true };
   });
 

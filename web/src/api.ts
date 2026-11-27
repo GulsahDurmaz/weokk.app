@@ -129,9 +129,8 @@ export const api = {
 
   deleteSport: (id: string) => request('DELETE', `/api/sports/${id}`),
 
-  /** Logs a workout: done today, or booked when `date` is a future day. */
-  logWorkout: (sportId: string, when: { date?: string; time?: string | null } = {}) =>
-    request<{ id: string }>('POST', '/api/workouts', { sportId, ...when }),
+  /** Says whose a calendar workout is; null puts it back into the pool. */
+  assignWorkout: (id: string, memberId: string | null) => request('POST', `/api/workouts/${id}/assign`, { memberId }),
 
   addRecurring: (sportId: string, weekday: number, time: string | null) =>
     request<{ id: string }>('POST', '/api/recurring', { sportId, weekday, time }),
@@ -183,7 +182,6 @@ export const api = {
   calendar: (range?: { from: string; to: string }) =>
     request<CalendarData>('GET', range ? `/api/calendar?from=${range.from}&to=${range.to}` : '/api/calendar'),
 
-  deleteWorkout: (id: string) => request('DELETE', `/api/workouts/${id}`),
 
   /** An invite into the caller's own home. */
   createInvite: () => request<{ url: string; expiresAt: string }>('POST', '/api/invites'),

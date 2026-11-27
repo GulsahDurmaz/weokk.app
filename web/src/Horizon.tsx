@@ -4,7 +4,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { SectionId } from '@weok/shared';
 import { SECTION_ICON } from './icons.tsx';
-import { layout, POSE_KEYS } from './scene.ts';
+import { bounceDuration, layout, POSE_KEYS } from './scene.ts';
 import type { Ball, Pose } from './scene.ts';
 import { useLongPress } from './useLongPress.ts';
 
@@ -53,18 +53,21 @@ function useViewport() {
 /**
  * Eases every ball towards its target pose, frame by frame. Re-renders only while
  * something is moving or bouncing. A new set of balls starts at its targets (no intro).
+ * A ball with lift bounces once: when it appears, or when it starts to have lift.
  */
 function usePoses(specs: BallSpec[], calm: boolean) {
   const goal = useRef({ keys: '', poses: [] as Pose[] });
   goal.current = { keys: specs.map((spec) => spec.key).join('|'), poses: specs.map((spec) => spec.pose) };
   const still = useRef(calm);
   still.current = calm;
-  const [frame, setFrame] = useState<{ keys: string; poses: Pose[]; time: number } | null>(null);
+  const [frame, setFrame] = useState<{ keys: string; poses: Pose[]; since: number[] } | null>(null);
 
   useEffect(() => {
     let raf = 0;
     let last = performance.now();
     let current: { keys: string; poses: Pose[] } | null = null;
+    /** Per ball: when its bounce began; null without lift, -Infinity once it has come to rest. */
+    let bounces: (number | null)[] = [];
     const tick = (time: number) => {
       const { keys, poses: targets } = goal.current;
       const k = 1 - Math.pow(1 - EASE, Math.min(100, time - last) / (1000 / 60));
@@ -80,9 +83,14 @@ function usePoses(specs: BallSpec[], calm: boolean) {
         }
         return pose;
       });
+      const fresh = current === null || current.keys !== keys;
       current = { keys, poses };
-      const bouncing = !still.current && poses.some((pose) => pose.lift > 0.5);
-      if (moved || bouncing) setFrame({ keys, poses, time });
+      bounces = targets.map((target, index) => (target.lift > 0.5 ? (fresh ? time : (bounces[index] ?? time)) : null));
+      const since = bounces.map((began) => (began === null ? Infinity : time - began));
+      const bouncing = !still.current && since.some((elapsed) => elapsed < Infinity);
+      if (moved || bouncing) setFrame({ keys, poses, since });
+      // The frame just drawn was the resting one: this ball is finished.
+      bounces = bounces.map((began, index) => (began !== null && time - began >= bounceDuration(targets[index]!.lift) ? -Infinity : began));
       last = time;
       raf = requestAnimationFrame(tick);
     };
@@ -197,7 +205,7 @@ export function Horizon({ balls: specs, lineAt, gap }: { balls: BallSpec[]; line
   const frame = usePoses(specs, calm);
   const lineY = Math.round(height * lineAt);
   if (!frame) return null;
-  const { balls, line } = layout(frame.poses, frame.time, width, lineY, calm, gap);
+  const { balls, line } = layout(frame.poses, frame.since, width, lineY, calm, gap);
 
   return (
     <svg className="horizon" width={width} height={height} viewBox={`0 0 ${width} ${height}`}>

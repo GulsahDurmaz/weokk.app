@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 import { registerFromInvite } from '../src/accounts.ts';
 import { openDb } from '../src/db.ts';
@@ -37,6 +38,24 @@ export function newHome(db: Db, initial: string) {
 export function join(db: Db, home: { homeId: string; memberId: string }, initial: string) {
   const { token } = createInvite(db, { kind: 'join_home', homeId: home.homeId, createdBy: home.memberId });
   return register(db, token, initial);
+}
+
+/**
+ * Puts a workout into a home the way its sport calendar would have: the title is the
+ * sport. Without a member it is in the pool.
+ */
+export function workout(db: Db, homeId: string, memberId: string | null, sport: string, date: string, time: string | null = null): string {
+  const id = randomUUID();
+  db.prepare("INSERT INTO workouts (id, home_id, member_id, label, title, date, time, source) VALUES (?, ?, ?, ?, ?, ?, ?, 'calendar')").run(
+    id,
+    homeId,
+    memberId,
+    sport,
+    sport,
+    date,
+    time,
+  );
+  return id;
 }
 
 /** Request headers that sign a member in. */

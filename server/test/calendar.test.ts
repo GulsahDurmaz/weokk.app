@@ -4,10 +4,10 @@ import { homeState } from '@weok/shared';
 import type { CalendarData, EventList, ExerciseSummary, SportStat } from '@weok/shared';
 import { buildApp } from '../src/app.ts';
 import { addEvent, calendar, deleteEvent, eventsInput, listEvents } from '../src/events.ts';
-import { addRecurring, addSport, deleteRecurring, exerciseInput, exerciseSummary, logWorkout } from '../src/exercise.ts';
+import { addRecurring, addSport, deleteRecurring, exerciseInput, exerciseSummary } from '../src/exercise.ts';
 import { homeInput } from '../src/home.ts';
 import { homeScope } from '../src/scope.ts';
-import { as, freshDb, join, newHome, ORIGIN } from './helpers.ts';
+import { as, freshDb, join, newHome, ORIGIN, workout } from './helpers.ts';
 
 // Berlin time. 2026-11-30 is a Monday.
 const MONDAY = new Date('2026-11-30T09:00:00Z');
@@ -61,13 +61,10 @@ test('events: upcoming, soonest first; the home circle follows time together', (
   assert.equal(deleteEvent(scope, party), false);
 });
 
-test('booking: a future day books, today logs; a booking counts as done once its day has passed', () => {
-  const { g, scope } = couple();
-  const pilates = addSport(scope, g.memberId, 'Pilates');
-  logWorkout(scope, g.memberId, pilates, MONDAY);
-  logWorkout(scope, g.memberId, pilates, MONDAY, { date: '2026-12-03', time: '18:30' });
-  assert.throws(() => logWorkout(scope, g.memberId, pilates, MONDAY, { date: '2027-06-01' }), /too far/);
-  assert.throws(() => logWorkout(scope, g.memberId, pilates, MONDAY, { date: '2026-10-01' }), /too far/);
+test('a later day is booked; a booking counts as done from its own day on', () => {
+  const { db, g, scope } = couple();
+  workout(db, g.homeId, g.memberId, 'Pilates', '2026-11-30');
+  workout(db, g.homeId, g.memberId, 'Pilates', '2026-12-03', '18:30');
 
   const progress = (date: Date) => exerciseInput(scope, date)!.members[0];
   assert.deepEqual(progress(MONDAY), { target: 2, done: 1, booked: 1 });
@@ -77,18 +74,19 @@ test('booking: a future day books, today logs; a booking counts as done once its
   ]);
   // The exercise page counts what is done; the booking is not done yet.
   assert.equal(exerciseSummary(scope, g.memberId, WEDNESDAY).me.thisWeek, 1);
-  // On Thursday itself it is still a booking; the day after it counts as done.
-  assert.deepEqual(progress(new Date('2026-12-03T20:00:00Z')), { target: 2, done: 1, booked: 1 });
+  // On Thursday itself it is done.
+  assert.deepEqual(progress(new Date('2026-12-03T20:00:00Z')), { target: 2, done: 2, booked: 0 });
   assert.deepEqual(progress(SATURDAY), { target: 2, done: 2, booked: 0 });
   assert.equal(exerciseSummary(scope, g.memberId, SATURDAY).me.thisWeek, 2);
 });
 
 test('the shared calendar shows everyone\'s workouts and repeating sports', () => {
-  const { g, e, scope } = couple();
+  const { db, g, e, scope } = couple();
   const pilates = addSport(scope, g.memberId, 'Pilates');
   const beat = addSport(scope, e.memberId, 'Beat81');
-  logWorkout(scope, g.memberId, pilates, MONDAY);
-  logWorkout(scope, e.memberId, beat, MONDAY, { date: '2026-12-04', time: '07:00' });
+  workout(db, g.homeId, g.memberId, 'Pilates', '2026-11-30');
+  workout(db, g.homeId, e.memberId, 'Beat81', '2026-12-04', '07:00');
+  workout(db, g.homeId, null, 'Bouldering', '2026-12-05', '11:00'); // nobody's yet
   const thursdays = addRecurring(scope, g.memberId, { sportId: pilates, weekday: 4, time: '18:30' });
   addRecurring(scope, e.memberId, { sportId: beat, weekday: 5, time: '07:00' });
   // A repeating sport can only be made from your own sport, and only removed by you.
@@ -100,10 +98,11 @@ test('the shared calendar shows everyone\'s workouts and repeating sports', () =
   const week = calendar(scope, {}, WEDNESDAY);
   assert.deepEqual([week.today, week.weekStart, week.from, week.to], ['2026-12-02', '2026-11-30', '2026-11-30', '2026-12-06']);
   assert.deepEqual(week.events.map((event) => event.title), ['Housewarming']);
-  // Both people's workouts, with sport, time and initial.
+  // Both people's workouts, with sport, time and initial; a pool workout has no initial.
   assert.deepEqual(week.workouts.map((w) => [w.initial, w.date, w.time, w.sport, w.done]), [
     ['G', '2026-11-30', null, 'Pilates', true],
     ['E', '2026-12-04', '07:00', 'Beat81', false],
+    [null, '2026-12-05', '11:00', 'Bouldering', false],
   ]);
   assert.deepEqual(week.recurring.map((r) => [r.initial, r.sport, r.weekday, r.time]), [
     ['G', 'Pilates', 4, '18:30'],
@@ -122,7 +121,7 @@ test('the shared calendar shows everyone\'s workouts and repeating sports', () =
   // Any range, for the month view; but not an endless one.
   const month = calendar(scope, { from: '2026-12-01', to: '2026-12-31' }, WEDNESDAY);
   assert.deepEqual(month.events.map((event) => event.title), ['Housewarming', 'Next week']);
-  assert.equal(month.workouts.length, 1);
+  assert.equal(month.workouts.length, 2);
   assert.throws(() => calendar(scope, { from: '2026-01-01', to: '2026-12-31' }, WEDNESDAY), /Range/);
 });
 
@@ -136,8 +135,7 @@ test('calendar and events API: shared inside a home, invisible outside; the spor
 
   const sport = (await call(g.memberId, 'POST', '/api/sports', { name: 'Yoga' })).json<{ id: string }>().id;
   const tomorrow = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
-  const booking = (await call(g.memberId, 'POST', '/api/workouts', { sportId: sport, date: tomorrow, time: '18:30' })).json<{ id: string }>().id;
-  await call(g.memberId, 'POST', '/api/workouts', { sportId: sport });
+  workout(db, g.homeId, g.memberId, 'Yoga', tomorrow, '18:30');
   const recurring = (await call(g.memberId, 'POST', '/api/recurring', { sportId: sport, weekday: 4, time: '18:30' })).json<{ id: string }>().id;
   const event = (
     await call(g.memberId, 'POST', '/api/events', { title: ' Dinner ', date: tomorrow, time: '20:00', together: true, note: 'At home' })
@@ -155,7 +153,6 @@ test('calendar and events API: shared inside a home, invisible outside; the spor
   const partner = await json<ExerciseSummary>(e.memberId, '/api/exercise');
   assert.deepEqual([partner.me.sports, partner.me.recurring, partner.me.workouts], [[], [], []]);
   // And the partner still cannot change G's things.
-  assert.equal((await call(e.memberId, 'DELETE', `/api/workouts/${booking}`)).statusCode, 404);
   assert.equal((await call(e.memberId, 'DELETE', `/api/recurring/${recurring}`)).statusCode, 404);
   assert.equal((await call(e.memberId, 'POST', '/api/recurring', { sportId: sport, weekday: 1 })).statusCode, 404);
 
@@ -168,7 +165,7 @@ test('calendar and events API: shared inside a home, invisible outside; the spor
   // Validation and auth.
   assert.equal((await call(g.memberId, 'POST', '/api/events', { title: '', date: tomorrow })).statusCode, 400);
   assert.equal((await call(g.memberId, 'POST', '/api/events', { title: 'x', date: 'soon' })).statusCode, 400);
-  assert.equal((await call(g.memberId, 'POST', '/api/workouts', { sportId: sport, time: '25:00' })).statusCode, 400);
+  assert.equal((await call(g.memberId, 'POST', '/api/recurring', { sportId: sport, weekday: 1, time: '25:00' })).statusCode, 400);
   assert.equal((await call(g.memberId, 'GET', '/api/calendar?from=2026-01-01&to=2026-12-31')).statusCode, 400);
   assert.equal((await app.inject({ url: '/api/calendar' })).statusCode, 401);
   assert.equal((await app.inject({ url: '/api/events' })).statusCode, 401);

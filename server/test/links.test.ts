@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import type { CalendarData, CalendarLinks, EventList, LiveEvent } from '@weok/shared';
 import { buildApp } from '../src/app.ts';
 import { addEvent, calendar, listEvents } from '../src/events.ts';
-import { addSport, exerciseInput } from '../src/exercise.ts';
+import { addSport, assignWorkout, exerciseInput } from '../src/exercise.ts';
 import { buildFeed, parseIcs } from '../src/ics.ts';
 import { createBridge, homeFeed, isDue, normalizeCalendarUrl } from '../src/links.ts';
 import { homeScope } from '../src/scope.ts';
@@ -37,7 +37,7 @@ test('ICS: repeating events with EXDATE and a moved occurrence, time zones, all-
       // Weekly, four times; the second is cancelled, the third moved to the next morning.
       event(['UID:series', 'SUMMARY:Pilates class', 'DTSTART;TZID=America/New_York:20261201T123000', 'RRULE:FREQ=WEEKLY;COUNT=4', 'EXDATE;TZID=America/New_York:20261208T123000']),
       event(['UID:series', 'RECURRENCE-ID;TZID=America/New_York:20261215T123000', 'SUMMARY:Pilates (moved)', 'DTSTART;TZID=America/New_York:20261216T090000']),
-      event(['UID:trip', 'SUMMARY:Lisbon', 'DTSTART;VALUE=DATE:20261218', 'DTEND;VALUE=DATE:20261220']),
+      event(['UID:trip', 'SUMMARY:Lisbon', 'DTSTART;VALUE=DATE:20261218', 'DTEND;VALUE=DATE:20261220', 'X-APPLE-CREATOR-IDENTITY:com.apple.mobilecal']),
       // 23:30 UTC is already the next day in Berlin.
       event(['UID:late', 'SUMMARY:Late call', 'DTSTART:20261205T233000Z']),
       event(['UID:floating', 'SUMMARY:No zone', 'DTSTART:20261207T080000']),
@@ -53,6 +53,8 @@ test('ICS: repeating events with EXDATE and a moved occurrence, time zones, all-
     ['Lisbon', '2026-12-18', null],
     ['Pilates class', '2026-12-22', '18:30'],
   ]);
+  // The app that made the event, where the calendar says so.
+  assert.deepEqual(found.map((o) => o.creator), [null, null, null, null, 'com.apple.mobilecal', null]);
   // Each occurrence of a series has its own stable id.
   assert.equal(new Set(found.map((o) => o.uid)).size, found.length);
 
@@ -113,7 +115,7 @@ function fakeCalendars() {
   return { state, fetcher };
 }
 
-test('polling: sport names become booked workouts, the Us calendar becomes events together', async () => {
+test('polling: sport events become workouts in the pool, the Us calendar becomes events together', async () => {
   const db = freshDb();
   const g = newHome(db, 'G');
   const e = join(db, g, 'E');
@@ -143,23 +145,28 @@ test('polling: sport names become booked workouts, the Us calendar becomes event
     BERLIN,
     event(['UID:p1', 'SUMMARY:PILATES Reformer', 'DTSTART;TZID=Europe/Berlin:20261203T183000']),
     event(['UID:y1', 'SUMMARY:Morning yoga flow', 'DTSTART;TZID=Europe/Berlin:20261204T070000']),
-    event(['UID:s1', 'SUMMARY:Swim with Emre', 'DTSTART;TZID=Europe/Berlin:20261204T120000']), // Swim is E's sport, not G's
+    event(['UID:s1', 'SUMMARY:Swim with Emre', 'DTSTART;TZID=Europe/Berlin:20261204T120000']), // any sport of the home counts
+    event(['UID:b1', 'SUMMARY:Bouldering', 'X-APPLE-CREATOR-IDENTITY:com.urbansportclub.UrbanSportsClub', 'DTSTART;TZID=Europe/Berlin:20261205T110000']),
     event(['UID:d1', 'SUMMARY:Dentist', 'DTSTART;TZID=Europe/Berlin:20261202T090000']),
   );
   state.body[US] = ics(BERLIN, event(['UID:u1', 'SUMMARY:Dinner out', 'DTSTART;TZID=Europe/Berlin:20261205T200000']), event(['UID:u2', 'SUMMARY:Lisbon', 'DTSTART;VALUE=DATE:20261218']));
 
   await bridge.refreshDue(NOW);
   const week = () => calendar(scope, {}, NOW);
+  // The calendar cannot say whose they are: all of them wait in the pool.
   assert.deepEqual(week().workouts.map((w) => [w.initial, w.sport, w.date, w.time, w.done]), [
-    ['G', 'Pilates', '2026-12-03', '18:30', false],
-    ['G', 'Yoga', '2026-12-04', '07:00', false],
+    [null, 'Pilates', '2026-12-03', '18:30', false],
+    [null, 'Yoga', '2026-12-04', '07:00', false],
+    [null, 'Swim', '2026-12-04', '12:00', false],
+    [null, 'Bouldering', '2026-12-05', '11:00', false],
   ]);
   assert.deepEqual(listEvents(scope, NOW).events.map((ev) => [ev.title, ev.date, ev.time, ev.together]), [
     ['Dinner out', '2026-12-05', '20:00', true],
     ['Lisbon', '2026-12-18', null, true],
   ]);
   // They count as planned on the home screen and nowhere outside this home.
-  assert.deepEqual(exerciseInput(scope, NOW)!.members[0], { target: 2, done: 0, booked: 2 });
+  assert.deepEqual(exerciseInput(scope, NOW)!.members[0], { target: 2, done: 0, booked: 0 });
+  assert.deepEqual(exerciseInput(scope, NOW)!.pool, { done: 0, booked: 4 });
   assert.deepEqual(calendar(homeScope(db, stranger.homeId), {}, NOW).workouts, []);
   assert.deepEqual(published, ['calendar.synced']);
 
@@ -169,25 +176,33 @@ test('polling: sport names become booked workouts, the Us calendar becomes event
   const [sportAgain] = state.requests.slice(-2);
   assert.ok(sportAgain!.headers['if-none-match']);
   assert.equal(sportAgain!.headers['if-modified-since'], 'Mon, 30 Nov 2026 08:00:00 GMT');
-  assert.equal(week().workouts.length, 2);
+  assert.equal(week().workouts.length, 4);
   assert.equal(published.length, 1);
   // Not due yet: no request at all.
   const before = state.requests.length;
   await bridge.refreshDue(new Date(later.getTime() + 5 * 60_000));
   assert.equal(state.requests.length, before);
 
-  // A changed event is updated, a removed one disappears, a new one appears.
+  // G takes the reformer class, and E links the same shared calendar as well.
+  assignWorkout(scope, db.prepare("SELECT id FROM workouts WHERE external_uid = 'p1'").pluck().get() as string, g.memberId);
+  db.prepare('INSERT INTO calendar_links (id, home_id, member_id, kind, url_encrypted) VALUES (?, ?, ?, ?, ?)')
+    .run('sport-link-e', g.homeId, e.memberId, 'sport', cipher.encrypt(SPORT));
+  // A changed event is updated and stays whose it was, a removed one disappears, new ones
+  // appear: in the pool, unless their title is one the home has already given to someone.
   state.body[SPORT] = ics(
     BERLIN,
     event(['UID:p1', 'SUMMARY:Pilates Reformer', 'DTSTART;TZID=Europe/Berlin:20261203T193000']),
     event(['UID:p2', 'SUMMARY:Pilates', 'DTSTART;TZID=Europe/Berlin:20261206T100000']),
+    event(['UID:p3', 'SUMMARY:pilates reformer', 'DTSTART;TZID=Europe/Berlin:20261206T180000']),
   );
   await bridge.refreshHome(g.homeId, { force: true, now: new Date(later.getTime() + 10 * 60_000) });
-  assert.deepEqual(week().workouts.map((w) => [w.sport, w.date, w.time]), [
-    ['Pilates', '2026-12-03', '19:30'],
-    ['Pilates', '2026-12-06', '10:00'],
+  assert.deepEqual(week().workouts.map((w) => [w.initial, w.sport, w.date, w.time]), [
+    ['G', 'Pilates', '2026-12-03', '19:30'],
+    [null, 'Pilates', '2026-12-06', '10:00'],
+    ['G', 'Pilates', '2026-12-06', '18:00'],
   ]);
-  assert.equal(db.prepare('SELECT count(*) FROM workouts').pluck().get(), 2); // updated in place, no duplicates
+  // Updated in place, and one workout per event although two links read the same calendar.
+  assert.equal(db.prepare('SELECT count(*) FROM workouts').pluck().get(), 3);
   assert.equal(published.length, 2);
 
   // A failing read is counted and changes nothing.
@@ -196,8 +211,9 @@ test('polling: sport names become booked workouts, the Us calendar becomes event
   assert.deepEqual(db.prepare('SELECT failures, last_error FROM calendar_links ORDER BY kind').all(), [
     { failures: 1, last_error: 'network down' },
     { failures: 1, last_error: 'network down' },
+    { failures: 1, last_error: 'network down' },
   ]);
-  assert.equal(week().workouts.length, 2);
+  assert.equal(week().workouts.length, 3);
 });
 
 test('our own feed: events added in the app plus shopping and cooking, behind an unguessable address', async () => {
@@ -290,7 +306,7 @@ test('calendar links API: your own sport link, the home\'s us link, nothing acro
   assert.equal(saved.json<CalendarLinks>().sport.failing, false);
   const range = `?from=${tomorrow()}&to=${tomorrow()}`;
   const shared = (await call(e.memberId, 'GET', `/api/calendar${range}`)).json<CalendarData>();
-  assert.deepEqual(shared.workouts.map((w) => [w.initial, w.sport]), [['G', 'Pilates']]);
+  assert.deepEqual(shared.workouts.map((w) => [w.initial, w.sport]), [[null, 'Pilates']]);
   assert.deepEqual((await call(e.memberId, 'GET', '/api/events')).json<EventList>().events.map((ev) => ev.title), ['Dinner']);
 
   // The partner sees the home's us link as linked, but G's sport link is not theirs.
@@ -308,9 +324,15 @@ test('calendar links API: your own sport link, the home\'s us link, nothing acro
   const broken = (await call(e.memberId, 'PUT', '/api/calendar-links', { sport: 'https://cal.example.com/missing.ics' })).json<CalendarLinks>();
   assert.deepEqual([broken.sport.linked, broken.sport.failing], [true, true]);
 
-  // Removing a link removes what it brought in.
+  // E links the same shared calendar instead: still one workout. When G then removes
+  // their link, E's link keeps it; removing the last link removes what it brought in.
+  const workouts = async () => (await call(e.memberId, 'GET', `/api/calendar${range}`)).json<CalendarData>().workouts;
+  assert.equal((await call(e.memberId, 'PUT', '/api/calendar-links', { sport: 'https://cal.example.com/g.ics' })).json<CalendarLinks>().sport.failing, false);
+  assert.equal((await workouts()).length, 1);
   assert.equal((await call(g.memberId, 'PUT', '/api/calendar-links', { sport: null })).json<CalendarLinks>().sport.linked, false);
-  assert.deepEqual((await call(e.memberId, 'GET', `/api/calendar${range}`)).json<CalendarData>().workouts, []);
+  assert.equal((await workouts()).length, 1);
+  assert.equal((await call(e.memberId, 'PUT', '/api/calendar-links', { sport: null })).json<CalendarLinks>().sport.linked, false);
+  assert.deepEqual(await workouts(), []);
   assert.equal((await call(e.memberId, 'GET', '/api/events')).json<EventList>().events.length, 1); // the us link is still there
 
   assert.equal((await call(g.memberId, 'POST', '/api/calendar-links/refresh')).statusCode, 200);

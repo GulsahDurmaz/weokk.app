@@ -9,6 +9,7 @@ import { pushState, turnOff, turnOn } from './push.ts';
 import type { PushState } from './push.ts';
 import { RecurringEditor } from './Recurring.tsx';
 import { Sheet } from './Sheet.tsx';
+import { SportsEditor } from './Sports.tsx';
 import { parseWeeklyTime, WEEKDAYS } from './time.ts';
 
 const today = () => new Date().toISOString().slice(0, 10);
@@ -61,6 +62,7 @@ export function Settings(props: { me: Me; onChanged: () => void; onSignedOut: ()
   const [homes, setHomes] = useState<number | undefined>(undefined);
   const [exercise, setExercise] = useState<ExerciseSummary | undefined>(undefined);
   const [repeating, setRepeating] = useState(false);
+  const [sporting, setSporting] = useState(false);
   const [links, setLinks] = useState<CalendarLinks | undefined>(undefined);
   const [linking, setLinking] = useState(false);
   const [reminder, setReminder] = useState(me.home.reminderTime);
@@ -130,6 +132,11 @@ export function Settings(props: { me: Me; onChanged: () => void; onSignedOut: ()
             +
           </button>
         </div>
+        <button className="row" onClick={() => setSporting(true)}>
+          <Icon name="exercise" />
+          <span className="grow">Your sports</span>
+          <span className="value">{exercise?.me.sports.length ?? ''}</span>
+        </button>
         <button className="row" onClick={() => setRepeating(true)}>
           <Icon name="exercise" />
           <span className="grow">Repeating sports</span>
@@ -231,6 +238,13 @@ export function Settings(props: { me: Me; onChanged: () => void; onSignedOut: ()
         </button>
       </div>
       <InviteLink link={link} />
+
+      {sporting && exercise && (
+        <Sheet label="Your sports" onClose={() => setSporting(false)}>
+          <p className="sheet-title">Your sports</p>
+          <SportsEditor sports={exercise.me.sports} onChanged={loadExercise} />
+        </Sheet>
+      )}
 
       {repeating && exercise && (
         <Sheet label="Repeating sports" onClose={() => setRepeating(false)}>

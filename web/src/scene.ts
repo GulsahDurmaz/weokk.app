@@ -25,8 +25,13 @@ const PRESS_FROM_RADIUS = 28;
 const PRESS_PER_RADIUS = 0.38;
 /** The dip reaches this far beyond the circle on each side. */
 const DIP_REACH = 18;
-/** Share of each bounce spent on the ground, squashing the line. */
+/** Share of the bounce spent on the ground at the end, squashing the line. */
 const CONTACT = 0.24;
+/** A jumping ball waits this long after appearing before its one bounce. */
+const BOUNCE_DELAY = 350;
+const bouncePeriod = (lift: number) => 900 + lift * 6;
+/** How long a ball with this lift is in motion after it appears, in ms. */
+export const bounceDuration = (lift: number) => BOUNCE_DELAY + bouncePeriod(lift);
 const LANDING_EXTRA = 4;
 const LANDING_PER_LIFT = 0.32;
 
@@ -65,7 +70,7 @@ export interface Ball {
   /** Centre of the icon: the circle's centre, or the middle of the visible cap when sunk. */
   iconY: number;
   iconSize: number;
-  /** Ground shadow under a jumping ball; null otherwise. */
+  /** Ground shadow under a ball in the air; null otherwise. */
   shadow: { rx: number; opacity: number } | null;
 }
 
@@ -74,32 +79,30 @@ const pressDepth = (r: number) => Math.max(0, (r - PRESS_FROM_RADIUS) * PRESS_PE
 /**
  * Lays the circles out on the horizon at `lineY`, centred in `width` with a fixed gap.
  * A growing circle pushes the others aside (off the edges if need be), never shrinks them.
- * `calm` is Reduce Motion: no bouncing, a jumping ball just rests in the air.
+ * A ball with lift bounces exactly once: it leaves the line, lands, the line gives way
+ * under it and springs back, and then it rests. `since` says for each ball how many ms
+ * ago its bounce began. `calm` is Reduce Motion: no bounce at all.
  */
-export function layout(poses: Pose[], time: number, width: number, lineY: number, calm: boolean, gap = GAP) {
+export function layout(poses: Pose[], since: number[], width: number, lineY: number, calm: boolean, gap = GAP) {
   const total = poses.reduce((sum, pose) => sum + 2 * pose.r, 0) + gap * (poses.length - 1);
   let x = (width - total) / 2;
   const dips: { cx: number; r: number; depth: number }[] = [];
 
-  const balls = poses.map((pose): Ball => {
+  const balls = poses.map((pose, index): Ball => {
     const { r } = pose;
     const cx = x + r;
     const rest = pressDepth(r) * (1 - pose.empty);
     let depth = rest * (1 - pose.sink);
     let height = 0;
-    if (pose.lift > 0.5) {
-      const period = 900 + pose.lift * 6;
-      const phase = (time % period) / period;
-      if (calm) {
-        height = pose.lift * 0.5;
-        depth = 0;
-      } else if (phase < CONTACT) {
-        // On the ground: the line gives way and springs back.
-        depth = rest + (LANDING_EXTRA + LANDING_PER_LIFT * pose.lift) * Math.sin((Math.PI * phase) / CONTACT);
-      } else {
-        const flight = (phase - CONTACT) / (1 - CONTACT);
+    if (pose.lift > 0.5 && !calm) {
+      const phase = ((since[index] ?? Infinity) - BOUNCE_DELAY) / bouncePeriod(pose.lift);
+      if (phase >= 0 && phase < 1 - CONTACT) {
+        const flight = phase / (1 - CONTACT);
         height = pose.lift * 4 * flight * (1 - flight);
         depth = rest * Math.max(0, 1 - height / 12);
+      } else if (phase >= 1 - CONTACT && phase < 1) {
+        // Landed: the line gives way and springs back.
+        depth = rest + (LANDING_EXTRA + LANDING_PER_LIFT * pose.lift) * Math.sin((Math.PI * (phase - (1 - CONTACT))) / CONTACT);
       }
     }
     const bottom = lineY + depth + pose.sink * (r + SINK_DROP) - height;
@@ -116,7 +119,7 @@ export function layout(poses: Pose[], time: number, width: number, lineY: number
       empty: pose.empty,
       iconY: cy + ((cy - r + lineY) / 2 - cy) * pose.sink,
       iconSize: Math.max(14, Math.min(32, r * 0.45)),
-      shadow: pose.lift > 0.5 ? { rx: r * (0.75 - 0.35 * airborne), opacity: 0.14 * (1 - airborne * 0.7) } : null,
+      shadow: height > 0.5 ? { rx: r * (0.75 - 0.35 * airborne), opacity: 0.14 * (1 - airborne * 0.7) } : null,
     };
   });
 

@@ -38,7 +38,7 @@ const staple = (name, home, forMeal = false) => item(name, home ? 'home' : 'need
 const food = (name, favorite, ingredients = [], recipeNote = '') => ({ id: name, name, favorite, ingredients, recipeNote });
 const meal = (name, portionsLeft, portionsTotal) => ({ id: `meal-${name}`, foodId: name, name, portionsLeft, portionsTotal });
 const event = (title, date, time = null, note = '', together = false) => ({ id: title, title, date, time, note, together, fromCalendar: false });
-const workout = (initial, date, sport, time, done) => ({ id: `${initial}${date}${sport}`, memberId: initial.toLowerCase(), initial, date, time, sport, sportId: sport, done });
+const workout = (initial, date, sport, time, done) => ({ id: `${initial}${date}${sport}`, memberId: initial.toLowerCase(), initial, date, time, sport, done });
 
 const me = {
   member: { id: 'g', initial: 'G', role: 'owner', isSystemAdmin: false, birthday: '1993-07-08', weeklyTarget: 4 },
@@ -85,8 +85,11 @@ const exercise = (mine, theirs, last = 0) => ({
   today: THURSDAY,
   me: { id: 'g', initial: 'G', target: 4, thisWeek: mine, lastWeek: last, sports: ['Pilates', 'Yoga', 'Beat81'].map((name) => ({ id: name, name })), recurring: [{ id: 'r1', sportId: 'Pilates', sport: 'Pilates', weekday: 4, time: '18:30' }], workouts: [] },
   others: [{ id: 'e', initial: 'E', target: 4, thisWeek: theirs }],
+  pool: [],
 });
-const stats = { sports: [['Pilates', 5], ['Beat81', 4], ['Yoga', 3]].map(([name, count]) => ({ sportId: name, name, count })) };
+const pool = [['Reformer Mitte', '2026-11-24', '18:00'], ['Bouldering', '2026-11-25', '19:00'], ['Beat81 Park', '2026-11-27', '07:00']].map(([sport, date, time]) => ({ id: sport, sport, date, time }));
+const week = [['2026-11-23', 'Pilates', null, true], ['2026-11-25', 'Yoga', null, true], ['2026-11-27', 'Beat81', '07:00', false]].map(([date, sport, time, done]) => ({ id: date, date, time, sport, done, fromCalendar: true }));
+const stats = { sports: [['Pilates', 5], ['Beat81', 4], ['Yoga', 3]].map(([name, count]) => ({ name, count })) };
 const eventList = {
   today: THURSDAY,
   togetherSoon: false,
@@ -169,10 +172,11 @@ const SCREENS = {
   },
   '16': { path: '/shopping', steps: [click('.basket')] },
   '17': { path: '/exercise' },
+  '17b': { path: '/exercise', fixtures: { 'GET /api/exercise': { ...exercise(2, 3), pool } }, steps: [{ wait: 1200 }] },
   '18': { path: '/exercise', fixtures: { 'GET /api/exercise': exercise(2, 3, 0) }, steps: [click('.tabs.compare .tab:nth-child(2)')] },
   '19': { path: '/exercise', steps: [click('.tabs.compare .tab:nth-child(3)')] },
   '20': { path: '/exercise', fixtures: { 'GET /api/exercise': exercise(4, 3) } },
-  '21': { path: '/exercise', fixtures: { 'GET /api/exercise': exercise(2, 2) }, steps: [click('svg.horizon g[role="button"]')] },
+  '21': { path: '/exercise', fixtures: { 'GET /api/exercise': { ...exercise(2, 2), me: { ...exercise(2, 2).me, workouts: week } } }, steps: [click('svg.horizon g[role="button"]')] },
   '22': { path: '/events' },
   '23': { path: '/events', steps: [click('[aria-label^="Housewarming"]')] },
   '24': { path: '/calendar' },
