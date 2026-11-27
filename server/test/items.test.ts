@@ -45,6 +45,18 @@ test('staples are unknown, out or at home; one-offs go from needed to bought', (
   assert.equal(list.staples[0]!.state, 'needed');
   assert.deepEqual(names(list.bought), ['Lemons']);
 
+  // Undoing a purchase from the bought page: a one-off is to buy again, a staple is out
+  // again, and neither is "bought this week" any more.
+  setItemState(scope, e.memberId, milk, 'home');
+  assert.deepEqual(names(listItems(scope).bought).sort(), ['Lemons', 'Milk']);
+  setItemState(scope, g.memberId, lemons, 'needed');
+  setItemState(scope, g.memberId, milk, 'needed');
+  list = listItems(scope);
+  assert.deepEqual([names(list.needed), list.staples[0]!.state, list.bought], [['Lemons'], 'needed', []]);
+  assert.deepEqual([list.needed[0]!.boughtBy, list.staples[0]!.boughtBy], [null, null]);
+  assert.equal(shoppingInput(scope, { weekday: 4, minutes: 720 })!.needed, 2); // both count for the home circle again
+  setItemState(scope, e.memberId, lemons, 'bought');
+
   // "Unknown" again: it is neither bought nor to buy, and no meal is waiting for it.
   setItemState(scope, e.memberId, milk, 'home');
   db.prepare('UPDATE items SET for_meal = 1 WHERE id = ?').run(milk);
