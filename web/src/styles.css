@@ -1409,6 +1409,13 @@ a.pill {
   top: calc(var(--top) + 6px);
 }
 
+/* Nothing unread: the same circle, outlined. */
+.badge.seen {
+  border: 1.5px solid rgba(26, 26, 26, 0.35);
+  background: none;
+  color: var(--ink);
+}
+
 .card-dot {
   margin-top: 4px;
 }

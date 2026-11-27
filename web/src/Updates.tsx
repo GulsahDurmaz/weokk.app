@@ -14,7 +14,7 @@ function ago(at: string): string {
 }
 
 /** The updates card (design 10): what the others did lately, and four one-tap nudges. */
-export function UpdatesCard({ updates, onClose }: { updates: Updates; onClose: () => void }) {
+export function UpdatesCard({ updates, initial, onClose }: { updates: Updates; initial: string; onClose: () => void }) {
   const [sent, setSent] = useState<NudgeKind | null>(null);
 
   async function nudge(kind: NudgeKind) {
@@ -23,8 +23,8 @@ export function UpdatesCard({ updates, onClose }: { updates: Updates; onClose: (
   }
 
   return (
-    <Sheet label={`Updates from ${updates.items[0]?.initial ?? 'your home'}`} onClose={onClose}>
-      {updates.items[0] && <span className="dot card-dot">{updates.items[0].initial}</span>}
+    <Sheet label={`Updates from ${initial}`} onClose={onClose}>
+      <span className="dot card-dot">{initial}</span>
       <ul className="updates">
         {updates.items.map((item) => (
           <li key={item.id} className={item.nudge ? 'nudged' : ''}>

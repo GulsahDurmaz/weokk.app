@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
-import type { Circle, SectionId, Updates } from '@weok/shared';
+import type { Circle, Me, SectionId, Updates } from '@weok/shared';
 import { api } from './api.ts';
 import { Horizon } from './Horizon.tsx';
 import { useForeground, useLive } from './live.ts';
@@ -32,7 +32,7 @@ const PAGE: Record<SectionId, string> = {
 // constant, so production builds contain neither the panel nor its import.
 const DevPanel = import.meta.env.DEV ? lazy(() => import('./DevPanel.tsx')) : null;
 
-export function Home() {
+export function Home({ me }: { me: Me }) {
   const [live, setLive] = useState<Circle[] | undefined>(undefined);
   const [faked, setFaked] = useState<Circle[] | null>(null);
   const [updates, setUpdates] = useState<Updates | undefined>(undefined);
@@ -66,6 +66,9 @@ export function Home() {
     () => navigate('/calendar'),
   );
   const circles = faked ?? live;
+  // With more than two people the badge shows whoever the newest unread update is from.
+  const partner = me.members.find((member) => member.id !== me.member.id);
+  const badge = updates?.from ?? partner?.initial ?? '';
 
   return (
     <main className="home">
@@ -87,13 +90,22 @@ export function Home() {
       <button className="today" aria-label="Open calendar. Hold for settings" {...date}>
         {new Date().getDate()}
       </button>
-      {/* The partner's initial, only while they have done or sent something we have not seen. */}
-      {updates && updates.unread > 0 && updates.from && !reading && (
-        <button className="dot badge" aria-label={`${updates.from} has ${updates.unread} new ${updates.unread === 1 ? 'update' : 'updates'}`} onClick={openUpdates}>
-          {updates.from}
+      {/* The partner's initial is always there and opens the updates card (and its nudges).
+          It is filled while they have done or sent something we have not seen. */}
+      {partner && updates && !reading && (
+        <button
+          className={updates.unread > 0 ? 'dot badge' : 'dot badge seen'}
+          aria-label={
+            updates.unread > 0
+              ? `${badge} has ${updates.unread} new ${updates.unread === 1 ? 'update' : 'updates'}`
+              : `Updates from ${badge}`
+          }
+          onClick={openUpdates}
+        >
+          {badge}
         </button>
       )}
-      {reading && updates && <UpdatesCard updates={updates} onClose={closeUpdates} />}
+      {reading && updates && <UpdatesCard updates={updates} initial={badge} onClose={closeUpdates} />}
       {DevPanel && (
         <Suspense fallback={null}>
           <DevPanel onChange={setFaked} />

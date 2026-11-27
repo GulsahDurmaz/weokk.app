@@ -37,7 +37,7 @@ Sections: Meals (weekly meal plan, food collection, optional recipes), Shopping 
 6. Exercise (done)
 7. Events and calendar (done): 7a inside the app, 7b calendar bridges (iCloud ICS polling, our own ICS feed, setup step 3)
 8. Web push + Sunday reset + reminders (done)
-9. Deploy
+9. Deploy: prepared, provider-agnostic (`deploy/`, `docs/deploy.md`); never run against a real server. Domain and provider are not chosen yet
 
 Work on one milestone at a time, only when asked. Commit to git at the end of every milestone.
 
@@ -51,6 +51,13 @@ Work on one milestone at a time, only when asked. Commit to git at the end of ev
 - `npm run vapid-key` — CLI: prints a new key for Web Push
 - `npm run build` — production build of `web/` into `web/dist`
 - `npm run icons` — regenerate the logo and app icons in `web/public` from the brand SVG
+
+## Deploy
+
+- `deploy/` holds the Caddyfile (domain from `WEOK_DOMAIN`), the systemd unit, the one-time server setup and the deploy and rollback scripts; `docs/deploy.md` says what the owner does by hand. None of it has run on a real server.
+- A release is a commit: `deploy.sh` refuses a dirty tree, backs up the database before the new code can migrate it, and switches back if `/health` does not answer. Five releases are kept.
+- In production Caddy serves `web/dist` and proxies `/api`; the Node server never serves the web app. Node runs the `.ts` sources directly there as well.
+- Files under `deploy/` must keep LF line endings (`.gitattributes`).
 
 ## Conventions
 
@@ -131,6 +138,6 @@ Work on one milestone at a time, only when asked. Commit to git at the end of ev
 - **Server:** `GET /api/home` returns `homeState(homeInput(scope))`. `server/src/home.ts` builds the input in the home's time zone (`homes.timezone`). All four sections are live: each is `null` (an empty ring) only while the home has never had any data for it.
 - **Drawing:** the client only draws. `web/src/scene.ts` (geometry, dips, bounce; ported from design screen 08), `web/src/Horizon.tsx` (SVG, easing loop, Reduce Motion) and `web/src/Home.tsx` (the screen). Pixel radii per section live in `scene.ts`, not in `homeState`.
 - **Dev panel:** `web/src/DevPanel.tsx` fakes the sections' data and is loaded only when `import.meta.env.DEV`; it must never appear in a production build.
-- **Header:** the date (top left) opens the calendar, whose header has the gear for settings; holding the date for half a second is a shortcut to settings. The partner-initial badge (top right) is only for unread partner updates and does not exist until updates do.
+- **Header:** the date (top left) opens the calendar, whose header has the gear for settings; holding the date for half a second is a shortcut to settings. The partner's initial (top right) is always visible and opens the updates card: filled while something is unread, outlined otherwise.
 - **IDs** are UUIDs in every table: TEXT primary keys from `crypto.randomUUID()`. Never rely on id order; use `rowid` or `created_at` for "oldest first".
 - **Brand assets:** `npm run icons` regenerates `web/public/logo.svg` and the app icons (`icon-*.png`) from `docs/design/weok-design/brand/weok-logo-flat.svg`, and the `favicon-*.png` fallbacks from `web/public/favicon.svg` (a single ink circle, transparent background — the browser tab icon). The logo is for the header and the app icon only.

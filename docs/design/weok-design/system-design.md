@@ -131,14 +131,14 @@ Notifications use standard Web Push (we generate our own VAPID keys); on iPhone 
 - **Own implementation, no package:** the VAPID token (RFC 8292) and the message encryption (RFC 8291, `aes128gcm`) are written with `node:crypto` in `server/src/push.ts`. The `web-push` package would have brought 17 packages for the same thing.
 - **Keys:** `WEOK_VAPID_PRIVATE_KEY` in the server's environment (`npm run vapid-key` prints a new one). Browsers subscribe to its public half, so replacing it silences every device until notifications are turned on again.
 - **Subscribing:** the permission prompt appears only after a tap on "Turn on notifications" in settings, never on load. A subscription is stored encrypted, belongs to whoever is signed in on that device, and is dropped when the push service says the browser forgot it. Only the known push services (Apple, Google, Mozilla, Microsoft) are accepted as endpoints.
-- **Updates card:** the partner's initial appears top right on the home screen only while there is something unread; opening the card marks everything as seen. It lists the others' recent activity and the nudges sent to you, with four one-tap nudges underneath.
+- **Updates card:** the partner's initial is always shown top right on the home screen: filled while there is something unread, outlined otherwise. It opens the card, which marks everything as seen. It lists the others' recent activity and the nudges sent to you, with four one-tap nudges underneath.
 
 | Job | When | What it does |
 | --- | --- | --- |
 | Sunday reset | Every Sunday 00:05, in the home's time zone | The tracked week turns: target dots and the exercise circle are about the coming week, repeating sports show as expected but not yet booked. All of this is derived from the date, so the job stores nothing; it tells open screens to redraw |
 | Planning reminder | Sunday, at the home's `reminder_time` (HH:MM, 18:00 by default) | Notifies each person who still has planning to do: next week's meals are fewer than 3, or their own sport target is not fully planned |
 | Shopping reminder | 2 hours before shopping time | Notifies if items are still needed |
-| Event reminder | 09:00 in the home's time zone, 3 days and 1 day before an event | For together events and events with "birthday" in the title |
+| Event reminder | 09:00 in the home's time zone, 3 days and 1 day before an event | For every event |
 | Calendar read | 30 min (10 min on Sunday evening) | The flow described in Calendar bridges |
 | Monday clean-up | Monday 00:05 | Deletes last week's `bought` one-off items (staples stay) and updates-card entries older than 30 days |
 | Nightly backup | Every night at 03:00 (server time) | Takes a consistent copy of the database into the backup directory and keeps the last 14 |
@@ -172,7 +172,7 @@ Output per circle: `size` (0–1), `state` (`empty` / `sinking` / `normal` / `pr
 **Home header and navigation**
 
 - The date in the top left opens the calendar.
-- The partner's initial in a black circle in the top right appears only when there are unread updates from the partner; it opens the updates card. With no unread updates it is hidden.
+- The partner's initial in the top right is always visible and opens the updates card with its nudges: a black circle while there are unread updates from the partner, an outlined one otherwise.
 - Settings opens from the calendar page header (a small gear icon in the top left, next to the back button) and, as a shortcut, by long-pressing the date on the home screen.
 
 ## Security, privacy and backups

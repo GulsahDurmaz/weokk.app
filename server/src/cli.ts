@@ -2,6 +2,7 @@
 //   npm run invite                     single-use invite for a new home
 //   npm run make-admin -- <member id>  grant system admin rights
 //   npm run vapid-key                  print a new key for Web Push
+//   node server/src/cli.ts backup <database> <copy>   a consistent copy (used by deploy.sh)
 import { makeSystemAdmin } from './accounts.ts';
 import { newVapidKey } from './secrets.ts';
 import { config } from './config.ts';
@@ -31,6 +32,12 @@ if (command === 'invite') {
     console.error(`No member with id ${memberId}.`);
     process.exitCode = 1;
   }
+} else if (command === 'backup' && process.argv[3] && process.argv[4]) {
+  // A consistent copy of a database file, safe while the server is running. Used by deploy.sh.
+  const db = openDb(process.argv[3]);
+  await db.backup(process.argv[4]);
+  db.close();
+  console.log(`Backed up ${process.argv[3]} to ${process.argv[4]}`);
 } else if (command === 'vapid-key') {
   console.log('Set this in the server\'s environment (and keep a copy in your password manager):\n');
   console.log(`  WEOK_VAPID_PRIVATE_KEY=${newVapidKey().toString('base64url')}`);

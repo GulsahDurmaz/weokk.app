@@ -1,0 +1,52 @@
+# weok behind Caddy: HTTPS (certificates from Let's Encrypt, automatic), the built web app
+# as static files, and /api (including the WebSocket) passed on to the Node server.
+#
+# The domain is not written here. Caddy reads it from the environment variable WEOK_DOMAIN,
+# which setup-server.sh puts into /etc/caddy/weok.env.
+
+{$WEOK_DOMAIN} {
+	encode zstd gzip
+
+	# The API, the WebSocket (/api/ws) and the ICS feed (/api/ics/…).
+	@api path /api/* /health
+	handle @api {
+		reverse_proxy 127.0.0.1:3100
+	}
+
+	# Everything else is the web app.
+	handle {
+		root * /srv/weok/current/web/dist
+		# Any path that is not a file is a screen of the app: serve the app shell.
+		try_files {path} /index.html
+		file_server
+
+		# Built assets have their content hash in the name: cache them for good.
+		@hashed path /assets/*
+		header @hashed Cache-Control "public, max-age=31536000, immutable"
+		# The shell and the service worker must always be fresh, or updates never arrive.
+		@fresh path / /index.html /sw.js /manifest.webmanifest
+		header @fresh Cache-Control "no-cache"
+	}
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "no-referrer"
+		# Invite links carry their token after '#', and the app loads nothing from elsewhere.
+		Content-Security-Policy "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' wss://{$WEOK_DOMAIN}; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+		-Server
+	}
+
+	log {
+		output file /var/log/caddy/weok.log {
+			roll_size 10mb
+			roll_keep 5
+		}
+	}
+}
+
+# www goes to the bare domain.
+www.{$WEOK_DOMAIN} {
+	redir https://{$WEOK_DOMAIN}{uri} permanent
+}

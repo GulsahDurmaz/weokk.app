@@ -292,7 +292,7 @@ test('shopping reminder: two hours before shopping time, only if something is ne
   assert.equal(sent.length, 1);
 });
 
-test('event reminders: 3 days and 1 day before time together and birthdays', async () => {
+test('event reminders: 3 days and 1 day before every event', async () => {
   const { g, scope, sent, jobs } = jobSetup();
   addEvent(scope, g.memberId, { title: 'Dinner out', date: '2026-12-05', time: '20:00', together: true });
   addEvent(scope, g.memberId, { title: 'Mia’s Birthday', date: '2026-12-03' });
@@ -301,11 +301,11 @@ test('event reminders: 3 days and 1 day before time together and birthdays', asy
   await jobs.tick(new Date('2026-12-02T07:59:00Z')); // 08:59: before the morning round
   assert.deepEqual(bodies(sent), []);
   await jobs.tick(new Date('2026-12-02T08:00:00Z'));
-  assert.deepEqual(bodies(sent), ['Dinner out is in 3 days at 20:00.', 'Mia’s Birthday is tomorrow.']);
+  assert.deepEqual(bodies(sent), ['Dinner out is in 3 days at 20:00.', 'Mia’s Birthday is tomorrow.', 'Dentist is tomorrow.']);
   await jobs.tick(new Date('2026-12-02T09:00:00Z'));
-  assert.equal(sent.length, 2);
+  assert.equal(sent.length, 3);
   await jobs.tick(new Date('2026-12-04T08:00:00Z'));
-  assert.deepEqual(bodies(sent).slice(2), ['Dinner out is tomorrow at 20:00.']);
+  assert.deepEqual(bodies(sent).slice(3), ['Dinner out is tomorrow at 20:00.']);
 });
 
 test('Monday cleanup and Sunday reset', async () => {

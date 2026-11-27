@@ -1,0 +1,38 @@
+# systemd unit for the weok server. Installed by setup-server.sh as
+# /etc/systemd/system/weok.service.
+[Unit]
+Description=weok server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=weok
+Group=weok
+# "current" is a symlink to the active release; deploy.sh and rollback.sh move it.
+WorkingDirectory=/srv/weok/current
+# Domain, database path and the two secret keys. Readable by root and the weok group only.
+EnvironmentFile=/etc/weok/env
+Environment=NODE_ENV=production
+# Node runs the TypeScript sources directly; there is no build step for the server.
+ExecStart=/usr/bin/node server/src/index.ts
+Restart=always
+RestartSec=3
+
+# The process may write to its data directory and nowhere else.
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+ReadWritePaths=/var/lib/weok
+# Database files and backups stay readable for the weok group (the deploy user backs up).
+UMask=0007
+
+[Install]
+WantedBy=multi-user.target

@@ -112,13 +112,12 @@ export function createJobs(deps: JobDeps) {
     });
   }
 
-  /** In the morning: time together and birthdays that are 3 days or 1 day away. */
+  /** In the morning: every event that is 3 days or 1 day away. */
   async function eventReminder(scope: HomeScope, today: string): Promise<void> {
     const members = scope.all<{ id: string }>('SELECT id FROM members WHERE home_id = :home_id').map((member) => member.id);
     for (const [days, when] of [[3, 'in 3 days'], [1, 'tomorrow']] as const) {
       const events = scope.all<{ id: string; title: string; time: string | null }>(
-        `SELECT id, title, time FROM events
-         WHERE home_id = :home_id AND date = :date AND (together = 1 OR lower(title) LIKE '%birthday%')`,
+        'SELECT id, title, time FROM events WHERE home_id = :home_id AND date = :date ORDER BY time IS NULL, time, rowid',
         { date: addDays(today, days) },
       );
       for (const event of events) {

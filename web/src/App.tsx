@@ -37,5 +37,5 @@ export function App() {
   if (path === '/exercise') return <Exercise />;
   if (path === '/events') return <Events />;
   if (path === '/calendar') return <Calendar me={me} />;
-  return <Home />;
+  return <Home me={me} />;
 }
