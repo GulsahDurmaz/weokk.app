@@ -27,14 +27,22 @@ const STAPLE_LABEL: Record<string, string> = { unknown: 'not checked yet', neede
 
 /**
  * A staple's circle says one of three things: a grey empty ring = unknown (nobody has
- * looked); a small red dot in the ring = out at home, needs buying (a small red bowl
- * instead when this week's meals need it); filled black = at home.
+ * looked); only a small red dot, with no ring around it = out at home, needs buying (a
+ * small red bowl instead when this week's meals need it); filled black = at home.
+ * The circle keeps its 56 px in every state, so the tap target does not shrink with the dot.
  */
 export function StapleCircle({ item }: { item: Item }) {
   if (item.state === 'home') return <span className="item-circle filled" />;
+  if (item.state === 'unknown') return <span className="item-circle" />;
   return (
-    <span className="item-circle">
-      {item.state === 'needed' && (item.forMeal ? <span className="staple-bowl"><Icon name="meals" size={14} /></span> : <span className="staple-dot" />)}
+    <span className="item-circle bare">
+      {item.forMeal ? (
+        <span className="staple-bowl">
+          <Icon name="meals" size={14} />
+        </span>
+      ) : (
+        <span className="staple-dot" />
+      )}
     </span>
   );
 }

@@ -501,8 +501,19 @@ select.value {
   overflow-wrap: anywhere;
 }
 
-/* A staple that is out at home: a small red dot in its ring, or a small red bowl when
-   this week's meals need it. (Unknown is the bare ring; at home is filled.) */
+/* A staple that is out at home: only a small red dot, or a small red bowl when this
+   week's meals need it, with no ring around it. The circle keeps its size (and so the
+   tap target); only its outline goes. (Unknown is the grey ring; at home is filled.) */
+.item-circle.bare {
+  border-color: transparent;
+}
+
+/* Bought this week, under the shopping time on the page behind the basket. */
+.item-grid.bought {
+  margin-top: 44px;
+  touch-action: auto;
+}
+
 .staple-dot {
   width: 10px;
   height: 10px;
