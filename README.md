@@ -35,8 +35,8 @@ There, and only there, red means "done".
   one of the week's four circles to plan it; portions fade as they are eaten. A recipe
   sends its ingredients to the shopping list in one tap.
 - **Shopping**: things you buy every week stand on a shelf: an empty ring means nobody has
-  looked, a lone grey dot means it is out, full means it is at home. One-off items form a chain
-  of circles that closes up as you buy them.
+  looked, a lone grey dot means it is out, full means it is at home. One-off items are a grid
+  of circles that closes up as you buy them; the page simply scrolls.
 - **Exercise**: nothing is logged by hand. Workouts are read from the calendar your booking
   apps write to, and one swipe says whose each one is. Two balls sized by raw count compare
   you with your partner, with last week, or studio by studio; the studios are found in the
@@ -71,6 +71,8 @@ There, and only there, red means "done".
 - **Drag to plan, tap to read.** In meals a tap always opens a card and never changes the
   week; a food is planned by carrying it up to a circle (or with one button on its card).
   The collection underneath is permanent: planning and a new week leave it as it is.
+- **Scrolling is the phone's.** Where there is more than fits, the page (or a row) scrolls
+  the way everything on the phone scrolls; the app invents no paging or chains of its own.
 - **A count is a size.** On the exercise page a ball's area is its number of workouts, the
   same in every view. On the home screen a circle's size is its section's state, not a count.
 

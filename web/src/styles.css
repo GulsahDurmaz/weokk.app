@@ -528,7 +528,6 @@ select.value {
 /* Bought this week, under the shopping time on the page behind the basket. */
 .item-grid.bought {
   margin-top: 44px;
-  touch-action: auto;
 }
 
 .staple-dot {
@@ -636,8 +635,8 @@ select.value {
   width: 32px;
 }
 
+/* One-off items: four circles to a row, as many rows as it takes. The page scrolls. */
 .item-grid {
-  touch-action: pan-y; /* a sideways swipe moves the chain */
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   grid-auto-rows: max-content;
@@ -646,16 +645,6 @@ select.value {
 
 .screen.page > .item-grid:first-of-type {
   margin-top: 12px;
-}
-
-.item-cell {
-  position: relative;
-}
-
-.sliver {
-  position: absolute;
-  top: 0;
-  left: calc(100% + 8px + (100% - 56px) / 2);
 }
 
 .add {

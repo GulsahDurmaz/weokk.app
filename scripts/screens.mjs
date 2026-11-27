@@ -192,12 +192,7 @@ const SCREENS = {
     })()` }, { wait: 700 }] },
   '11c': { path: '/meals', steps: [click('.food'), { wait: 400 }] },
   '14c': { path: '/shopping', steps: [click('.time-tap'), { wait: 300 }] },
-  '15b': {
-    path: '/shopping',
-    fixtures: { 'GET /api/items': { ...shopping, needed: [...manyItems, item('Sponges', 'needed', 'G')] } },
-    steps: [{ js: `(() => { const grid = document.querySelector('.item-grid'); const at = { bubbles: true, clientX: 300, clientY: 500 };
-      grid.dispatchEvent(new PointerEvent('pointerdown', at)); grid.dispatchEvent(new PointerEvent('pointerup', { ...at, clientX: 200 })); })()` }, { wait: 300 }],
-  },
+  '15b': { path: '/shopping', fixtures: { 'GET /api/items': { ...shopping, needed: [...manyItems, ...manyItems.map((entry) => ({ ...entry, id: `${entry.id}2`, name: `${entry.name} 2` }))] } }, steps: [{ js: `window.scrollTo(0, 5000)` }, { wait: 300 }] },
   '16': { path: '/shopping/settings' },
   '14d': { path: '/shopping', fixtures: { 'GET /api/items': { ...shopping, staples: [item('Milk', 'home', 'G', false, 'staple'), item('Eggs', 'needed', 'G', false, 'staple'), item('Rice', 'needed', 'G', true, 'staple'), item('Butter', 'unknown', 'G', false, 'staple'), item('Coffee', 'unknown', 'G', false, 'staple'), item('Bread', 'home', 'G', false, 'staple')] } }, steps: [{ js: `document.querySelectorAll('.staples .item')[1].dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))` }, { wait: 700 }] },
   '14e': { path: '/shopping', fixtures: { 'GET /api/items': { ...shopping, staples: [item('Milk', 'home', 'G', false, 'staple'), item('Eggs', 'needed', 'G', false, 'staple'), item('Rice', 'needed', 'G', true, 'staple'), item('Butter', 'unknown', 'G', false, 'staple'), item('Coffee', 'unknown', 'G', false, 'staple'), item('Bread', 'home', 'G', false, 'staple')] } } },

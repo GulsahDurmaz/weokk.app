@@ -48,6 +48,7 @@ Shapes are perfect circles only. No faces, no decorative lines or sparkles. Almo
 - The collection is permanent; a planned food stays in it with a small mark. The bowl icon opens the meals settings (cooking time, default portions, meals per week); the cooking time on the divider can be tapped to change it.
 
 **Shopping**
+- One-off items: a four-column grid of circles, all of them, growing downwards; the page scrolls. Buying one shrinks it away and the grid closes the gap. (The canvas still shows the earlier chain of twelve with a sliver.)
 - Everything is circles of the same size, in a 4-column grid.
 - Top row = staples (bought every week), horizontally scrollable, 4 visible. Three states: grey empty ring = unknown (nobody has looked); only a small grey dot, no ring = out at home, needs buying (a small grey bowl instead when this week's meals need it); filled black = at home. A tap cycles unknown → out → at home → out …; holding opens "Mark as unknown" and "Remove". Every Sunday at 00:05 the week starts again: what was at home is unknown, what was out stays out.
 - Below = one-off items as one chain in reading order. Empty ring = needed; tap → turns black (bought), then shrinks and disappears and the chain closes the gap. A sliver of the next circle shows at the bottom right when there are more.
