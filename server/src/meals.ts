@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
-import { DEFAULT_PORTIONS, MEAL_SLOTS, MEALS_FULL_WEEK, MEALS_PLAN_BY_WEEKDAY } from '@weok/shared';
+import { MEAL_SLOTS, MEALS_PLAN_BY_WEEKDAY } from '@weok/shared';
 import type { Food, HomeInput, MealPlan, PlannedMeal } from '@weok/shared';
 import type { Db } from './db.ts';
 import { HttpError } from './errors.ts';
@@ -26,10 +26,10 @@ export function mealWeek(timeZone: string, date = new Date()): { weekStart: stri
 }
 
 function homeWeek(scope: HomeScope, date: Date) {
-  const home = scope.get<{ timezone: string; cookingTime: string | null }>(
-    'SELECT timezone, cooking_time AS cookingTime FROM homes WHERE id = :home_id',
-  );
-  return { ...mealWeek(home?.timezone ?? 'UTC', date), cookingTime: home?.cookingTime ?? null };
+  const home = scope.get<{ timezone: string; cookingTime: string | null; target: number; portions: number }>(
+    'SELECT timezone, cooking_time AS cookingTime, meals_target AS target, default_portions AS portions FROM homes WHERE id = :home_id',
+  )!;
+  return { ...mealWeek(home.timezone, date), cookingTime: home.cookingTime, target: home.target, portions: home.portions };
 }
 
 function weekMeals(scope: HomeScope, weekStart: string): PlannedMeal[] {
@@ -42,9 +42,12 @@ function weekMeals(scope: HomeScope, weekStart: string): PlannedMeal[] {
   );
 }
 
-/** Everything the meals page shows. */
+/**
+ * Everything the meals page shows. The collection is all of the home's foods, always:
+ * planning one does not take it out, and neither does a new week.
+ */
 export function listMeals(scope: HomeScope, now = new Date()): MealPlan {
-  const week = homeWeek(scope, now);
+  const { portions: _portions, ...week } = homeWeek(scope, now);
   const foods = scope
     .all<Omit<Food, 'favorite' | 'ingredients'> & { favorite: number; ingredients: string }>(
       `SELECT id, name, favorite, ingredients, recipe_note AS recipeNote
@@ -95,21 +98,36 @@ export function deleteFood(scope: HomeScope, id: string): boolean {
   return scope.run('DELETE FROM foods WHERE home_id = :home_id AND id = :id', { id }).changes === 1;
 }
 
-/** Plans a food into the week being shown. Planning it twice returns the same meal. */
-export function planMeal(scope: HomeScope, foodId: string, now = new Date()): string {
-  const { weekStart } = homeWeek(scope, now);
+/**
+ * Plans a food into the week being shown: into the first empty slot, or, with `replace`,
+ * into the slot of that meal, whose food it takes the place of (dropping a food on an
+ * occupied circle). A new meal has the home's default number of portions. A food is in a
+ * week at most once: planning it again returns the meal it already is and moves nothing.
+ * The food stays in the collection either way.
+ */
+export function planMeal(scope: HomeScope, foodId: string, now = new Date(), options: { replace?: string } = {}): string {
+  const { weekStart, portions } = homeWeek(scope, now);
   if (!scope.get('SELECT 1 FROM foods WHERE home_id = :home_id AND id = :foodId', { foodId })) {
     throw new HttpError(404, 'No such food');
   }
   const planned = weekMeals(scope, weekStart);
   const existing = planned.find((meal) => meal.foodId === foodId);
   if (existing) return existing.id;
+  if (options.replace !== undefined) {
+    // The slot keeps its place (and its row); only what is cooked in it changes.
+    if (!planned.some((meal) => meal.id === options.replace)) throw new HttpError(404, 'No such meal');
+    scope.run(
+      'UPDATE planned_meals SET food_id = :foodId, portions_total = :portions, portions_left = :portions WHERE home_id = :home_id AND id = :id',
+      { id: options.replace, foodId, portions },
+    );
+    return options.replace;
+  }
   if (planned.length >= MEAL_SLOTS) throw new HttpError(409, 'The week is full');
   const id = randomUUID();
   scope.run(
     `INSERT INTO planned_meals (id, home_id, week_start, food_id, portions_total, portions_left)
      VALUES (:id, :home_id, :weekStart, :foodId, :portions, :portions)`,
-    { id, weekStart, foodId, portions: DEFAULT_PORTIONS },
+    { id, weekStart, foodId, portions },
   );
   return id;
 }
@@ -177,8 +195,10 @@ export function mealsInput(scope: HomeScope, date = new Date()): HomeInput['meal
             (SELECT count(*) FROM planned_meals WHERE home_id = :home_id) AS meals`,
   );
   if (!any || any.foods + any.meals === 0) return null;
-  const meals = weekMeals(scope, homeWeek(scope, date).weekStart);
+  const week = homeWeek(scope, date);
+  const meals = weekMeals(scope, week.weekStart);
   return {
+    target: week.target,
     chosen: meals.length,
     portionsLeft: meals.reduce((sum, meal) => sum + meal.portionsLeft, 0),
     portionsTotal: meals.reduce((sum, meal) => sum + meal.portionsTotal, 0),
@@ -252,12 +272,12 @@ export function registerMealRoutes(
 
   app.post('/api/meals', (req) => {
     const { session, scope } = context(req);
-    const { foodId } = z.object({ foodId: z.string().min(1).max(64) }).parse(req.body);
+    const { foodId, replace } = z.object({ foodId: z.string().min(1).max(64), replace: z.string().min(1).max(64).optional() }).parse(req.body);
     const before = listMeals(scope).meals.length;
-    const id = planMeal(scope, foodId);
+    const id = db.transaction(() => planMeal(scope, foodId, new Date(), { replace }))();
     const plan = listMeals(scope);
     // One entry when the week becomes complete, not one per meal.
-    if (before < MEALS_FULL_WEEK && plan.meals.length >= MEALS_FULL_WEEK) {
+    if (before < plan.target && plan.meals.length >= plan.target) {
       recordActivity(scope, session.memberId, 'meals', plan.planning ? 'Chose next week’s meals' : 'Chose this week’s meals');
     }
     publish(session.homeId, 'meal.planned', id, { foodId });

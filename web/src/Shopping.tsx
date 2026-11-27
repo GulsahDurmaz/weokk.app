@@ -5,7 +5,7 @@ import { api } from './api.ts';
 import { Icon } from './icons.tsx';
 import { useForeground, useLive } from './live.ts';
 import { navigate } from './nav.ts';
-import { WeeklyTimePicker } from './SettingsRows.tsx';
+import { WeeklyTimeDivider } from './SettingsRows.tsx';
 import { Sheet } from './Sheet.tsx';
 import { formatWeeklyTime } from './time.ts';
 import { useLongPress } from './useLongPress.ts';
@@ -109,8 +109,6 @@ export function Shopping() {
   const [adding, setAdding] = useState(false);
   /** The item whose sheet is open (held): a staple or a one-off. */
   const [held, setHeld] = useState<Item | null>(null);
-  /** The shopping time is being changed, right where it stands. */
-  const [timing, setTiming] = useState(false);
   // One-off items on their way out: just bought (black), then shrinking.
   const [leaving, setLeaving] = useState<Record<string, Leaving>>({});
   // How many balls the chain has been swiped along.
@@ -251,26 +249,12 @@ export function Shopping() {
       </div>
 
       {/* The shopping time divides the page; a tap changes it right here. */}
-      <div className="weekly-time">
-        <span className="rule" />
-        {timing ? (
-          <span className="time-pick">
-            <WeeklyTimePicker
-              label="Shopping time"
-              value={list.shoppingTime}
-              onChange={(shoppingTime) => void change((current) => ({ ...current, shoppingTime }), api.updateHome({ shoppingTime }))}
-            />
-            <button className="quiet" onClick={() => setTiming(false)}>
-              Done
-            </button>
-          </span>
-        ) : (
-          <button className="time-tap" aria-label={`Shopping time: ${list.shoppingTime ? formatWeeklyTime(list.shoppingTime) : 'not set'}. Change`} onClick={() => setTiming(true)}>
-            {list.shoppingTime ? formatWeeklyTime(list.shoppingTime) : 'Set a time'}
-          </button>
-        )}
-        <span className="rule short" />
-      </div>
+      <WeeklyTimeDivider
+        label="Shopping time"
+        value={list.shoppingTime}
+        text={list.shoppingTime ? formatWeeklyTime(list.shoppingTime) : null}
+        onChange={(shoppingTime) => void change((current) => ({ ...current, shoppingTime }), api.updateHome({ shoppingTime }))}
+      />
 
       <div className="item-grid" aria-label={chain.length > VISIBLE ? `${chain.length} things to buy; swipe sideways for more` : undefined} {...swipe}>
         {shown.map((item, index) => (

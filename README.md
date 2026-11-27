@@ -31,8 +31,9 @@ There, and only there, red means "done".
 
 ## What is in it
 
-- **Meals**: a collection of foods with optional recipes, up to four meals a week, and
-  portions that fade as they are eaten. A recipe sends its ingredients to the shopping list in one tap.
+- **Meals**: a permanent collection of foods with optional recipes. Drag a food up onto
+  one of the week's four circles to plan it; portions fade as they are eaten. A recipe
+  sends its ingredients to the shopping list in one tap.
 - **Shopping**: things you buy every week stand on a shelf: an empty ring means nobody has
   looked, a lone grey dot means it is out, full means it is at home. One-off items form a chain
   of circles that closes up as you buy them.
@@ -67,6 +68,9 @@ There, and only there, red means "done".
   bowl, when a meal needs it) says that thing has run out. The only red shopping ever shows
   is its circle on the home screen, sinking when the list needs attention. Shopping shows
   no initials either; who bought what is not the point.
+- **Drag to plan, tap to read.** In meals a tap always opens a card and never changes the
+  week; a food is planned by carrying it up to a circle (or with one button on its card).
+  The collection underneath is permanent: planning and a new week leave it as it is.
 - **A count is a size.** On the exercise page a ball's area is its number of workouts, the
   same in every view. On the home screen a circle's size is its section's state, not a count.
 

@@ -1,14 +1,21 @@
-import { useCallback, useEffect, useState } from 'react';
-import type { FormEvent } from 'react';
-import { MEAL_SLOTS, MEALS_FULL_WEEK } from '@weok/shared';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { FormEvent, PointerEvent } from 'react';
+import { MEAL_SLOTS } from '@weok/shared';
 import type { Food, MealPlan, PlannedMeal } from '@weok/shared';
 import { api } from './api.ts';
 import { Icon } from './icons.tsx';
 import { useForeground, useLive } from './live.ts';
 import { navigate } from './nav.ts';
+import { WeeklyTimeDivider } from './SettingsRows.tsx';
 import { Sheet } from './Sheet.tsx';
 import { parseWeeklyTime, WEEKDAYS } from './time.ts';
-import { useLongPress } from './useLongPress.ts';
+
+/** A food is picked up for dragging after it has been held this long without moving… */
+const HOLD_MS = 180;
+/** …a finger that moves further than this before then is scrolling the list. */
+const SCROLL_PX = 8;
+/** Once picked up, the drag begins with the first real movement. */
+const DRAG_PX = 4;
 
 /** "Sun 15:00", or "Today" / "Tomorrow" (emphasised) when cooking is that close. */
 function cookingLabel(value: string): { text: string; soon: boolean } {
@@ -24,10 +31,18 @@ function cookingLabel(value: string): { text: string; soon: boolean } {
  * A planned meal: the circle opens its recipe card; each dot underneath is a portion.
  * Tapping a dot eats one portion, tapping an eaten (faded) dot puts one back.
  */
-function Slot(props: { meal: PlannedMeal; showPortions: boolean; onPortions: (left: number) => void; onOpen: () => void }) {
+function Slot(props: {
+  meal: PlannedMeal;
+  showPortions: boolean;
+  /** A food is being dragged over this slot: dropping it here replaces this meal. */
+  target: boolean;
+  slotRef: (element: HTMLElement | null) => void;
+  onPortions: (left: number) => void;
+  onOpen: () => void;
+}) {
   const { meal } = props;
   return (
-    <div className="meal-slot">
+    <div className={props.target ? 'meal-slot target' : 'meal-slot'} ref={props.slotRef}>
       <button className="meal-open" aria-label={`${meal.name} – open the recipe`} onClick={props.onOpen}>
         <span className="meal-circle filled" />
         <span className="meal-name">{meal.name}</span>
@@ -51,17 +66,91 @@ function Slot(props: { meal: PlannedMeal; showPortions: boolean; onPortions: (le
   );
 }
 
-function FoodRow(props: { food: Food; planned: boolean; onPlan: () => void; onOpen: () => void }) {
+/**
+ * A food in the collection. A tap opens its card. Held for a moment and then moved, it is
+ * dragged (up, onto one of the week's circles); a finger that moves straight away is
+ * scrolling the list, which keeps working as usual.
+ */
+function FoodRow(props: {
+  food: Food;
+  planned: boolean;
+  onOpen: () => void;
+  onDrag: (x: number, y: number) => void;
+  onDrop: (x: number, y: number) => void;
+  onCancel: () => void;
+}) {
   const { food } = props;
-  const press = useLongPress(props.onOpen, props.onPlan);
+  const row = useRef<HTMLButtonElement>(null);
+  const press = useRef<{ x: number; y: number; timer: number; armed: boolean; dragging: boolean } | null>(null);
+  const dragged = useRef(false);
+
+  // Once a food is picked up, the page must not scroll under the finger. Touch scrolling
+  // can only be refused from a listener that is not passive, which React's are.
+  useEffect(() => {
+    const element = row.current;
+    if (!element) return;
+    const hold = (event: TouchEvent) => {
+      if (press.current?.armed) event.preventDefault();
+    };
+    element.addEventListener('touchmove', hold, { passive: false });
+    return () => element.removeEventListener('touchmove', hold);
+  }, []);
+  useEffect(() => () => clearTimeout(press.current?.timer), []);
+
+  const end = () => {
+    const current = press.current;
+    clearTimeout(current?.timer);
+    press.current = null;
+    return current;
+  };
+  const handlers = {
+    onPointerDown: (event: PointerEvent) => {
+      if (event.pointerType === 'mouse' && event.button !== 0) return;
+      dragged.current = false;
+      const current = { x: event.clientX, y: event.clientY, armed: false, dragging: false, timer: 0 };
+      current.timer = window.setTimeout(() => (current.armed = true), HOLD_MS);
+      press.current = current;
+    },
+    onPointerMove: (event: PointerEvent<HTMLButtonElement>) => {
+      const current = press.current;
+      if (!current) return;
+      const distance = Math.hypot(event.clientX - current.x, event.clientY - current.y);
+      if (!current.armed) {
+        if (distance > SCROLL_PX) end(); // moved at once: a scroll, not a pick-up
+        return;
+      }
+      if (!current.dragging) {
+        if (distance < DRAG_PX) return;
+        current.dragging = true;
+        dragged.current = true;
+        event.currentTarget.setPointerCapture(event.pointerId);
+      }
+      props.onDrag(event.clientX, event.clientY);
+    },
+    onPointerUp: (event: PointerEvent) => {
+      if (end()?.dragging) props.onDrop(event.clientX, event.clientY);
+    },
+    onPointerCancel: () => {
+      if (end()?.dragging) props.onCancel();
+    },
+    onContextMenu: (event: { preventDefault: () => void }) => event.preventDefault(),
+    // The click that ends a drag is not a tap.
+    onClick: () => {
+      if (!dragged.current) props.onOpen();
+      dragged.current = false;
+    },
+  };
+
   return (
     <button
+      ref={row}
       className={props.planned ? 'food planned' : 'food'}
-      aria-label={`${food.name}${food.favorite ? ', favourite' : ''}${props.planned ? ', planned this week' : ''}. Tap to plan, hold for the recipe`}
-      {...press}
+      aria-label={`${food.name}${food.favorite ? ', favourite' : ''}${props.planned ? ', planned this week' : ''}. Tap for its card; hold and drag it up to plan it`}
+      {...handlers}
     >
       <span className={food.favorite ? 'favorite-dot on' : 'favorite-dot'} />
-      {food.name}
+      <span className="grow">{food.name}</span>
+      {props.planned && <span className="planned-mark" aria-hidden="true" />}
     </button>
   );
 }
@@ -81,8 +170,21 @@ function Stepper(props: { label: string; value: number; min: number; max: number
   );
 }
 
-/** The recipe card (design 13). Opened by holding a meal or a food. */
-function FoodCard(props: { food: Food; meal?: PlannedMeal; act: (request: Promise<unknown>) => Promise<void>; onClose: () => void }) {
+/**
+ * The food card (design 13): recipe, ingredients, notes. Opened by tapping a food in the
+ * collection or a planned meal's circle. A food that is not in the week has "Add to this
+ * week" (the same as dragging it into the first empty slot); a planned one has "Take out
+ * of this week". Deleting the food for good is in the card's edit view.
+ */
+function FoodCard(props: {
+  food: Food;
+  meal?: PlannedMeal;
+  /** Plans the food into the first empty slot; absent when it is planned or the week is full. */
+  onPlan?: () => void;
+  weekFull: boolean;
+  act: (request: Promise<unknown>) => Promise<void>;
+  onClose: () => void;
+}) {
   const { food, meal, act } = props;
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(food.name);
@@ -168,6 +270,20 @@ function FoodCard(props: { food: Food; meal?: PlannedMeal; act: (request: Promis
       )}
       {food.recipeNote && <p className="recipe">{food.recipeNote}</p>}
 
+      {/* Without dragging: the same as dropping the food into the first empty slot. */}
+      {props.onPlan && (
+        <button
+          className="pill card-plan"
+          onClick={() => {
+            props.onPlan!();
+            props.onClose();
+          }}
+        >
+          Add to this week
+        </button>
+      )}
+      {!meal && !props.onPlan && props.weekFull && <p className="hint">This week is full. Drag it onto a meal to replace that one.</p>}
+
       <div className="card-actions">
         <div className="card-links">
           <button className="quiet" onClick={() => setEditing(true)}>
@@ -227,10 +343,17 @@ function AddFoodSheet({ onAdd, onClose }: { onAdd: (name: string) => Promise<voi
   );
 }
 
+/** Where a dragged food is: over slot n, elsewhere in the top area, or nowhere that counts. */
+type Over = number | 'top' | null;
+
 export function Meals() {
   const [plan, setPlan] = useState<MealPlan | undefined>(undefined);
   const [adding, setAdding] = useState(false);
   const [open, setOpen] = useState<{ foodId: string; mealId?: string } | null>(null);
+  /** The food being dragged, with where the finger is. */
+  const [drag, setDrag] = useState<{ food: Food; x: number; y: number; over: Over } | null>(null);
+  const slots = useRef<(HTMLElement | null)[]>([]);
+  const divider = useRef<HTMLDivElement>(null);
 
   const load = useCallback(() => api.meals().then(setPlan, () => {}), []);
   useEffect(() => void load(), [load]);
@@ -256,44 +379,78 @@ export function Meals() {
   const planned = new Set(plan.meals.map((meal) => meal.foodId));
   const full = plan.meals.length >= MEAL_SLOTS;
   // On the weekend every open slot is red until the week is full.
-  const urgent = plan.planning && plan.meals.length < MEALS_FULL_WEEK;
+  const urgent = plan.planning && plan.meals.length < plan.target;
   const cooking = plan.cookingTime ? cookingLabel(plan.cookingTime) : null;
   const openFood = open && plan.foods.find((food) => food.id === open.foodId);
-  const openMeal = open?.mealId ? plan.meals.find((meal) => meal.id === open.mealId) : undefined;
+  // A planned food's card is the same card wherever it was opened from: with its portions
+  // and "Take out of this week".
+  const openMeal = open ? plan.meals.find((meal) => (open.mealId ? meal.id === open.mealId : meal.foodId === open.foodId)) : undefined;
+
+  /** What is under the finger: one of the week's circles, the rest of the top area, or nothing. */
+  function over(x: number, y: number): Over {
+    for (const [index, element] of slots.current.entries()) {
+      const box = element?.getBoundingClientRect();
+      if (box && x >= box.left && x <= box.right && y >= box.top && y <= box.bottom) return index;
+    }
+    const line = divider.current?.getBoundingClientRect();
+    return line && y < line.top ? 'top' : null;
+  }
+  /** The slot a drop would fill: the occupied one under the finger, otherwise the first empty one. */
+  const landing = (where: Over): number | null => {
+    if (where === null) return null;
+    if (typeof where === 'number' && plan.meals[where]) return where;
+    return full ? null : plan.meals.length;
+  };
+  function drop(food: Food, x: number, y: number) {
+    const slot = landing(over(x, y));
+    setDrag(null);
+    if (slot === null) return; // dropped elsewhere: nothing happens
+    const occupied = plan!.meals[slot];
+    // On an occupied circle the food replaces that meal; anywhere else up there it takes the first empty slot.
+    void act(api.planMeal(food.id, occupied?.id));
+  }
+  const target = drag ? landing(drag.over) : null;
 
   return (
-    <main className="screen page">
+    <main className={drag ? 'screen page dragging' : 'screen page'}>
       <button className="back" aria-label="Back" onClick={() => navigate('/')}>
         <Icon name="back" size={22} />
       </button>
-      <span className="page-icon" aria-hidden="true">
+      <button className="basket" aria-label="Meals settings" onClick={() => navigate('/meals/settings')}>
         <Icon name="meals" size={22} />
-      </span>
+      </button>
 
       <div className="meal-slots">
         {Array.from({ length: MEAL_SLOTS }, (_, index) => {
           const meal = plan.meals[index];
+          const ref = (element: HTMLElement | null) => void (slots.current[index] = element);
           return meal ? (
             <Slot
               key={meal.id}
               meal={meal}
               showPortions={!plan.planning}
+              target={target === index}
+              slotRef={ref}
               onPortions={(left) => setPortions(meal, left)}
               onOpen={() => setOpen({ foodId: meal.foodId, mealId: meal.id })}
             />
           ) : (
-            <span key={index} className="meal-slot" role="img" aria-label="Empty meal slot – choose a meal below">
+            <span key={index} ref={ref} className={target === index ? 'meal-slot target' : 'meal-slot'} role="img" aria-label="Empty meal slot – drag a food here, or use “Add to this week” on its card">
               <span className={urgent ? 'meal-circle urgent' : 'meal-circle'} />
             </span>
           );
         })}
       </div>
 
-      <div className="weekly-time">
-        <span className="rule" />
-        {cooking && <span className={cooking.soon ? 'soon' : ''}>{cooking.text}</span>}
-        <span className="rule short" />
-      </div>
+      {/* The cooking time divides the page; a tap changes it right here, as on the shopping page. */}
+      <WeeklyTimeDivider
+        ref={divider}
+        label="Cooking time"
+        value={plan.cookingTime}
+        text={cooking?.text ?? null}
+        soon={cooking?.soon}
+        onChange={(cookingTime) => void act(api.updateHome({ cookingTime }))}
+      />
 
       <div className="foods">
         {plan.foods.map((food) => (
@@ -301,18 +458,38 @@ export function Meals() {
             key={food.id}
             food={food}
             planned={planned.has(food.id)}
-            onPlan={() => !planned.has(food.id) && !full && void act(api.planMeal(food.id))}
             onOpen={() => setOpen({ foodId: food.id })}
+            onDrag={(x, y) => setDrag({ food, x, y, over: over(x, y) })}
+            onDrop={(x, y) => drop(food, x, y)}
+            onCancel={() => setDrag(null)}
           />
         ))}
       </div>
+
+      {/* The food under the finger: a small black circle with its name. */}
+      {drag && (
+        <div className="food-ghost" style={{ left: drag.x, top: drag.y }} aria-hidden="true">
+          <span className="ghost-circle" />
+          <span className="ghost-name">{drag.food.name}</span>
+        </div>
+      )}
 
       <button className="add" aria-label="Add a new food" onClick={() => setAdding(true)}>
         <Icon name="plus" size={18} />
       </button>
 
       {adding && <AddFoodSheet onAdd={(name) => act(api.addFood(name))} onClose={() => setAdding(false)} />}
-      {openFood && <FoodCard key={openFood.id} food={openFood} meal={openMeal} act={act} onClose={() => setOpen(null)} />}
+      {openFood && (
+        <FoodCard
+          key={openFood.id}
+          food={openFood}
+          meal={openMeal}
+          weekFull={full}
+          onPlan={!planned.has(openFood.id) && !full ? () => void act(api.planMeal(openFood.id)) : undefined}
+          act={act}
+          onClose={() => setOpen(null)}
+        />
+      )}
     </main>
   );
 }

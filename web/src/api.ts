@@ -92,7 +92,15 @@ export const api = {
   /** The birthday of anyone in the home: your own or your partner's. */
   updateMember: (id: string, changes: { birthday: string }) => request('PATCH', `/api/members/${id}`, changes),
 
-  updateHome: (changes: { name?: string; metOn?: string | null; shoppingTime?: string; cookingTime?: string; reminderTime?: string }) =>
+  updateHome: (changes: {
+    name?: string;
+    metOn?: string | null;
+    shoppingTime?: string;
+    cookingTime?: string;
+    reminderTime?: string;
+    mealsTarget?: number;
+    defaultPortions?: number;
+  }) =>
     request('PATCH', '/api/home', changes),
 
   items: () => request<ShoppingList>('GET', '/api/items'),
@@ -115,7 +123,8 @@ export const api = {
   foodToShopping: (id: string) => request<{ added: number }>('POST', `/api/foods/${id}/to-shopping`),
 
   /** Plans the food into the week the meals page shows. */
-  planMeal: (foodId: string) => request<{ id: string }>('POST', '/api/meals', { foodId }),
+  /** Plans a food into the first empty slot of the week, or in place of the meal `replace`. */
+  planMeal: (foodId: string, replace?: string) => request<{ id: string }>('POST', '/api/meals', replace ? { foodId, replace } : { foodId }),
 
   updateMeal: (id: string, changes: { portionsTotal?: number; portionsLeft?: number }) =>
     request('PATCH', `/api/meals/${id}`, changes),

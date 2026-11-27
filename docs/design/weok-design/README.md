@@ -43,6 +43,10 @@ Shapes are perfect circles only. No faces, no decorative lines or sparkles. Almo
 - Portion dots under each meal fade as portions are eaten.
 - A recipe is optional; a recipe card can send all ingredients to shopping in one tap.
 
+**Meals (interactions)**
+- Tap a food in the collection: its card. Hold briefly and drag it up onto one of the week's circles: it is planned into that slot (an occupied circle is replaced; elsewhere in the top area the first empty slot). The dragged food is a small black circle with its name; the slot under it is highlighted. The card also has "Add to this week".
+- The collection is permanent; a planned food stays in it with a small mark. The bowl icon opens the meals settings (cooking time, default portions, meals per week); the cooking time on the divider can be tapped to change it.
+
 **Shopping**
 - Everything is circles of the same size, in a 4-column grid.
 - Top row = staples (bought every week), horizontally scrollable, 4 visible. Three states: grey empty ring = unknown (nobody has looked); only a small grey dot, no ring = out at home, needs buying (a small grey bowl instead when this week's meals need it); filled black = at home. A tap cycles unknown → out → at home → out …; holding opens "Mark as unknown" and "Remove". Every Sunday at 00:05 the week starts again: what was at home is unknown, what was out stays out.

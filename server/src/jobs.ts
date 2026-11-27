@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { FastifyInstance } from 'fastify';
 import cron from 'node-cron';
-import { APP_NAME, MEALS_FULL_WEEK, SHOPPING_WARN_MINUTES, SUNDAY } from '@weok/shared';
+import { APP_NAME, SHOPPING_WARN_MINUTES, SUNDAY } from '@weok/shared';
 import type { Db } from './db.ts';
 import { timeZone, trackedWeek, weekProgress } from './exercise.ts';
 import { resetShoppingWeek } from './items.ts';
@@ -84,7 +84,8 @@ export function createJobs(deps: JobDeps) {
   /** Sunday at the home's reminder time: whoever still has planning to do is told what. */
   async function planningReminder(scope: HomeScope, now: Date): Promise<void> {
     const zone = timeZone(scope);
-    const mealsMissing = listMeals(scope, now).meals.length < MEALS_FULL_WEEK;
+    const plan = listMeals(scope, now);
+    const mealsMissing = plan.meals.length < plan.target;
     const progress = weekProgress(scope, trackedWeek(zone, now).weekStart, localDate(zone, now));
     for (const person of progress) {
       const sportMissing = person.target > 0 && person.done + person.booked < person.target;

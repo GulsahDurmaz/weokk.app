@@ -123,6 +123,17 @@ test('exercise: jumps only when everyone reached their target; lift = 34 + 28 ×
   assert.equal(lift(6, 4).lift, JUMP_BASE_LIFT + 3 * JUMP_LIFT_PER_EXTRA);
 });
 
+test('meals: the home\'s own target replaces the default of three', () => {
+  const weekend = { weekday: 6, minutes: 600 };
+  const meals = (chosen: number, target?: number) => homeState({ ...base, now: weekend, meals: { chosen, portionsLeft: chosen * 4, portionsTotal: chosen * 4, target } })[MEALS]!;
+  // By default three meals make a full week.
+  assert.deepEqual([meals(2).state, meals(3).state, meals(3).size], ['sinking', 'pressing', 1]);
+  // With a target of two, two are a full week; with four, three are not enough.
+  assert.deepEqual([meals(1, 2).state, meals(2, 2).state, meals(2, 2).size], ['sinking', 'pressing', 1]);
+  assert.deepEqual([meals(3, 4).state, meals(3, 4).size, meals(4, 4).state], ['sinking', 0.75, 'pressing']);
+  assert.deepEqual([meals(1, 1).state, meals(1, 1).size], ['pressing', 1]);
+});
+
 test('date night: one per month; red until planned, growing slightly as it comes closer, "done" once it has been', () => {
   const heart = (done: boolean, daysToNext: number | null) => circle({ events: { done, daysToNext } }, EVENTS);
   // Nothing this month and nothing planned for the rest of it: small, red, sinking.

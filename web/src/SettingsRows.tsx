@@ -1,7 +1,8 @@
 // Settings rows that are shown on more than one settings page (the main one, the exercise
 // page's and the date night page's). Each is written once here, with its own saving.
-import { useEffect, useState } from 'react';
+import { forwardRef, useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
+import { MAX_PORTIONS, MEAL_SLOTS } from '@weok/shared';
 import type { CalendarLinks, Item, Me } from '@weok/shared';
 import { api } from './api.ts';
 import { CalendarLinksForm } from './CalendarLinks.tsx';
@@ -199,5 +200,98 @@ export function StaplesRow({ onChanged }: { onChanged: () => void }) {
         </Sheet>
       )}
     </>
+  );
+}
+
+/**
+ * The line across a section page that carries its weekly time ("Sat 10:00"). Tapping the
+ * time shows a day and a time to pick right there; it is saved at once, and it is the
+ * same value as in settings. Used by the shopping page and the meals page.
+ */
+export const WeeklyTimeDivider = forwardRef<HTMLDivElement, { label: string; value: string | null; text: string | null; soon?: boolean; onChange: (value: string) => void }>(
+  function WeeklyTimeDivider(props, ref) {
+    const [picking, setPicking] = useState(false);
+    return (
+      <div className="weekly-time" ref={ref}>
+        <span className="rule" />
+        {picking ? (
+          <span className="time-pick">
+            <WeeklyTimePicker label={props.label} value={props.value} onChange={props.onChange} />
+            <button className="quiet" onClick={() => setPicking(false)}>
+              Done
+            </button>
+          </span>
+        ) : (
+          <button className={props.soon ? 'time-tap soon' : 'time-tap'} aria-label={`${props.label}: ${props.text ?? 'not set'}. Change`} onClick={() => setPicking(true)}>
+            {props.text ?? 'Set a time'}
+          </button>
+        )}
+        <span className="rule short" />
+      </div>
+    );
+  },
+);
+
+/** When the home cooks. The same value as the divider on the meals page. */
+export function CookingTimeRow({ me, onChanged }: { me: Me; onChanged: () => void }) {
+  return (
+    <WeeklyTimeRow
+      icon="meals"
+      label="Cooking time"
+      value={me.home.cookingTime}
+      onChange={(cookingTime) => void api.updateHome({ cookingTime }).then(onChanged, onChanged)}
+    />
+  );
+}
+
+/** A settings row with a number and − / + around it. */
+function StepperRow(props: { icon: 'meals'; label: string; value: number; min: number; max: number; onChange: (value: number) => void }) {
+  const [value, setValue] = useState(props.value);
+  const change = (next: number) => {
+    const clamped = Math.min(props.max, Math.max(props.min, next));
+    if (clamped === value) return;
+    setValue(clamped); // shown at once, then saved
+    props.onChange(clamped);
+  };
+  return (
+    <div className="row">
+      <Icon name={props.icon} />
+      <span className="grow">{props.label}</span>
+      <button className="ring small" aria-label={`${props.label}: fewer`} disabled={value <= props.min} onClick={() => change(value - 1)}>
+        −
+      </button>
+      <span className="value strong">{value}</span>
+      <button className="ring small" aria-label={`${props.label}: more`} disabled={value >= props.max} onClick={() => change(value + 1)}>
+        +
+      </button>
+    </div>
+  );
+}
+
+/** How many portions a newly planned meal has. Meals already planned keep theirs. */
+export function DefaultPortionsRow({ me, onChanged }: { me: Me; onChanged: () => void }) {
+  return (
+    <StepperRow
+      icon="meals"
+      label="Portions for a new meal"
+      value={me.home.defaultPortions}
+      min={1}
+      max={MAX_PORTIONS}
+      onChange={(defaultPortions) => void api.updateHome({ defaultPortions }).then(onChanged, onChanged)}
+    />
+  );
+}
+
+/** How many meals make a full week: the home circle and the red empty slots follow it. */
+export function MealsTargetRow({ me, onChanged }: { me: Me; onChanged: () => void }) {
+  return (
+    <StepperRow
+      icon="meals"
+      label="Meals per week"
+      value={me.home.mealsTarget}
+      min={1}
+      max={MEAL_SLOTS}
+      onChange={(mealsTarget) => void api.updateHome({ mealsTarget }).then(onChanged, onChanged)}
+    />
   );
 }

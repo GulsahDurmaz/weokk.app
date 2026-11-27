@@ -865,8 +865,76 @@ button.page-icon {
   -webkit-touch-callout: none;
 }
 
-.food.planned {
-  opacity: 0.35;
+/* Planned this week: the food stays in the list, as readable as the others, with a
+   small mark at the end of its row. */
+.food .grow {
+  flex: 1;
+}
+
+/* (A small ring, so that it is not mistaken for the favourite dot at the start of the row.) */
+.planned-mark {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  box-sizing: border-box;
+  margin-right: 4px;
+  border-radius: 50%;
+  border: 1.5px solid var(--ink);
+  opacity: 0.6;
+}
+
+/* A food being dragged up to the week: a small black circle with its name follows the
+   finger, and the slot it would land in lights up. */
+.food-ghost {
+  position: fixed;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  transform: translate(-50%, -110%);
+  pointer-events: none;
+}
+
+.ghost-circle {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--ink);
+  box-shadow: 0 6px 16px rgba(26, 26, 26, 0.18);
+}
+
+.ghost-name {
+  max-width: 140px;
+  font-size: 12px;
+  line-height: 15px;
+  text-align: center;
+}
+
+.meal-slot.target .meal-circle {
+  border-color: var(--ink);
+  border-width: 2.5px;
+  transform: scale(1.08);
+}
+
+.meal-slot.target .meal-circle.filled {
+  outline: 2px solid var(--ink);
+  outline-offset: 4px;
+}
+
+.meal-circle {
+  transition: transform 0.15s ease;
+}
+
+/* While dragging, nothing is selected and the list does not scroll under the finger. */
+.screen.page.dragging {
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+}
+
+.card-plan {
+  margin-top: 18px;
 }
 
 .favorite-dot {

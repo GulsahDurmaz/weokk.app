@@ -9,6 +9,7 @@ import { ExerciseSettings } from './ExerciseSettings.tsx';
 import { Home } from './Home.tsx';
 import { Invite } from './Invite.tsx';
 import { Meals } from './Meals.tsx';
+import { MealsSettings } from './MealsSettings.tsx';
 import { navigate, usePath } from './nav.ts';
 import { Recover } from './Recover.tsx';
 import { Settings } from './Settings.tsx';
@@ -38,6 +39,7 @@ export function App() {
   if (path === '/shopping') return <Shopping />;
   if (path === '/shopping/settings') return <ShoppingSettings me={me} onChanged={refresh} />;
   if (path === '/meals') return <Meals />;
+  if (path === '/meals/settings') return <MealsSettings me={me} onChanged={refresh} />;
   if (path === '/exercise') return <Exercise />;
   if (path === '/exercise/settings') return <ExerciseSettings me={me} onChanged={refresh} />;
   if (path === '/events') return <DateNight />;

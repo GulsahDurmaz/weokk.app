@@ -6,14 +6,15 @@ export const SATURDAY = 6;
 export const SUNDAY = 7;
 
 // Meals
-/** This many chosen meals make a full week. */
+/** This many chosen meals make a full week, unless the home has set its own number (1 to MEAL_SLOTS). */
 export const MEALS_FULL_WEEK = 3;
 /** From this weekday (00:00) on, fewer chosen meals than a full week is "not planned". */
 export const MEALS_PLAN_BY_WEEKDAY = SATURDAY;
 /** The meals page has this many slots: a full week plus one. */
 export const MEAL_SLOTS = 4;
-/** A newly planned meal has this many portions until someone says otherwise. */
+/** A newly planned meal has this many portions, unless the home has set its own default (1 to MAX_PORTIONS). */
 export const DEFAULT_PORTIONS = 4;
+export const MAX_PORTIONS = 12;
 /** How much of its size a full meals circle loses when every portion is eaten. */
 export const MEALS_PORTION_SHRINK = 0.2;
 

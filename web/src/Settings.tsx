@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import type { Me } from '@weok/shared';
 import { api } from './api.ts';
 import { ExerciseRows } from './ExerciseSettings.tsx';
-import { BirthdayRow, CalendarRow, MetOnRow, ShoppingTimeRow, StaplesRow, WeeklyTimeRow } from './SettingsRows.tsx';
+import { BirthdayRow, CalendarRow, CookingTimeRow, MetOnRow, ShoppingTimeRow, StaplesRow } from './SettingsRows.tsx';
 import { Icon } from './icons.tsx';
 import { InviteLink, useInviteLink } from './InviteLink.tsx';
 import { navigate } from './nav.ts';
@@ -63,12 +63,7 @@ export function Settings(props: { me: Me; onChanged: () => void; onSignedOut: ()
         <ExerciseRows me={me} onChanged={onChanged} />
         <StaplesRow onChanged={onChanged} />
         <ShoppingTimeRow me={me} onChanged={onChanged} />
-        <WeeklyTimeRow
-          icon="meals"
-          label="Cooking time"
-          value={me.home.cookingTime}
-          onChange={(cookingTime) => void save(api.updateHome({ cookingTime }))}
-        />
+        <CookingTimeRow me={me} onChanged={onChanged} />
         <label className="row">
           <span className="spacer" />
           <span className="grow">Planning reminder</span>

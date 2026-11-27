@@ -45,8 +45,11 @@ export interface Circle {
 export interface HomeInput {
   /** Local time in the home's time zone. weekday: 1 = Monday … 7 = Sunday. */
   now: { weekday: number; minutes: number };
-  /** The week being planned or eaten: the coming week from Saturday on. */
-  meals: { chosen: number; portionsLeft: number; portionsTotal: number } | null;
+  /**
+   * The week being planned or eaten: the coming week from Saturday on. target: how many
+   * meals make a full week in this home (MEALS_FULL_WEEK when it is not given).
+   */
+  meals: { chosen: number; portionsLeft: number; portionsTotal: number; target?: number } | null;
   /** minutesToShopping: time until the home's next shopping time, null if none is set. */
   shopping: { needed: number; minutesToShopping: number | null } | null;
   /**
@@ -83,9 +86,10 @@ function meals(input: HomeInput): Circle {
   if (!data) return empty('meals');
   const planning = input.now.weekday >= MEALS_PLAN_BY_WEEKDAY;
   // On the weekend the week must be fully planned; on a weekday there must be food left.
-  const sinking = planning ? data.chosen < MEALS_FULL_WEEK : data.portionsLeft <= 0;
+  const full = data.target ?? MEALS_FULL_WEEK;
+  const sinking = planning ? data.chosen < full : data.portionsLeft <= 0;
   const portions = data.portionsTotal > 0 ? clamp01(data.portionsLeft / data.portionsTotal) : 1;
-  const size = (data.chosen / MEALS_FULL_WEEK) * (1 - MEALS_PORTION_SHRINK * (1 - portions));
+  const size = (data.chosen / full) * (1 - MEALS_PORTION_SHRINK * (1 - portions));
   return settle('meals', size, sinking);
 }
 

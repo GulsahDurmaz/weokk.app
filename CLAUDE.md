@@ -101,7 +101,9 @@ Work on one milestone at a time, only when asked. Commit to git at the end of ev
 - `mealWeek()` decides which week the page and the home screen are about: the current week on weekdays, the coming week from Saturday 00:00 (home time). `planned_meals.week_start` is that week's Monday as `YYYY-MM-DD`.
 - Up to `MEAL_SLOTS` (4) meals per week, a food at most once. A new meal has `DEFAULT_PORTIONS` (4).
 - "Needed for a meal" on shopping items is set only by `ingredientsToShopping()` (the card's button) and cleared when the item is bought.
-- Gestures: in lists, tap = the main action and hold = details or removal (`web/src/useLongPress.ts`). A planned meal's circle opens its card; its portion dots are tapped to eat or restore a portion.
+- Gestures: a planned meal's circle opens its card; its portion dots are tapped to eat or restore a portion. In the collection a tap opens the food's card, and a food is planned by dragging it up onto a circle (hold briefly, then move; `FoodRow` in `Meals.tsx`) or with "Add to this week" on its card. `planMeal(..., { replace })` puts a food into an occupied slot in place.
+- The collection is permanent: nothing but "Delete this food" removes a food. Never delete or hide foods when planning or in a job.
+- The meals-per-week target and the default portions are home settings (`homes.meals_target`, `homes.default_portions`), not the constants: read them through `listMeals().target` / `mealsInput().target`. The constants are only the defaults.
 
 ## Exercise
 

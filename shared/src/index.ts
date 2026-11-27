@@ -29,6 +29,10 @@ export interface Me {
     cookingTime: string | null;
     /** The Sunday planning reminder, HH:MM. */
     reminderTime: string;
+    /** How many meals make a full week (the home circle and the red empty slots follow it). */
+    mealsTarget: number;
+    /** How many portions a newly planned meal has. */
+    defaultPortions: number;
     /** How many things the home buys every week. */
     staples: number;
   };
@@ -91,8 +95,13 @@ export interface MealPlan {
   /** True from Saturday on: the week shown is the coming one, being chosen and cooked for. */
   planning: boolean;
   cookingTime: string | null;
+  /** How many meals make a full week in this home. */
+  target: number;
   meals: PlannedMeal[];
-  /** The food collection, favourites first. */
+  /**
+   * The food collection, favourites first. It is permanent: planning a food leaves it
+   * here, and so does a new week. A food goes only when someone deletes it from its card.
+   */
   foods: Food[];
 }
 

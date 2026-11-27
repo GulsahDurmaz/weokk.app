@@ -8,7 +8,7 @@ import {
 } from '@simplewebauthn/server';
 import type { AuthenticationResponseJSON, RegistrationResponseJSON } from '@simplewebauthn/server';
 import { z } from 'zod';
-import { APP_NAME, homeState } from '@weok/shared';
+import { APP_NAME, homeState, MAX_PORTIONS, MEAL_SLOTS } from '@weok/shared';
 import type { Circle, Me } from '@weok/shared';
 import {
   findMemberByRecoveryCode,
@@ -281,6 +281,7 @@ export function registerRoutes(
     if (!member) throw new HttpError(401, 'Not signed in');
     const home = scope.get<Me['home']>(
       `SELECT name, met_on AS metOn, shopping_time AS shoppingTime, cooking_time AS cookingTime, reminder_time AS reminderTime,
+              meals_target AS mealsTarget, default_portions AS defaultPortions,
               (SELECT count(*) FROM items WHERE home_id = :home_id AND kind = 'staple') AS staples
        FROM homes WHERE id = :home_id`,
     );
@@ -343,6 +344,8 @@ export function registerRoutes(
         shoppingTime: z.string().regex(WEEKLY_TIME),
         cookingTime: z.string().regex(WEEKLY_TIME),
         reminderTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
+        mealsTarget: z.number().int().min(1).max(MEAL_SLOTS),
+        defaultPortions: z.number().int().min(1).max(MAX_PORTIONS),
       })
       .partial()
       .parse(req.body);
@@ -361,6 +364,12 @@ export function registerRoutes(
     }
     if (changes.cookingTime !== undefined) {
       scope.run('UPDATE homes SET cooking_time = :value WHERE id = :home_id', { value: changes.cookingTime });
+    }
+    if (changes.mealsTarget !== undefined) {
+      scope.run('UPDATE homes SET meals_target = :value WHERE id = :home_id', { value: changes.mealsTarget });
+    }
+    if (changes.defaultPortions !== undefined) {
+      scope.run('UPDATE homes SET default_portions = :value WHERE id = :home_id', { value: changes.defaultPortions });
     }
     publish(session.homeId, 'home.updated', session.homeId, changes);
     return { ok: true };

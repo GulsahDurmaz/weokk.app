@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { Circle, MealPlan, ShoppingList } from '@weok/shared';
+import { homeState } from '@weok/shared';
+import type { Circle, Me, MealPlan, ShoppingList } from '@weok/shared';
 import { buildApp } from '../src/app.ts';
-import { addItem, listItems, setItemState } from '../src/items.ts';
+import { homeInput } from '../src/home.ts';
+import { addItem, listItems, resetShoppingWeek, setItemState } from '../src/items.ts';
 import {
   addFood,
   eatPortion,
@@ -78,7 +80,7 @@ test('planning a week: up to four meals, each once; the plan belongs to its week
 
   const week = listMeals(scope, WEDNESDAY);
   assert.deepEqual(names(week.meals), ['A', 'B', 'C', 'D']);
-  assert.deepEqual([week.weekStart, week.planning, week.cookingTime], ['2026-11-30', false, '7 15:00']);
+  assert.deepEqual([week.weekStart, week.planning, week.cookingTime, week.target], ['2026-11-30', false, '7 15:00', 3]);
   assert.deepEqual(week.meals[0], { id: first, foodId: a, name: 'A', portionsTotal: 4, portionsLeft: 4 });
 
   // On Saturday the page turns to the coming week, which is still empty.
@@ -163,13 +165,13 @@ test('the home screen follows the plan', () => {
 
   const foods = ['A', 'B', 'C'].map((name) => addFood(scope, g.memberId, name));
   // A collection but nothing planned: on a weekday that is "no food left".
-  assert.deepEqual(mealsInput(scope, WEDNESDAY), { chosen: 0, portionsLeft: 0, portionsTotal: 0 });
+  assert.deepEqual(mealsInput(scope, WEDNESDAY), { target: 3, chosen: 0, portionsLeft: 0, portionsTotal: 0 });
 
   const meals = foods.map((food) => planMeal(scope, food, WEDNESDAY));
   eatPortion(scope, meals[0]!);
-  assert.deepEqual(mealsInput(scope, WEDNESDAY), { chosen: 3, portionsLeft: 11, portionsTotal: 12 });
+  assert.deepEqual(mealsInput(scope, WEDNESDAY), { target: 3, chosen: 3, portionsLeft: 11, portionsTotal: 12 });
   // From Saturday the circle is about the coming week, which is not planned yet.
-  assert.deepEqual(mealsInput(scope, SATURDAY), { chosen: 0, portionsLeft: 0, portionsTotal: 0 });
+  assert.deepEqual(mealsInput(scope, SATURDAY), { target: 3, chosen: 0, portionsLeft: 0, portionsTotal: 0 });
 });
 
 test('meals API: one home cannot see or change another home\'s foods and plans', async () => {
@@ -225,5 +227,114 @@ test('meals API: one home cannot see or change another home\'s foods and plans',
   assert.equal((await plan(b.memberId)).cookingTime, '7 15:00');
   assert.equal((await call(a.memberId, 'DELETE', `/api/foods/${food}`)).statusCode, 200);
   assert.deepEqual([(await plan(a.memberId)).foods, (await plan(a.memberId)).meals], [[], []]);
+  await app.close();
+});
+
+test('dropping a food on a slot: an empty one is the first empty slot, an occupied one is replaced in place', () => {
+  const db = freshDb();
+  const g = newHome(db, 'G');
+  const scope = homeScope(db, g.homeId);
+  const [a, b, c, d, e] = ['A', 'B', 'C', 'D', 'E'].map((name) => addFood(scope, g.memberId, name)) as [string, string, string, string, string];
+  const week = () => listMeals(scope, WEDNESDAY).meals;
+  const [first, second] = [planMeal(scope, a, WEDNESDAY), planMeal(scope, b, WEDNESDAY)];
+  planMeal(scope, c, WEDNESDAY);
+  eatPortion(scope, second);
+
+  // D is dropped on the second circle: it takes B's place, in that slot, with fresh portions.
+  assert.equal(planMeal(scope, d, WEDNESDAY, { replace: second }), second);
+  assert.deepEqual(week().map((meal) => [meal.name, meal.portionsLeft, meal.portionsTotal]), [['A', 4, 4], ['D', 4, 4], ['C', 4, 4]]);
+  // A food is in the week once: dropping one that is already planned moves nothing.
+  assert.equal(planMeal(scope, a, WEDNESDAY, { replace: second }), first);
+  assert.deepEqual(names(week()), ['A', 'D', 'C']);
+  // Replacing works when the week is full too; a plain drop then has nowhere to go.
+  planMeal(scope, b, WEDNESDAY);
+  assert.throws(() => planMeal(scope, e, WEDNESDAY), /full/);
+  planMeal(scope, e, WEDNESDAY, { replace: first });
+  assert.deepEqual(names(week()), ['E', 'D', 'C', 'B']);
+  // Only a meal of the week being shown can be replaced.
+  assert.throws(() => planMeal(scope, a, WEDNESDAY, { replace: 'no-such-meal' }), /No such meal/);
+  assert.throws(() => planMeal(scope, a, SATURDAY, { replace: first }), /No such meal/);
+});
+
+test('the collection is permanent: planning, a new week and the weekly reset leave it unchanged', async () => {
+  const db = freshDb();
+  const g = newHome(db, 'G');
+  const scope = homeScope(db, g.homeId);
+  const [chili, curry, soup] = ['Chili', 'Curry', 'Soup'].map((name) => addFood(scope, g.memberId, name)) as [string, string, string];
+  updateFood(scope, curry, { favorite: true, ingredients: ['Rice', 'Coconut milk'], recipeNote: 'Simmer.' });
+  const collection = (date: Date) => listMeals(scope, date).foods;
+  const before = collection(WEDNESDAY);
+  assert.deepEqual(names(before), ['Curry', 'Chili', 'Soup']);
+
+  // Planning a food does not take it out of the list: it can be opened and planned again later.
+  const meal = planMeal(scope, chili, WEDNESDAY);
+  planMeal(scope, curry, WEDNESDAY);
+  assert.deepEqual(collection(WEDNESDAY), before);
+  // Nor does replacing it in its slot, eating it up, or taking it out of the week.
+  planMeal(scope, soup, WEDNESDAY, { replace: meal });
+  for (let portion = 0; portion < 4; portion++) eatPortion(scope, meal);
+  removeMeal(scope, meal);
+  assert.deepEqual(collection(WEDNESDAY), before);
+
+  // A new week: the page turns on Saturday, the shopping week on Sunday, Monday comes.
+  // The plan of the old week is history; the collection is exactly what it was.
+  assert.equal(resetShoppingWeek(scope, SUNDAY), false);
+  for (const date of [SATURDAY, SUNDAY, NEXT_MONDAY, new Date('2027-03-01T12:00:00Z')]) assert.deepEqual(collection(date), before, date.toISOString());
+  assert.deepEqual(listMeals(scope, NEXT_MONDAY).meals, []);
+  // The scheduled jobs (Sunday reset, Monday clean-up) do not touch it either.
+  const app = buildApp(db, { origin: ORIGIN, logger: false });
+  const { createJobs } = await import('../src/jobs.ts');
+  const jobs = createJobs({ db, publish: () => {}, notify: async () => 0, backupDir: '' });
+  await jobs.tick(new Date('2026-12-05T23:05:00Z')).catch(() => {}); // Sunday 00:05 in Berlin
+  await jobs.tick(new Date('2026-12-06T23:05:00Z')).catch(() => {}); // Monday 00:05
+  assert.deepEqual(collection(NEXT_MONDAY), before);
+  // And next week the same foods can be planned again.
+  planMeal(scope, chili, NEXT_MONDAY);
+  assert.deepEqual(names(listMeals(scope, NEXT_MONDAY).meals), ['Chili']);
+  assert.deepEqual(collection(NEXT_MONDAY), before);
+  await app.close();
+});
+
+test('meals settings: the home\'s target drives the circle and the reminder; new meals get the default portions', async () => {
+  const db = freshDb();
+  const g = newHome(db, 'G');
+  const other = newHome(db, 'X');
+  const scope = homeScope(db, g.homeId);
+  const app = buildApp(db, { origin: ORIGIN, logger: false });
+  const patch = (memberId: string, payload: object) => app.inject({ method: 'PATCH', url: '/api/home', headers: as(db, memberId), payload });
+  const me = async (memberId: string) => (await app.inject({ url: '/api/me', headers: as(db, memberId) })).json<Me>();
+  assert.deepEqual([(await me(g.memberId)).home.mealsTarget, (await me(g.memberId)).home.defaultPortions], [3, 4]);
+
+  const [a, b, c] = ['A', 'B', 'C'].map((name) => addFood(scope, g.memberId, name)) as [string, string, string];
+  planMeal(scope, a, SATURDAY);
+  planMeal(scope, b, SATURDAY);
+  const meals = (date: Date) => homeState(homeInput(scope, date))[0]!;
+  // Two of three chosen on the weekend: not planned yet, red.
+  assert.deepEqual([meals(SUNDAY).state, listMeals(scope, SUNDAY).target], ['sinking', 3]);
+  // The home decides two meals are a full week: the same plan is complete.
+  assert.equal((await patch(g.memberId, { mealsTarget: 2, defaultPortions: 6 })).statusCode, 200);
+  assert.deepEqual([(await me(g.memberId)).home.mealsTarget, (await me(g.memberId)).home.defaultPortions], [2, 6]);
+  assert.deepEqual([meals(SUNDAY).state, meals(SUNDAY).size, listMeals(scope, SUNDAY).target], ['pressing', 1, 2]);
+  assert.deepEqual(mealsInput(scope, SUNDAY), { target: 2, chosen: 2, portionsLeft: 8, portionsTotal: 8 });
+  // A meal planned from now on has six portions; the ones planned before keep theirs.
+  planMeal(scope, c, SATURDAY);
+  assert.deepEqual(listMeals(scope, SUNDAY).meals.map((meal) => [meal.name, meal.portionsTotal, meal.portionsLeft]), [['A', 4, 4], ['B', 4, 4], ['C', 6, 6]]);
+  // Four is the most (there are four slots), one the least; portions from 1 to 12.
+  for (const bad of [{ mealsTarget: 0 }, { mealsTarget: 5 }, { defaultPortions: 0 }, { defaultPortions: 13 }, { mealsTarget: 2.5 }]) {
+    assert.equal((await patch(g.memberId, bad)).statusCode, 400, JSON.stringify(bad));
+  }
+  // Another home has its own settings.
+  assert.deepEqual([(await me(other.memberId)).home.mealsTarget, (await me(other.memberId)).home.defaultPortions], [3, 4]);
+
+  // Over HTTP: a drop on an occupied slot replaces that meal.
+  const post = (payload: object) => app.inject({ method: 'POST', url: '/api/meals', headers: as(db, g.memberId), payload });
+  const d = addFood(scope, g.memberId, 'D');
+  const shown = (await app.inject({ url: '/api/meals', headers: as(db, g.memberId) })).json<MealPlan>();
+  const planned = shown.meals.length > 0 ? shown.meals : [{ id: (await post({ foodId: a })).json<{ id: string }>().id }];
+  const replaced = await post({ foodId: d, replace: planned[0]!.id });
+  assert.deepEqual([replaced.statusCode, replaced.json<{ id: string }>().id], [200, planned[0]!.id]);
+  assert.equal((await app.inject({ url: '/api/meals', headers: as(db, g.memberId) })).json<MealPlan>().meals[0]!.name, 'D');
+  assert.equal((await post({ foodId: a, replace: 'no-such-meal' })).statusCode, 404);
+  assert.equal((await app.inject({ method: 'POST', url: '/api/meals', headers: as(db, other.memberId), payload: { foodId: a } })).statusCode, 404);
   await app.close();
 });

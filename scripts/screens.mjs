@@ -42,7 +42,7 @@ const workout = (initial, date, sport, time, done) => ({ id: `${initial}${date}$
 
 const me = {
   member: { id: 'g', initial: 'G', role: 'owner', isSystemAdmin: false, birthday: '1993-07-08', weeklyTarget: 4 },
-  home: { name: 'Our home', metOn: '2020-12-03', shoppingTime: '6 10:00', cookingTime: '7 15:00', reminderTime: '18:00', staples: 8 },
+  home: { name: 'Our home', metOn: '2020-12-03', shoppingTime: '6 10:00', cookingTime: '7 15:00', reminderTime: '18:00', mealsTarget: 3, defaultPortions: 4, staples: 8 },
   members: [
     { id: 'g', initial: 'G', weeklyTarget: 4 },
     { id: 'e', initial: 'E', birthday: '1991-03-14', weeklyTarget: 4 },
@@ -66,7 +66,7 @@ const foods = [
   food('Stuffed peppers', false),
   food('Roast vegetables', false),
 ];
-const weekMeals = { weekStart: '2026-11-23', planning: false, cookingTime: '7 15:00', meals: [meal('Chili', 2, 4), meal('Lentil soup', 2, 3), meal('Chicken curry', 4, 4)], foods };
+const weekMeals = { weekStart: '2026-11-23', planning: false, cookingTime: '7 15:00', target: 3, meals: [meal('Chili', 2, 4), meal('Lentil soup', 2, 3), meal('Chicken curry', 4, 4)], foods };
 const staples = [staple('Milk', true), staple('Eggs', false, true), staple('Bread', false), staple('Coffee', true), staple('Yogurt', true), staple('Butter', true), staple('Cheese', false), staple('Olive oil', true)];
 const shopping = {
   shoppingTime: '6 10:00',
@@ -168,6 +168,20 @@ const SCREENS = {
   '14': { path: '/shopping' },
   '15': { path: '/shopping', fixtures: { 'GET /api/items': { ...shopping, needed: manyItems } } },
   // The same list after one swipe to the left: the whole chain has moved on by one ball.
+  '11b': { path: '/meals/settings' },
+  '11d': { path: '/meals', steps: [{ js: `(() => {
+      const food = [...document.querySelectorAll('.food')].find((row) => !row.classList.contains('planned'));
+      const from = food.getBoundingClientRect();
+      const slot = document.querySelectorAll('.meal-slot')[1].getBoundingClientRect();
+      const at = (x, y) => ({ bubbles: true, pointerId: 1, pointerType: 'touch', clientX: x, clientY: y });
+      food.setPointerCapture = () => {};
+      food.dispatchEvent(new PointerEvent('pointerdown', at(from.left + 60, from.top + 20)));
+      setTimeout(() => {
+        food.dispatchEvent(new PointerEvent('pointermove', at(from.left + 60, from.top + 10)));
+        food.dispatchEvent(new PointerEvent('pointermove', at(slot.left + 40, slot.top + 30)));
+      }, 260);
+    })()` }, { wait: 700 }] },
+  '11c': { path: '/meals', steps: [click('.food'), { wait: 400 }] },
   '14c': { path: '/shopping', steps: [click('.time-tap'), { wait: 300 }] },
   '15b': {
     path: '/shopping',
