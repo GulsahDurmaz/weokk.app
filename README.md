@@ -1,0 +1,106 @@
+<p align="center">
+  <img src="docs/readme/hero.png" alt="weokk – a shared week, on one line. Two phones showing four circles on a horizon line." width="100%">
+</p>
+
+# weokk
+
+**A shared week, on one line.**
+
+weokk is a small web app for two people who keep starting routines and forgetting them by
+Thursday. There are no dashboards and no checklists on its home screen: just four circles
+on a horizon line, for meals, shopping, exercise and time together. Each one sinks, swells
+or jumps with the state of the week, so you can see what is slipping before you have to
+look for it.
+
+<p align="center">
+  <img src="docs/readme/screens.png" alt="Five screens of the app: home, meals, shopping, exercise by sport, and the week calendar." width="100%">
+</p>
+
+## How it reads
+
+| A circle… | means |
+| --- | --- |
+| is an **empty ring** | nothing there yet |
+| **sinks and turns red** | needs attention: no food left, nothing planned together, the week's sport cannot be reached any more |
+| **grows and presses the line** | full: a long shopping list, a complete meal plan |
+| **jumps** | both of you reached your weekly sport target |
+
+Red is used for nothing else.
+
+## What is in it
+
+- **Meals**: a collection of foods with optional recipes, up to four meals a week, and
+  portions that fade as they are eaten. A recipe sends its ingredients to the shopping list in one tap.
+- **Shopping**: things you buy every week stand on a shelf (full means at home, empty means
+  buy); one-off items form a chain of circles that closes up as you buy them.
+- **Exercise**: your own sports, logged with a tap and no duration. Two balls sized by raw
+  count compare you with your partner, with last week, or sport by sport.
+- **Events and calendar**: the closer an event, the bigger its circle. A week and month
+  view, and *Weeks of my life*: a hundred years of weeks, the ones together in black.
+- **Two people, one home**: changes appear on the other phone at once, initials show who
+  added or did what, and four one-tap nudges ("Going shopping – add anything?") arrive as notifications.
+- **Calendar bridges**: public iCloud calendars are read for sport bookings and shared
+  plans, and the app publishes its own calendar feed.
+
+## Principles
+
+- **As few vendors as possible.** Everything runs on one server we write ourselves: no
+  hosted backend, no email service, no third-party sign-in. The only outside parts are the
+  server provider, the domain and the phones' own push services.
+- **Passkeys only.** No passwords and no email addresses. A home is joined through a
+  single-use invite link.
+- **Every home is sealed.** One server can host several homes; every query is scoped to the
+  signed-in person's home through a single helper, and tests check that nothing crosses over.
+- **Shapes, not words.** Cream, ink and one red; perfect circles only; the system typeface.
+
+## Built with
+
+| | |
+| --- | --- |
+| Server | Node.js and TypeScript, Fastify, SQLite (better-sqlite3), WebSocket for live sync, node-cron for jobs |
+| Web | React and Vite, installable as a PWA, designed for the iPhone |
+| Shared | Types and `homeState()`, the one pure function that decides how the four circles look |
+| Sign-in | WebAuthn passkeys (SimpleWebAuthn) |
+| Notifications | Web Push with our own VAPID keys, implemented with `node:crypto` |
+
+Node runs the TypeScript sources directly; the server has no build step.
+
+## Running it
+
+Needs Node 22.18 or newer.
+
+```sh
+npm install
+npm run dev          # server on :3100, web app on http://localhost:5173
+npm run invite       # prints a single-use link that creates the first home
+```
+
+Open the printed link on `http://localhost:5173`, enter an initial and a birthday, and
+create a passkey. Invite the second person from settings.
+
+```sh
+npm test             # rules, home isolation, calendar bridges, push, jobs
+npm run typecheck
+npm run screens      # renders every screen next to its design at 390 × 844
+```
+
+## Where things are
+
+```
+shared/   types, thresholds and homeState()
+server/   API, migrations, jobs, calendar bridges, push
+web/      the app
+deploy/   Caddyfile, systemd unit, setup and release scripts
+docs/     system design, screen designs, deployment notes
+```
+
+- [System design](docs/design/weok-design/system-design.md): architecture, data model, API, the rules behind the circles
+- [Deploying](docs/deploy.md): prepared for a single small server; not live yet
+
+## Design
+
+Concept, UX and UI design by Gülşah Durmaz. The full case study:
+
+<p align="center">
+  <a href="docs/readme/case-study.png"><img src="docs/readme/case-study.png" alt="weokk case study: the problem, the visual language of four circles on a horizon, the home screen in five different weeks, the inner pages, and the colour and type system." width="720"></a>
+</p>
