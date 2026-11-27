@@ -9,12 +9,14 @@ import {
   autoAssign,
   deleteSport,
   exerciseInput,
+  ignoreWorkout,
   exerciseSummary,
   sportNames,
   sportStats,
   trackedWeek,
   workoutLabel,
 } from '../src/exercise.ts';
+import { calendar } from '../src/events.ts';
 import { homeInput } from '../src/home.ts';
 import { homeScope } from '../src/scope.ts';
 import { as, freshDb, join, newHome, ORIGIN, workout } from './helpers.ts';
@@ -200,6 +202,41 @@ test('the pool: assigning teaches the title; the same title at the same time is 
   assert.equal(assignWorkout(scope, 'nothing', g.memberId), false);
 });
 
+test('not a workout: it leaves the pool and every count, with all of its title, and stays away', () => {
+  const { g, scope, add } = couple();
+  addSport(scope, g.memberId, 'Run');
+  const [brunch, again, run] = [add(null, 'Brunch with Mia', '2026-12-01', '11:00'), add(null, 'brunch with mia', '2026-12-03', '11:00'), add(null, 'Run', '2026-12-02')];
+  const pool = (date = MONDAY) => exerciseSummary(scope, g.memberId, date).pool.map((w) => w.id);
+  assert.deepEqual(exerciseInput(scope, MONDAY)!.pool, { done: 0, booked: 3 });
+
+  assert.equal(ignoreWorkout(scope, brunch), true);
+  // The other one with that title goes with it; the real workout stays.
+  assert.deepEqual(pool(), [run]);
+  assert.deepEqual(exerciseInput(scope, MONDAY)!.pool, { done: 0, booked: 1 });
+  assert.deepEqual(calendar(scope, {}, MONDAY).workouts.map((w) => w.sport), ['Run']);
+  // The rows are kept, so the next reading of the calendar cannot bring them back,
+  // and a later event with that title never reaches the pool.
+  assert.equal(scope.get<{ n: number }>('SELECT count(*) AS n FROM workouts WHERE home_id = :home_id AND ignored = 1')!.n, 2);
+  add(null, 'Brunch with Mia', '2026-12-05', '11:00');
+  assert.equal(autoAssign(scope), true);
+  assert.deepEqual(pool(), [run]);
+
+  // A workout that was someone's can be called "not a workout" too.
+  assignWorkout(scope, run, g.memberId);
+  assert.equal(exerciseSummary(scope, g.memberId, THURSDAY).me.thisWeek, 1);
+  ignoreWorkout(scope, run);
+  assert.deepEqual([exerciseSummary(scope, g.memberId, THURSDAY).me.thisWeek, pool()], [0, []]);
+  const next = add(null, 'Run', '2026-12-04');
+  autoAssign(scope);
+  assert.deepEqual(pool(), []);
+  // Giving one to a person after all takes the verdict back for that title.
+  assignWorkout(scope, next, g.memberId);
+  const later = add(null, 'Run', '2026-12-05');
+  autoAssign(scope);
+  assert.equal(scope.get<{ member: string }>('SELECT member_id AS member FROM workouts WHERE home_id = :home_id AND id = :id', { id: later })!.member, g.memberId);
+  assert.equal(ignoreWorkout(scope, 'nothing'), false);
+});
+
 test('exercise API: personal data stays personal, homes stay apart, nothing is logged by hand', async () => {
   const { db, g, e, add } = couple();
   const other = newHome(db, 'X');
@@ -235,6 +272,11 @@ test('exercise API: personal data stays personal, homes stay apart, nothing is l
   assert.equal((await call(g.memberId, 'POST', `/api/workouts/${waiting}/assign`, { memberId: other.memberId })).statusCode, 404);
   assert.equal((await summary(g.memberId)).me.thisWeek, 1);
 
+  // "Not a workout" is for the home it belongs to only.
+  assert.equal((await call(other.memberId, 'POST', `/api/workouts/${waiting}/ignore`)).statusCode, 404);
+  assert.equal((await call(e.memberId, 'POST', `/api/workouts/${waiting}/ignore`)).statusCode, 200);
+  assert.deepEqual([(await summary(g.memberId)).me.thisWeek, (await summary(g.memberId)).pool], [0, []]);
+  assert.equal((await call(g.memberId, 'POST', `/api/workouts/${waiting}/assign`, { memberId: g.memberId })).statusCode, 200);
   assert.equal((await call(g.memberId, 'POST', `/api/workouts/${waiting}/assign`, {})).statusCode, 400);
   assert.equal((await call(g.memberId, 'POST', '/api/sports', { name: '' })).statusCode, 400);
   assert.equal((await call(g.memberId, 'GET', '/api/exercise/stats?period=D')).statusCode, 400);

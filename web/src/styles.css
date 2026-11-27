@@ -1019,7 +1019,7 @@ select.value {
 
 button.pool-ball {
   pointer-events: auto;
-  touch-action: pan-y;
+  touch-action: none;
   user-select: none;
   -webkit-user-select: none;
   cursor: grab;
@@ -1041,6 +1041,10 @@ button.pool-ball.held {
 
 .pool-slot:nth-child(4) .pool-ball.behind {
   background: color-mix(in srgb, var(--ink) 12%, var(--cream));
+}
+
+.not-a-workout {
+  margin-top: 22px;
 }
 
 .pool-caption {

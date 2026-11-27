@@ -56,7 +56,8 @@ const when = (workout: { date: string; time: string | null }, today: string) =>
 /**
  * The pool: workouts found in the calendar that nobody has been given yet. They fall in
  * from above when the page opens. Swiping the front ball left gives it to the person on
- * the left of the page, right to the person on the right; a tap offers the same as buttons.
+ * the left of the page, right to the person on the right, and up (back where it came
+ * from) says it is not a workout at all; a tap offers the same as buttons.
  */
 function Pool(props: {
   items: PoolWorkout[];
@@ -64,11 +65,13 @@ function Pool(props: {
   left: Person;
   right: Person | null;
   onAssign: (item: PoolWorkout, memberId: string) => void;
+  onIgnore: (item: PoolWorkout) => void;
   onOpen: (item: PoolWorkout) => void;
 }) {
-  const [drag, setDrag] = useState(0);
+  // The ball follows the finger along one axis: sideways, or up.
+  const [drag, setDrag] = useState({ x: 0, y: 0 });
   const [held, setHeld] = useState(false);
-  const start = useRef<number | null>(null);
+  const start = useRef<{ x: number; y: number } | null>(null);
   const moved = useRef(false);
   const front = props.items[0];
   if (!front) return null;
@@ -77,39 +80,50 @@ function Pool(props: {
   const handlers = {
     onPointerDown: (event: PointerEvent<HTMLButtonElement>) => {
       event.currentTarget.setPointerCapture(event.pointerId);
-      start.current = event.clientX;
+      start.current = { x: event.clientX, y: event.clientY };
       moved.current = false;
       setHeld(true);
     },
     onPointerMove: (event: PointerEvent) => {
       if (start.current === null) return;
-      const dx = event.clientX - start.current;
-      if (Math.abs(dx) > 8) moved.current = true;
-      setDrag(dx);
+      const [dx, dy] = [event.clientX - start.current.x, event.clientY - start.current.y];
+      if (Math.abs(dx) > 8 || Math.abs(dy) > 8) moved.current = true;
+      setDrag(dy < 0 && -dy > Math.abs(dx) ? { x: 0, y: dy } : { x: dx, y: 0 });
     },
     onPointerUp: () => {
       if (start.current === null) return;
       start.current = null;
       setHeld(false);
-      if (Math.abs(drag) < SWIPE_PX) return setDrag(0);
-      const person = towards(drag);
-      setDrag(Math.sign(drag) * 260);
-      setTimeout(() => {
-        setDrag(0);
-        props.onAssign(front, person.id);
-      }, FLY_OUT_MS);
+      const rest = { x: 0, y: 0 };
+      if (drag.y <= -SWIPE_PX) {
+        setDrag({ x: 0, y: -360 });
+        setTimeout(() => {
+          setDrag(rest);
+          props.onIgnore(front);
+        }, FLY_OUT_MS);
+      } else if (Math.abs(drag.x) >= SWIPE_PX) {
+        const person = towards(drag.x);
+        setDrag({ x: Math.sign(drag.x) * 260, y: 0 });
+        setTimeout(() => {
+          setDrag(rest);
+          props.onAssign(front, person.id);
+        }, FLY_OUT_MS);
+      } else {
+        setDrag(rest);
+      }
     },
     onPointerCancel: () => {
       start.current = null;
       setHeld(false);
-      setDrag(0);
+      setDrag({ x: 0, y: 0 });
     },
     // A tap (or Enter): choose with buttons instead.
     onClick: () => {
       if (!moved.current) props.onOpen(front);
     },
   };
-  const leaning = Math.abs(drag) > 8 ? towards(drag) : null;
+  const leaning = Math.abs(drag.x) > 8 ? towards(drag.x) : null;
+  const leavingUp = drag.y < -8;
   const count = props.items.length;
 
   return (
@@ -122,8 +136,8 @@ function Pool(props: {
               {index === 0 ? (
                 <button
                   className={held ? 'pool-ball held' : 'pool-ball'}
-                  style={{ transform: `translateX(${drag}px)` }}
-                  aria-label={`${count} ${count === 1 ? 'workout' : 'workouts'} to sort. ${item.sport}, ${when(item, props.today)}. Swipe left for ${props.left.initial}${props.right ? `, right for ${props.right.initial}` : ''}, or tap to choose`}
+                  style={{ transform: `translate(${drag.x}px, ${drag.y}px)` }}
+                  aria-label={`${count} ${count === 1 ? 'workout' : 'workouts'} to sort. ${item.sport}, ${when(item, props.today)}. Swipe left for ${props.left.initial}${props.right ? `, right for ${props.right.initial}` : ''}, up if it is not a workout, or tap to choose`}
                   {...handlers}
                 >
                   {count}
@@ -136,9 +150,7 @@ function Pool(props: {
         </div>
         <span className={props.right && leaning === props.right ? 'pool-side on' : 'pool-side'}>{props.right?.initial}</span>
       </div>
-      <p className="pool-caption">
-        {front.sport} · {when(front, props.today)}
-      </p>
+      <p className="pool-caption">{leavingUp ? 'Not a workout' : `${front.sport} · ${when(front, props.today)}`}</p>
     </div>
   );
 }
@@ -189,6 +201,12 @@ export function Exercise() {
     // Out of the pool at once; the server's answer follows.
     setData((shown) => shown && { ...shown, pool: shown.pool.filter((workout) => workout.id !== id) });
     await api.assignWorkout(id, memberId).catch(() => {});
+    await load();
+  };
+
+  const ignore = async (id: string) => {
+    setData((shown) => shown && { ...shown, pool: shown.pool.filter((workout) => workout.id !== id) });
+    await api.ignoreWorkout(id).catch(() => {});
     await load();
   };
 
@@ -265,6 +283,7 @@ export function Exercise() {
           left={me}
           right={other ?? others[0] ?? null}
           onAssign={(workout, memberId) => void assign(workout.id, memberId)}
+          onIgnore={(workout) => void ignore(workout.id)}
           onOpen={(workout) => setOpen({ sheet: 'assign', workout, from: 'pool' })}
         />
       )}
@@ -294,11 +313,11 @@ export function Exercise() {
                 key={workout.id}
                 workout={workout}
                 today={data.today}
-                onHold={workout.fromCalendar && others.length > 0 ? () => setOpen({ sheet: 'assign', workout, from: 'week' }) : undefined}
+                onHold={workout.fromCalendar ? () => setOpen({ sheet: 'assign', workout, from: 'week' }) : undefined}
               />
             ))}
             {me.workouts.length === 0 && <p className="hint">Nothing yet. Workouts come from your sport calendar.</p>}
-            {me.workouts.length > 0 && others.length > 0 && <p className="hint">Not yours? Hold a workout to give it to someone else.</p>}
+            {me.workouts.some((workout) => workout.fromCalendar) && <p className="hint">Not yours, or not a workout? Hold it.</p>}
           </div>
         </Sheet>
       )}
@@ -323,6 +342,15 @@ export function Exercise() {
                 </button>
               ))}
           </div>
+          <button
+            className="quiet not-a-workout"
+            onClick={() => {
+              setOpen(null);
+              void ignore(open.workout.id);
+            }}
+          >
+            Not a workout
+          </button>
         </Sheet>
       )}
     </main>

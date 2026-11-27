@@ -82,7 +82,7 @@ export function exerciseSummary(scope: HomeScope, memberId: string, now = new Da
       .map(({ id, initial, target, thisWeek: count }) => ({ id, initial, target, thisWeek: count })),
     pool: scope.all<PoolWorkout>(
       `SELECT id, label AS sport, date, time FROM workouts
-       WHERE home_id = :home_id AND member_id IS NULL ORDER BY date, time IS NULL, time, rowid`,
+       WHERE home_id = :home_id AND member_id IS NULL AND ignored = 0 ORDER BY date, time IS NULL, time, rowid`,
     ),
   };
 }
@@ -155,16 +155,22 @@ export function workoutLabel(event: { title: string; creator: string | null }, n
  * Gives pool workouts to a person where that is certain, and leaves the rest in the pool:
  *  - the home has said before whose this exact title is (`workout_titles`);
  *  - events with the same title at the same time, exactly one per person: one each.
+ * Before that, pool workouts whose title the home has called "not a workout" are put aside.
  * Returns whether anything changed.
  */
 export function autoAssign(scope: HomeScope): boolean {
+  const aside = scope.run(
+    `UPDATE workouts SET ignored = 1
+     WHERE home_id = :home_id AND member_id IS NULL AND ignored = 0
+       AND lower(title) IN (SELECT title FROM ignored_titles WHERE home_id = :home_id)`,
+  ).changes;
   const rows = scope.all<{ id: string; member: string | null; title: string; date: string; time: string | null }>(
     `SELECT id, member_id AS member, lower(title) AS title, date, time FROM workouts
-     WHERE home_id = :home_id AND title IS NOT NULL
-       AND date >= (SELECT min(date) FROM workouts WHERE home_id = :home_id AND member_id IS NULL)
+     WHERE home_id = :home_id AND title IS NOT NULL AND ignored = 0
+       AND date >= (SELECT min(date) FROM workouts WHERE home_id = :home_id AND member_id IS NULL AND ignored = 0)
      ORDER BY date, time, rowid`,
   );
-  if (rows.length === 0) return false;
+  if (rows.length === 0) return aside > 0;
   const members = scope
     .all<{ id: string }>('SELECT id FROM members WHERE home_id = :home_id ORDER BY rowid')
     .map((member) => member.id);
@@ -179,7 +185,7 @@ export function autoAssign(scope: HomeScope): boolean {
     groups.set(key, [...(groups.get(key) ?? []), row]);
   }
 
-  let changed = false;
+  let changed = aside > 0;
   const give = (id: string, member: string) => {
     scope.run('UPDATE workouts SET member_id = :member WHERE home_id = :home_id AND id = :id', { id, member });
     changed = true;
@@ -216,9 +222,11 @@ export function assignWorkout(scope: HomeScope, id: string, memberId: string | n
   if (memberId !== null && !scope.get('SELECT 1 FROM members WHERE home_id = :home_id AND id = :member', { member: memberId })) {
     throw new HttpError(404, 'No such person');
   }
-  scope.run('UPDATE workouts SET member_id = :member WHERE home_id = :home_id AND id = :id', { id, member: memberId });
+  scope.run('UPDATE workouts SET member_id = :member, ignored = 0 WHERE home_id = :home_id AND id = :id', { id, member: memberId });
   if (workout.title === null) return true;
   const title = workout.title.toLowerCase();
+  // Saying whose it is also says that it is a workout after all.
+  scope.run('DELETE FROM ignored_titles WHERE home_id = :home_id AND title = :title', { title });
   if (memberId === null) {
     scope.run('DELETE FROM workout_titles WHERE home_id = :home_id AND title = :title', { title });
   } else {
@@ -229,6 +237,27 @@ export function assignWorkout(scope: HomeScope, id: string, memberId: string | n
     );
     autoAssign(scope);
   }
+  return true;
+}
+
+/**
+ * "Not a workout": a calendar event taken for one by mistake. It leaves the pool (or its
+ * owner) and is counted and shown nowhere; the row stays so that the calendar does not
+ * bring it back. The home learns this too: other pool workouts and future events with
+ * exactly this title are put aside as well. Returns false if there is no such workout.
+ */
+export function ignoreWorkout(scope: HomeScope, id: string): boolean {
+  const workout = scope.get<{ title: string | null }>(
+    "SELECT title FROM workouts WHERE home_id = :home_id AND id = :id AND source = 'calendar'",
+    { id },
+  );
+  if (!workout) return false;
+  scope.run('UPDATE workouts SET member_id = NULL, ignored = 1 WHERE home_id = :home_id AND id = :id', { id });
+  if (workout.title === null) return true;
+  const title = workout.title.toLowerCase();
+  scope.run('DELETE FROM workout_titles WHERE home_id = :home_id AND title = :title', { title });
+  scope.run('INSERT INTO ignored_titles (home_id, title) VALUES (:home_id, :title) ON CONFLICT DO NOTHING', { title });
+  autoAssign(scope);
   return true;
 }
 
@@ -293,7 +322,7 @@ export function weekProgress(scope: HomeScope, weekStart: string, today: string)
 export function poolProgress(scope: HomeScope, weekStart: string, today: string): { done: number; booked: number } {
   return scope.get<{ done: number; booked: number }>(
     `SELECT coalesce(sum(${DONE}), 0) AS done, coalesce(sum(${BOOKED}), 0) AS booked FROM workouts w
-     WHERE w.home_id = :home_id AND w.member_id IS NULL AND w.date >= :start AND w.date < :end`,
+     WHERE w.home_id = :home_id AND w.member_id IS NULL AND w.ignored = 0 AND w.date >= :start AND w.date < :end`,
     { today, start: weekStart, end: addDays(weekStart, 7) },
   )!;
 }
@@ -302,7 +331,7 @@ export function poolProgress(scope: HomeScope, weekStart: string, today: string)
 export function exerciseInput(scope: HomeScope, date = new Date()): HomeInput['exercise'] {
   const any = scope.get<{ n: number }>(
     `SELECT (SELECT count(*) FROM sports WHERE home_id = :home_id)
-          + (SELECT count(*) FROM workouts WHERE home_id = :home_id) AS n`,
+          + (SELECT count(*) FROM workouts WHERE home_id = :home_id AND ignored = 0) AS n`,
   );
   if (!any || any.n === 0) return null;
   const zone = timeZone(scope);
@@ -361,6 +390,15 @@ export function registerExerciseRoutes(
     const { memberId } = z.object({ memberId: z.string().min(1).max(64).nullable() }).parse(req.body);
     if (!db.transaction(() => assignWorkout(scope, id, memberId))()) throw new HttpError(404, 'No such workout');
     publish(session.homeId, 'workout.assigned', id, { memberId });
+    return { ok: true };
+  });
+
+  // "Not a workout": the event was taken for one by mistake.
+  app.post('/api/workouts/:id/ignore', (req) => {
+    const { session, scope } = context(req);
+    const { id } = idSchema.parse(req.params);
+    if (!db.transaction(() => ignoreWorkout(scope, id))()) throw new HttpError(404, 'No such workout');
+    publish(session.homeId, 'workout.assigned', id, { memberId: null, ignored: true });
     return { ok: true };
   });
 

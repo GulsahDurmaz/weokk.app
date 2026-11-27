@@ -131,6 +131,8 @@ export const api = {
 
   /** Says whose a calendar workout is; null puts it back into the pool. */
   assignWorkout: (id: string, memberId: string | null) => request('POST', `/api/workouts/${id}/assign`, { memberId }),
+  /** "Not a workout": the calendar event was taken for one by mistake. */
+  ignoreWorkout: (id: string) => request('POST', `/api/workouts/${id}/ignore`),
 
   addRecurring: (sportId: string, weekday: number, time: string | null) =>
     request<{ id: string }>('POST', '/api/recurring', { sportId, weekday, time }),

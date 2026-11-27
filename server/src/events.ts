@@ -140,7 +140,7 @@ export function calendar(scope: HomeScope, range: { from?: string; to?: string }
       .all<Omit<CalendarData['workouts'][number], 'done'> & { done: number }>(
         `SELECT w.id, w.member_id AS memberId, m.initial, w.date, w.time, w.label AS sport, ${DONE} AS done
          FROM workouts w LEFT JOIN members m ON m.id = w.member_id
-         WHERE w.home_id = :home_id AND w.date >= :from AND w.date <= :to
+         WHERE w.home_id = :home_id AND w.ignored = 0 AND w.date >= :from AND w.date <= :to
          ORDER BY w.date, w.time IS NULL, w.time, w.rowid`,
         { today, from, to },
       )
