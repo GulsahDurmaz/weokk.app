@@ -154,6 +154,9 @@ const type = (text) => ({ type: text });
 const SCREENS = {
   '01': home('01'),
   '05b': { path: '/', fixtures: { 'GET /api/home': { circles: [{ section: 'meals', size: 1, state: 'pressing', lift: 0 }, { section: 'shopping', size: 1, state: 'pressing', lift: 0 }, { section: 'exercise', size: 1, state: 'jumping', lift: 90 }, { section: 'events', size: 0, state: 'sinking', lift: 0 }] } }, steps: [{ wait: 2600 }] },
+  '05d': { path: '/', motion: true, fixtures: { 'GET /api/home': { circles: [{ section: 'meals', size: 1, state: 'pressing', lift: 0 }, { section: 'shopping', size: 1, state: 'pressing', lift: 0 }, { section: 'exercise', size: 1, state: 'jumping', lift: 90 }, { section: 'events', size: 0.7, state: 'normal', lift: 0 }] } }, steps: [{ wait: 2600 }] },
+  '05e': { path: '/', motion: true, fixtures: { 'GET /api/home': { circles: [{ section: 'meals', size: 1, state: 'pressing', lift: 0 }, { section: 'shopping', size: 1, state: 'pressing', lift: 0 }, { section: 'exercise', size: 1, state: 'jumping', lift: 90 }, { section: 'events', size: 0.7, state: 'normal', lift: 0 }] } }, steps: [{ wait: 2600 }, { js: `document.querySelector('.horizon-strip').scrollTo({ left: 5000 })` }, { wait: 900 }] },
+  '05f': { path: '/', motion: true, fixtures: { 'GET /api/home': { circles: [{ section: 'meals', size: 1, state: 'pressing', lift: 0 }, { section: 'shopping', size: 1, state: 'pressing', lift: 0 }, { section: 'exercise', size: 1, state: 'jumping', lift: 90 }, { section: 'events', size: 0.7, state: 'normal', lift: 0 }] } }, steps: [{ wait: 2600 }, { js: `document.querySelector('.horizon-strip').scrollTo({ left: 5000 })` }, { wait: 3200 }] },
   '05c': { path: '/', fixtures: { 'GET /api/home': { circles: [{ section: 'meals', size: 1, state: 'pressing', lift: 0 }, { section: 'shopping', size: 1, state: 'pressing', lift: 0 }, { section: 'exercise', size: 1, state: 'jumping', lift: 90 }, { section: 'events', size: 0.7, state: 'normal', lift: 0 }] } }, steps: [{ wait: 2600 }] },
   '02': { ...home('02'), fixtures: { 'GET /api/home': { circles: scenario('02') }, 'GET /api/me': { ...me, members: [me.members[0]] } } },
   '03': { ...home('03'), date: '2026-11-29' },
@@ -376,8 +379,11 @@ async function connect() {
 
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-async function capture(browser, url, file, { width = WIDTH, height = HEIGHT, steps = [], date, settle = 900 } = {}) {
+async function capture(browser, url, file, { width = WIDTH, height = HEIGHT, steps = [], date, settle = 900, motion = false } = {}) {
   const { send, once } = browser;
+  // Pictures are taken with Reduce Motion, so that they repeat; a screen that is about a
+  // movement (motion: true) is taken with motion on.
+  await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: motion ? 'no-preference' : 'reduce' }] });
   await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: width === WIDTH });
   // The designs are dated: the page's clock is set to that day, at noon.
   const clock = `(() => { const fixed = new Date('${date ?? THURSDAY}T12:00:00').getTime(); const Real = Date;

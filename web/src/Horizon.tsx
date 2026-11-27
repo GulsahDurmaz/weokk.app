@@ -1,7 +1,8 @@
 // Balls on a horizon line: the home screen's four circles and the exercise page's balls
 // are the same drawing. Callers say what each ball should look like (a target pose);
 // this component eases towards it, lays the balls out and draws them.
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import type { MutableRefObject } from 'react';
 import type { ReactNode } from 'react';
 import type { SectionId } from '@weok/shared';
 import { SECTION_ICON } from './icons.tsx';
@@ -57,9 +58,11 @@ export function useViewport() {
 /**
  * Eases every ball towards its target pose, frame by frame. Re-renders only while
  * something is moving or bouncing. A new set of balls starts at its targets (no intro).
- * A ball with lift bounces once: when it appears, or when it starts to have lift.
+ * A ball with lift bounces once: when it appears, or when it starts to have lift. In a
+ * strip that scrolls, the bounce waits until the ball is mostly on the screen (`seen`),
+ * so it is not played unseen: it plays when the ball is scrolled to.
  */
-function usePoses(specs: BallSpec[], calm: boolean) {
+function usePoses(specs: BallSpec[], calm: boolean, seen: MutableRefObject<(index: number) => boolean>) {
   const goal = useRef({ keys: '', poses: [] as Pose[] });
   goal.current = { keys: specs.map((spec) => spec.key).join('|'), poses: specs.map((spec) => spec.pose) };
   const still = useRef(calm);
@@ -70,8 +73,11 @@ function usePoses(specs: BallSpec[], calm: boolean) {
     let raf = 0;
     let last = performance.now();
     let current: { keys: string; poses: Pose[] } | null = null;
-    /** Per ball: when its bounce began; null without lift, -Infinity once it has come to rest. */
-    let bounces: (number | null)[] = [];
+    /**
+     * Per ball: when its bounce began. null: no lift. undefined: it has lift and is waiting
+     * to be seen. -Infinity: it has bounced and come to rest (once per appearance).
+     */
+    let bounces: (number | null | undefined)[] = [];
     const tick = (time: number) => {
       const { keys, poses: targets } = goal.current;
       const k = 1 - Math.pow(1 - EASE, Math.min(100, time - last) / (1000 / 60));
@@ -89,12 +95,18 @@ function usePoses(specs: BallSpec[], calm: boolean) {
       });
       const fresh = current === null || current.keys !== keys;
       current = { keys, poses };
-      bounces = targets.map((target, index) => (target.lift > 0.5 ? (fresh ? time : (bounces[index] ?? time)) : null));
-      const since = bounces.map((began) => (began === null ? Infinity : time - began));
+      bounces = targets.map((target, index) => {
+        if (target.lift <= 0.5) return null;
+        // New balls are not laid out yet: they wait one frame at least.
+        const began = fresh ? undefined : bounces[index];
+        if (typeof began === 'number') return began;
+        return !fresh && seen.current(index) ? time : undefined;
+      });
+      const since = bounces.map((began) => (typeof began === 'number' ? time - began : Infinity));
       const bouncing = !still.current && since.some((elapsed) => elapsed < Infinity);
       if (moved || bouncing) setFrame({ keys, poses, since });
       // The frame just drawn was the resting one: this ball is finished.
-      bounces = bounces.map((began, index) => (began !== null && time - began >= bounceDuration(targets[index]!.lift) ? -Infinity : began));
+      bounces = bounces.map((began, index) => (typeof began === 'number' && time - began >= bounceDuration(targets[index]!.lift) ? -Infinity : began));
       last = time;
       raf = requestAnimationFrame(tick);
     };
@@ -204,6 +216,8 @@ function BallView({ spec, ball, lineY }: { spec: BallSpec; ball: Ball; lineY: nu
 const STRIP_PAD = 28;
 /** Balls that leave at least this much room at each side still count as fitting the screen. */
 const FIT_MARGIN = 8;
+/** A ball counts as seen when this share of its width is on the screen. */
+const MOSTLY_VISIBLE = 0.6;
 const SLIVER = 24;
 const MIN_STRIP_GAP = 12;
 
@@ -244,7 +258,9 @@ export function Horizon(props: { balls: BallSpec[]; lineAt: number; lineY?: numb
   const { width } = viewport;
   const height = props.height ?? viewport.height;
   const calm = useReducedMotion();
-  const frame = usePoses(specs, calm);
+  /** Whether a ball is (mostly) on the screen right now; asked by the animation loop. */
+  const seen = useRef<(index: number) => boolean>(() => false);
+  const frame = usePoses(specs, calm, seen);
   const strip = useRef<HTMLDivElement>(null);
   const keys = specs.map((spec) => spec.key).join('|');
   /** Where the strip should stand when it opens: set while rendering, used by the effect below. */
@@ -253,7 +269,9 @@ export function Horizon(props: { balls: BallSpec[]; lineAt: number; lineY?: numb
   const lineY = props.lineY ?? Math.round(viewport.height * lineAt);
   // A new strip (the page opened, or other balls: another period, say) starts at the left,
   // or far enough along to show the ball that asked to be seen.
-  useEffect(() => strip.current?.scrollTo({ left: opening.current }), [keys, ready]);
+  // (Before the next frame is drawn, so that no ball is taken for visible where the strip
+  // only stood for an instant.)
+  useLayoutEffect(() => strip.current?.scrollTo({ left: opening.current }), [keys, ready]);
   if (!frame) return null;
 
   // Measured on the target sizes, so the strip does not change while balls ease.
@@ -264,6 +282,16 @@ export function Horizon(props: { balls: BallSpec[]; lineAt: number; lineY?: numb
   const used = scrolling ? stripGap(radii, width, Math.min(gap, 40)) : gap;
   const span = scrolling ? diameters + used * between + 2 * STRIP_PAD : width;
   const { balls, line } = layout(frame.poses, frame.since, span, lineY, calm, used);
+
+  seen.current = (index) => {
+    const [ball, r] = [balls[index], radii[index]];
+    if (!ball || r === undefined) return false;
+    if (!scrolling) return true;
+    if (!strip.current) return false;
+    const left = ball.cx - r - strip.current.scrollLeft;
+    const shown = Math.min(width, left + 2 * r) - Math.max(0, left);
+    return shown >= MOSTLY_VISIBLE * 2 * r;
+  };
 
   // The least scrolling that shows the whole of the ball to reveal (with its margin).
   const revealed = scrolling ? specs.findIndex((spec) => spec.key === props.reveal) : -1;
