@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { PointerEvent, ReactNode } from 'react';
+import type { PointerEvent, ReactNode, TouchEvent } from 'react';
 import type { CalendarData, Me } from '@weok/shared';
 import { api } from './api.ts';
+import { atRightEdge, calendarSwipeShift, calendarSwipeTarget } from './gestures.ts';
+import type { Point } from './gestures.ts';
 import { Icon } from './icons.tsx';
 import { useForeground, useLive } from './live.ts';
 import { goBack, navigate } from './nav.ts';
@@ -186,7 +188,9 @@ function Month(props: {
   const start = useRef<{ x: number; y: number } | null>(null);
   const swipe = {
     onPointerDown: (event: PointerEvent) => {
-      start.current = { x: event.clientX, y: event.clientY };
+      // A swipe in from the right edge is the page's way back home, not a month change.
+      const right = event.currentTarget.closest('.screen')?.getBoundingClientRect().right ?? window.innerWidth;
+      start.current = atRightEdge(event.clientX, right) ? null : { x: event.clientX, y: event.clientY };
     },
     onPointerUp: (event: PointerEvent) => {
       const from = start.current;
@@ -332,8 +336,47 @@ export function Calendar({ me }: { me: Me }) {
     if (event.type !== 'home.state') void load();
   });
 
+  // The way back mirrors the way in: a swipe in from the right edge to the left returns to
+  // the home screen. The page follows the finger and snaps back when released too early.
+  const page = useRef<HTMLElement>(null);
+  const touch = useRef<Point | null>(null);
+  const [shift, setShift] = useState(0);
+  const [dragging, setDragging] = useState(false);
+  const edges = () => page.current?.getBoundingClientRect() ?? { left: 0, width: window.innerWidth };
+  /** A touch point measured from the page's own left edge. */
+  const point = (t: { clientX: number; clientY: number }): Point => ({ x: t.clientX - edges().left, y: t.clientY });
+  const swipe = {
+    onTouchStart: (event: TouchEvent) => {
+      const first = event.touches.length === 1 ? event.touches[0] : undefined;
+      const from = first ? point(first) : null;
+      touch.current = from && atRightEdge(from.x, edges().width) ? from : null;
+      setDragging(touch.current !== null);
+    },
+    onTouchMove: (event: TouchEvent) => {
+      const [from, now] = [touch.current, event.touches[0]];
+      if (from && now) setShift(calendarSwipeShift(from, point(now), edges().width));
+    },
+    onTouchEnd: (event: TouchEvent) => {
+      const [from, last] = [touch.current, event.changedTouches[0]];
+      touch.current = null;
+      setDragging(false);
+      setShift(0);
+      if (from && last && calendarSwipeTarget(from, point(last), edges().width)) goBack('/');
+    },
+    onTouchCancel: () => {
+      touch.current = null;
+      setDragging(false);
+      setShift(0);
+    },
+  };
+
   return (
-    <main className="screen page calendar">
+    <main
+      ref={page}
+      className={dragging ? 'screen page calendar' : 'screen page calendar settling'}
+      style={shift > 0 ? { transform: `translateX(${-shift}px)` } : undefined}
+      {...swipe}
+    >
       <button className="back" aria-label="Back" onClick={() => goBack('/')}>
         <Icon name="back" size={22} />
       </button>

@@ -1567,6 +1567,15 @@ input.note {
 
 /* --- Calendar (designs 24–26) --- */
 
+/* Released too early, the calendar page slides back into place. */
+.screen.calendar.settling {
+  transition: transform 0.2s ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .screen.calendar.settling {
+    transition: none;
+  }
+}
 .screen.calendar {
   padding-top: calc(var(--top) + 60px);
 }

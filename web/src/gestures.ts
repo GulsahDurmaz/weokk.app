@@ -29,6 +29,35 @@ export function homeSwipeTarget(from: Point, to: Point): typeof HOME_EDGE_SWIPE_
   return from.x <= EDGE_PX && dx >= SWIPE_PX && Math.abs(dy) <= dx * SWIPE_SLOPE ? HOME_EDGE_SWIPE_OPENS : null;
 }
 
+/** Where a swipe in from the right edge of the calendar page leads: back to the home screen. */
+export const CALENDAR_EDGE_SWIPE_OPENS = '/';
+
+/** Whether a touch at `x` starts within the right edge of a page that is `width` wide. */
+export function atRightEdge(x: number, width: number): boolean {
+  return x >= width - EDGE_PX && x <= width;
+}
+
+/**
+ * How far (in pixels, to the left) the calendar page follows a touch that went from
+ * `from` to `to`: the distance travelled left when the touch started at the right edge
+ * and is mostly horizontal, otherwise 0. Never more than the page is wide.
+ */
+export function calendarSwipeShift(from: Point, to: Point, width: number): number {
+  const [dx, dy] = [from.x - to.x, to.y - from.y];
+  if (!atRightEdge(from.x, width) || dx <= 0 || Math.abs(dy) > dx * SWIPE_SLOPE) return 0;
+  return Math.min(dx, width);
+}
+
+/**
+ * The mirror of the swipe that opens the calendar: released after going from `from` to
+ * `to`, does the touch return to the home screen? Only when it started at the right
+ * edge, went at least SWIPE_PX to the left and was mostly horizontal. Anything shorter
+ * snaps back; a swipe that starts elsewhere keeps its own meaning (the month view's).
+ */
+export function calendarSwipeTarget(from: Point, to: Point, width: number): typeof CALENDAR_EDGE_SWIPE_OPENS | null {
+  return calendarSwipeShift(from, to, width) >= SWIPE_PX ? CALENDAR_EDGE_SWIPE_OPENS : null;
+}
+
 /**
  * What a page's back button does, given how many steps into the app the current history
  * entry is: step back through the history where there is an in-app page behind (so the

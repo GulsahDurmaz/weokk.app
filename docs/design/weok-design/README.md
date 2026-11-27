@@ -35,7 +35,7 @@ Shapes are perfect circles only. No faces, no decorative lines or sparkles. Almo
 - Neglected → small, red, sinks below the line with a blurred red reflection.
 - Full / heavy → grows and presses the line into a dip (deeper with size).
 - Weekly sport target reached by both people → the Exercise ball bounces; each workout above target bounces higher. On landing it presses the line, the dip grows with size and fall height.
-- A gear in the top left opens settings; swiping in from the left edge opens the calendar. (The canvas still draws the date there.) A small initial in a black circle in the top right means unread updates from the partner; tapping it opens the updates card with one-tap nudges.
+- A gear in the top left opens settings; swiping in from the left edge opens the calendar, and swiping in from the calendar's right edge returns home (the page follows the finger). (The canvas still draws the date there.) A small initial in a black circle in the top right means unread updates from the partner; tapping it opens the updates card with one-tap nudges.
 - Reduce Motion: no bouncing; transitions stay.
 
 **Meals**
