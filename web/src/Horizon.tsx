@@ -2,15 +2,15 @@
 // are the same drawing. Callers say what each ball should look like (a target pose);
 // this component eases towards it, lays the balls out and draws them.
 import { useEffect, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
 import type { SectionId } from '@weok/shared';
 import { SECTION_ICON } from './icons.tsx';
 import { bounceDuration, layout, POSE_KEYS } from './scene.ts';
 import type { Ball, Pose } from './scene.ts';
+import { INK, RED, SinkingBall } from './SinkingBall.tsx';
 import { useLongPress } from './useLongPress.ts';
 
-const INK = '#1A1A1A';
 const CREAM = '#EEEBE4';
-const RED = '#D7261E';
 /** Share of the remaining distance covered per 60 Hz frame. */
 const EASE = 0.12;
 
@@ -102,10 +102,30 @@ function usePoses(specs: BallSpec[], calm: boolean) {
   return frame && frame.keys === goal.current.keys ? frame : null;
 }
 
+/**
+ * The ball itself with what is drawn on it. Once it starts to sink it is a `SinkingBall`:
+ * the same drawing as every other "needs attention" ball in the app.
+ */
+function Body({ ball, lineY, children }: { ball: Ball; lineY: number; children: ReactNode }) {
+  const fill = ball.sink > 0.5 ? RED : INK;
+  if (ball.sink > 0.02) {
+    return (
+      <SinkingBall cx={ball.cx} cy={ball.cy} r={ball.r} lineY={lineY} strength={ball.sink} fill={fill} fillOpacity={1 - ball.empty}>
+        {children}
+      </SinkingBall>
+    );
+  }
+  return (
+    <g>
+      <circle cx={ball.cx} cy={ball.cy} r={ball.r} fill={fill} fillOpacity={1 - ball.empty} style={{ transition: 'fill 0.5s ease' }} />
+      {children}
+    </g>
+  );
+}
+
 function BallView({ spec, ball, lineY }: { spec: BallSpec; ball: Ball; lineY: number }) {
   const press = useLongPress(spec.onHold ?? (() => {}), spec.onTap);
   const interactive = Boolean(spec.onTap || spec.onHold);
-  const sunk = ball.sink > 0.02;
   const scale = ball.iconSize / 24;
   const bottom = Math.max(ball.cy + ball.r, lineY);
 
@@ -119,26 +139,7 @@ function BallView({ spec, ball, lineY }: { spec: BallSpec; ball: Ball; lineY: nu
       {...(interactive ? press : {})}
     >
       {ball.shadow && <ellipse cx={ball.cx} cy={lineY} rx={ball.shadow.rx} ry="4" fill={INK} opacity={ball.shadow.opacity} />}
-      {sunk && (
-        <circle
-          cx={ball.cx}
-          cy={ball.cy}
-          r={ball.r}
-          fill={RED}
-          opacity={0.45 * ball.sink}
-          filter="url(#reflection-blur)"
-          clipPath="url(#below-line)"
-        />
-      )}
-      <g clipPath={sunk ? 'url(#above-line)' : undefined}>
-        <circle
-          cx={ball.cx}
-          cy={ball.cy}
-          r={ball.r}
-          fill={ball.sink > 0.5 ? RED : INK}
-          fillOpacity={1 - ball.empty}
-          style={{ transition: 'fill 0.5s ease' }}
-        />
+      <Body ball={ball} lineY={lineY}>
         {ball.empty > 0.01 && (
           <circle
             cx={ball.cx}
@@ -178,7 +179,7 @@ function BallView({ spec, ball, lineY }: { spec: BallSpec; ball: Ball; lineY: nu
             {spec.text}
           </text>
         )}
-      </g>
+      </Body>
       {spec.caption && (
         <text
           x={ball.cx}
@@ -253,17 +254,6 @@ export function Horizon(props: { balls: BallSpec[]; lineAt: number; lineY?: numb
 
   const drawing = (
     <svg className="horizon" width={span} height={height} viewBox={`0 0 ${span} ${height}`}>
-      <defs>
-        <filter id="reflection-blur" x="-50%" y="-50%" width="200%" height="200%">
-          <feGaussianBlur stdDeviation="6" />
-        </filter>
-        <clipPath id="above-line">
-          <rect x={-200} y={-200} width={span + 400} height={lineY + 200} />
-        </clipPath>
-        <clipPath id="below-line">
-          <rect x={-200} y={lineY} width={span + 400} height={160} />
-        </clipPath>
-      </defs>
       <path d={line} fill="none" stroke={INK} strokeOpacity="0.2" strokeWidth="1" />
       {balls.map((ball, index) => (
         <BallView key={specs[index]!.key} spec={specs[index]!} ball={ball} lineY={lineY} />

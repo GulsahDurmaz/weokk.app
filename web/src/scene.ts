@@ -3,6 +3,7 @@
 // prototype (docs/design/weok-design/screens/08-home-live-physics-prototype.html).
 import { JUMP_BASE_LIFT, JUMP_LIFT_PER_EXTRA } from '@weok/shared';
 import type { Circle, SectionId } from '@weok/shared';
+import { SINK_DROP_RATIO } from './SinkingBall.tsx';
 
 /** Smallest and largest radius of a resting circle, per section (size 0 → 1). */
 const RADIUS: Record<SectionId, [number, number]> = {
@@ -18,8 +19,7 @@ const RADIUS_PER_EXTRA = 4;
 const MAX_EXTRA_RADIUS = 16;
 
 const GAP = 14;
-/** A sunk circle's centre sits this far below the line. */
-const SINK_DROP = 6;
+// (How far below the line a sunk circle's centre sits is the SinkingBall's SINK_DROP_RATIO.)
 /** The line starts to dip under circles larger than this, by this much per pixel of radius. */
 const PRESS_FROM_RADIUS = 28;
 const PRESS_PER_RADIUS = 0.38;
@@ -105,7 +105,7 @@ export function layout(poses: Pose[], since: number[], width: number, lineY: num
         depth = rest + (LANDING_EXTRA + LANDING_PER_LIFT * pose.lift) * Math.sin((Math.PI * (phase - (1 - CONTACT))) / CONTACT);
       }
     }
-    const bottom = lineY + depth + pose.sink * (r + SINK_DROP) - height;
+    const bottom = lineY + depth + pose.sink * r * (1 + SINK_DROP_RATIO) - height;
     const cy = bottom - r;
     if (depth > 0.3) dips.push({ cx, r, depth });
 

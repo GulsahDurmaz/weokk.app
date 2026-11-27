@@ -6,10 +6,14 @@ import { Icon } from './icons.tsx';
 import { useForeground, useLive } from './live.ts';
 import { navigate } from './nav.ts';
 import { Sheet } from './Sheet.tsx';
+import { SINK_DROP_RATIO, SinkingBall } from './SinkingBall.tsx';
 import { dayOfMonth, WEEKDAYS, weekdayOf } from './time.ts';
 
 const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const WEEKDAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+/** The red ball of a month without a date night, and where the line runs inside its 200 px drawing. */
+const MISSING_RADIUS = 40;
+const LINE_Y = 100;
 const MONTH_LABEL: Record<MonthState, string> = {
   done: 'date night',
   missed: 'no date night',
@@ -18,10 +22,6 @@ const MONTH_LABEL: Record<MonthState, string> = {
   future: 'upcoming',
   before: 'before we started',
 };
-
-/** The horizon with the dip a 160 px ball presses into it, centred on `c` (design "DateNight"). */
-const pressedLine = (c: number, width: number) =>
-  `M0 10H${c - 90}C${c - 55} 10 ${c - 40} 24 ${c} 24C${c + 40} 24 ${c + 55} 10 ${c + 90} 10H${width}`;
 
 /**
  * Date night (designs "DateNight" and "DateNightMissing"): this month's evening for the two
@@ -61,9 +61,7 @@ export function DateNight() {
 
       {night ? (
         <>
-          <svg className="dn-line" aria-hidden="true" width={width} height="40" viewBox={`0 0 ${width} 40`}>
-            <path d={pressedLine(centre, width)} fill="none" stroke="#1A1A1A" strokeOpacity="0.2" strokeWidth="1" />
-          </svg>
+          {/* Planned or done: only the black ball. There is no horizon line under it. */}
           <button className="dn-ball" aria-label={`Date night, ${when}`} onClick={() => setOpen(true)}>
             <span className="dn-day">{dayOfMonth(night.date)}</span>
             <span className="dn-when">
@@ -75,22 +73,9 @@ export function DateNight() {
         </>
       ) : (
         <>
-          {/* Small, red, sunk half below the line, with its blurred reflection. */}
+          {/* Not planned: the red ball sinking into a horizon line, which appears only now. */}
           <svg className="dn-missing" aria-hidden="true" width={width} height="200" viewBox={`0 0 ${width} 200`}>
-            <defs>
-              <filter id="dn-blur" x="-60%" y="-60%" width="220%" height="220%">
-                <feGaussianBlur stdDeviation="9" />
-              </filter>
-              <clipPath id="dn-above">
-                <rect x="0" y="0" width={width} height="100" />
-              </clipPath>
-              <clipPath id="dn-below">
-                <rect x="0" y="100" width={width} height="100" />
-              </clipPath>
-            </defs>
-            <circle cx={centre} cy="110" r="40" fill="#D7261E" opacity="0.45" filter="url(#dn-blur)" clipPath="url(#dn-below)" />
-            <path d={`M0 100H${width}`} stroke="#1A1A1A" strokeOpacity="0.2" strokeWidth="1" />
-            <circle cx={centre} cy="110" r="40" fill="#D7261E" clipPath="url(#dn-above)" />
+            <SinkingBall cx={centre} cy={LINE_Y + MISSING_RADIUS * SINK_DROP_RATIO} r={MISSING_RADIUS} lineY={LINE_Y} line={width} />
           </svg>
           <span className="dn-caption missing" role="img" aria-label={`No date night in ${month} yet`}>
             No date night this month yet

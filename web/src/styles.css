@@ -1018,13 +1018,6 @@ button.page-icon {
   opacity: 0.6;
 }
 
-/* The line sits 384 px below the header; a planned ball presses 14 px into it. */
-.dn-line {
-  position: absolute;
-  left: 0;
-  top: calc(var(--top) + 374px);
-}
-
 .dn-ball {
   position: absolute;
   left: 50%;
