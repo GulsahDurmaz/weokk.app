@@ -70,7 +70,7 @@ export const DATE_NIGHT_TITLE = 'date night';
  * The goal is one date night per calendar month. A planned one is a resting circle that
  * grows slightly as the date comes closer: this size when it is this many days away or
  * more, and up to the other size on the day itself. Once it has been, the circle is "done":
- * back at the default size with a red heart, until the month ends.
+ * an empty ring at the default size with a solid red heart, until the month ends.
  */
 export const DATE_NIGHT_FAR_DAYS = 30;
 export const DATE_NIGHT_SIZE_FAR = 0.3;

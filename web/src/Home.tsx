@@ -84,8 +84,10 @@ export function Home({ me }: { me: Me }) {
               pose: targetPose(circle),
               label: LABEL[circle.section] + STATE_LABEL[circle.state],
               icon: circle.section,
-              // The one red that means "done": the heart after this month's date night.
+              // The one red that means "done": a solid red heart in an empty ring, after
+              // this month's date night.
               iconColor: circle.state === 'done' ? RED : undefined,
+              iconFilled: circle.state === 'done',
               onTap: () => navigate(page),
             };
           })}

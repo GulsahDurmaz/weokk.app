@@ -26,7 +26,8 @@ look for it.
 | **jumps** | both of you reached your weekly sport target |
 
 Red is used for nothing else, with one exception: once this month's date night has been,
-the heart inside its circle turns red. There, and only there, red means "done".
+its circle becomes a grey empty ring with a solid red heart inside, until the month ends.
+There, and only there, red means "done".
 
 ## What is in it
 

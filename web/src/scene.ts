@@ -52,8 +52,9 @@ export const POSE_KEYS = ['r', 'sink', 'lift', 'empty'] as const;
 export function targetPose(circle: Circle): Pose {
   if (circle.state === 'empty') return { r: EMPTY_RADIUS, sink: 0, lift: 0, empty: 1 };
   if (circle.state === 'sinking') return { r: SINKING_RADIUS, sink: 1, lift: 0, empty: 0 };
-  // Done: filled, at the size of a circle that has no data yet, and calm (no dip).
-  if (circle.state === 'done') return { r: EMPTY_RADIUS, sink: 0, lift: 0, empty: 0, flat: true };
+  // Done: the same grey empty ring as a circle that has no data yet (same size, no dip).
+  // What says "done" is drawn inside it: see the icon in Home.tsx.
+  if (circle.state === 'done') return { r: EMPTY_RADIUS, sink: 0, lift: 0, empty: 1, flat: true };
   const [min, max] = RADIUS[circle.section];
   const jumping = circle.state === 'jumping';
   const extra = jumping ? Math.max(0, (circle.lift - JUMP_BASE_LIFT) / JUMP_LIFT_PER_EXTRA) : 0;

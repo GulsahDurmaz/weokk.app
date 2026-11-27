@@ -53,7 +53,7 @@ test('date night: one a month, read from the calendars by its title; the heart f
   assert.ok(heart(at('2026-12-18T09:00:00Z')).size > heart(at('2026-12-02T09:00:00Z')).size);
   assert.deepEqual(eventsInput(scope, at('2026-12-19T09:00:00Z')), { done: false, daysToNext: 0 });
   assert.equal(heart(at('2026-12-19T09:00:00Z')).state, 'normal');
-  // The day after, it has been: "done" (default size, red heart) for the rest of the month.
+  // The day after, it has been: "done" (an empty ring with a solid red heart) for the rest of the month.
   assert.deepEqual(eventsInput(scope, at('2026-12-20T09:00:00Z')), { done: true, daysToNext: null });
   assert.deepEqual([heart(at('2026-12-20T09:00:00Z')).state, heart(at('2026-12-31T09:00:00Z')).state], ['done', 'done']);
   // A new month starts again.

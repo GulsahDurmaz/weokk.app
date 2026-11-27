@@ -133,9 +133,13 @@ test('date night: one per month; red until planned, growing slightly as it comes
   assert.deepEqual([heart(false, 30).size, heart(false, 15).size, heart(false, 0).size], [0.3, 0.5, 0.7]);
   assert.ok(heart(false, 20).size < heart(false, 3).size);
   assert.equal(heart(false, 45).size, 0.3); // no smaller than that, however far away
-  // It has been: "done" for the rest of the month, whatever else is planned. Not pressing
-  // (it is drawn at the default size, without a dip, with a red heart), not jumping.
+  // It has been: "done" for the rest of the month, whatever else is planned. It is its
+  // own state: not "empty" (that is a section without data), not pressing, not jumping.
+  // It is drawn as a grey empty ring at the default size with a solid red heart inside.
   assert.deepEqual(heart(true, null), { section: 'events', size: 1, state: 'done', lift: 0 });
+  assert.notEqual(heart(true, null).state, circle({ events: null }, EVENTS).state);
+  // "Done" wins over everything else this month, also on the day of a second date night.
+  assert.equal(heart(true, 0).state, 'done');
   assert.deepEqual(heart(true, 5), heart(true, null));
   // A new month has no date night that has been: red again if nothing is planned.
   assert.equal(heart(false, null).state, 'sinking');

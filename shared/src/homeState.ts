@@ -23,8 +23,9 @@ export type SectionId = (typeof SECTIONS)[number];
  * normal   – resting on the line
  * pressing – big enough to press the line into a visible dip
  * jumping  – bouncing; `lift` is the jump height
- * done     – complete for its period (the date night has been): filled, at the default
- *            size, resting without a dip, its icon red. The one place red means "done"
+ * done     – complete for its period (the date night has been): a grey empty ring at the
+ *            default size, without a dip, like a circle with no data, but with a solid
+ *            red icon inside. The one place red means "done"
  */
 export type CircleState = 'empty' | 'sinking' | 'normal' | 'pressing' | 'jumping' | 'done';
 
@@ -123,8 +124,8 @@ function exercise(input: HomeInput): Circle {
 
 /**
  * The heart: one date night per calendar month.
- *  - one has been this month: `done` until the end of the month (filled black at the
- *    default size, no dip, a red heart);
+ *  - one has been this month: `done` until the end of the month (a grey empty ring at
+ *    the default size, no dip, a solid red heart inside);
  *  - one is planned for this month: black, resting, growing slightly as it comes closer;
  *  - neither: small, red, sinking. A new month starts again.
  */

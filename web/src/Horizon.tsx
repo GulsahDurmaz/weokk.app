@@ -23,6 +23,8 @@ export interface BallSpec {
   icon?: SectionId;
   /** The icon's colour when it is not the usual cream (the heart of a date night that has been). */
   iconColor?: string;
+  /** Draw the icon as a solid shape in that colour instead of an outline. */
+  iconFilled?: boolean;
   text?: string;
   /** Drawn under the ball. `initial` captions are a person's initial (bold, 10 px). */
   caption?: string;
@@ -156,7 +158,7 @@ function BallView({ spec, ball, lineY }: { spec: BallSpec; ball: Ball; lineY: nu
         {spec.icon && (
           <g
             transform={`translate(${ball.cx - ball.iconSize / 2} ${ball.iconY - ball.iconSize / 2}) scale(${scale})`}
-            fill="none"
+            fill={spec.iconFilled && spec.iconColor ? spec.iconColor : 'none'}
             stroke={spec.iconColor ?? (ball.empty > 0.5 ? 'rgba(26,26,26,0.45)' : CREAM)}
             strokeWidth={1.6 / scale}
             strokeLinecap="round"
