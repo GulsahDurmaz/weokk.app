@@ -121,7 +121,7 @@ function fakeCalendars() {
   return { state, fetcher };
 }
 
-test('polling: workouts go to the pool, everything else in a calendar becomes an event', async () => {
+test('polling: workouts go to the pool; other events of a calendar are not stored', async () => {
   const db = freshDb();
   const g = newHome(db, 'G');
   const e = join(db, g, 'E');
@@ -167,10 +167,10 @@ test('polling: workouts go to the pool, everything else in a calendar becomes an
     [null, 'Bouldering', '2026-12-05', '11:00', false],
   ]);
   assert.deepEqual(calendar(scope, { from: '2026-12-01', to: '2026-12-31' }, NOW).events.map((ev) => [ev.title, ev.date, ev.time, ev.together]), [
-    ['Dentist', '2026-12-02', '09:00', true], // not a workout: an event, like everything else in a calendar
-    ['Dinner out', '2026-12-05', '20:00', true],
-    ['Lisbon', '2026-12-18', null, true],
   ]);
+  // The dentist, the dinner and the trip are in the calendars, but they are not weokk's:
+  // neither workouts nor date nights, so nothing of them is kept.
+  assert.equal(db.prepare('SELECT count(*) FROM events').pluck().get(), 0);
   // They count as planned on the home screen and nowhere outside this home.
   assert.deepEqual(exerciseInput(scope, NOW)!.members[0], { target: 2, done: 0, booked: 0 });
   assert.deepEqual(exerciseInput(scope, NOW)!.pool, { done: 0, booked: 4 });
@@ -245,7 +245,7 @@ test('the import looks back 30 days and ahead 90; what was imported earlier stay
     event(['UID:e', 'SUMMARY:Pilates last day', day('2027-02-28')]),
     event(['UID:f', 'SUMMARY:Pilates too far ahead', day('2027-03-01')]),
   );
-  state.body[US] = ics(event(['UID:u1', 'SUMMARY:Old dinner', day('2026-10-01')]), event(['UID:u2', 'SUMMARY:Dinner', day('2026-11-14')]));
+  state.body[US] = ics(event(['UID:u1', 'SUMMARY:Old date night', day('2026-10-01')]), event(['UID:u2', 'SUMMARY:Date night dinner', day('2026-11-14')]), event(['UID:u3', 'SUMMARY:Dinner', day('2026-11-15')]));
   // Imported by an earlier reading, and no longer in the calendar file: it is older
   // than the window, so it is history and stays (the year's counts depend on it).
   db.prepare("INSERT INTO workouts (id, home_id, member_id, label, title, date, source, external_uid, link_id) VALUES ('history', ?, ?, 'Pilates', 'Pilates in summer', '2026-07-10', 'calendar', 'x1', 'sport-link')").run(g.homeId, g.memberId);
@@ -253,7 +253,7 @@ test('the import looks back 30 days and ahead 90; what was imported earlier stay
   await bridge.refreshDue(NOW);
   const titles = (table: string) => db.prepare(`SELECT title FROM ${table} ORDER BY date`).pluck().all();
   assert.deepEqual(titles('workouts'), ['Pilates in summer', 'Pilates first day', 'Pilates later', 'Pilates last day']);
-  assert.deepEqual(titles('events'), ['Dinner']);
+  assert.deepEqual(titles('events'), ['Date night dinner']);
 
   // The window rolls: a month later the first day has left it. The event is gone from
   // the calendar too by then, but the workout that was imported stays.
@@ -345,7 +345,7 @@ test('real booking titles: upper case, long folded lines, two classes at the sam
   assert.match(decision('1', BUILD, '2026-11-02'), /^imported → pool \(unassigned\) · studio: Beat81 \(the title contains the known studio "beat81"\)$/);
   assert.match(decision('2', WELLHUB, '2026-11-02'), /^ignored: "not a workout" \(its exact title is on the list\); see Settings → Not workouts · studio: Beat81 \(named in the booking app's title\)$/);
   assert.match(decision('4', BUILD, '2026-11-23'), /^imported → [GE] · studio: Beat81 \(the title contains the known studio "beat81"\)$/);
-  assert.match(decision('6', 'Dentist', '2026-11-24'), /^imported → calendar event \(not a workout: no known studio in the title; no creator app\)$/);
+  assert.match(decision('6', 'Dentist', '2026-11-24'), /^skipped: not weokk's \(not a workout: no known studio in the title; no creator app; not a date night\)$/);
   assert.match(decision('7', BUILD, '2026-10-01'), /^skipped: outside the import window \(before 2026-10-31\)$/);
   assert.match(report, /\[com\.gympass\.gympass\]/);
   // No address and no secret in it.
@@ -378,7 +378,7 @@ test('a changed calendar window is read again in full; a title with non-ASCII ca
   assert.deepEqual(db.prepare('SELECT etag, last_modified, last_checked FROM calendar_links').get(), { etag: null, last_modified: null, last_checked: null });
 });
 
-test('one calendar for everything: workouts, date nights and the rest are read from the same link', async () => {
+test('one calendar: workouts and date nights are read from the same link, and nothing else is kept', async () => {
   const db = freshDb();
   const g = newHome(db, 'G');
   join(db, g, 'E');
@@ -402,12 +402,11 @@ test('one calendar for everything: workouts, date nights and the rest are read f
 
   await bridge.refreshDue(NOW);
   const events = () => db.prepare('SELECT title, date FROM events ORDER BY date').all().map((row) => [(row as { title: string }).title, (row as { date: string }).date]);
-  // A workout is a workout and nothing else; everything else is an event, once.
+  // A workout is a workout; a date night is a date night, also when its title names a
+  // studio; the dinner and the trip are neither and are not stored.
   assert.deepEqual(db.prepare('SELECT title FROM workouts').pluck().all(), ['Yoga']);
   assert.deepEqual(events(), [
     ['Date night yoga for two', '2026-11-28'],
-    ['Dinner with friends', '2026-12-05'],
-    ['Lisbon', '2026-12-12'],
     ['DATE NIGHT – Restaurant Lucia', '2026-12-19'],
     ['date night at home', '2026-12-30'],
   ]);
@@ -416,17 +415,32 @@ test('one calendar for everything: workouts, date nights and the rest are read f
   assert.deepEqual([dateNights(scope, NOW).night?.title, dateNights(scope, NOW).done], ['Date night yoga for two', true]);
   const december = dateNights(scope, new Date('2026-12-02T09:00:00Z'));
   assert.deepEqual([december.night?.title, december.night?.time, december.months[10], december.months[11]], ['DATE NIGHT – Restaurant Lucia', '20:00', 'done', 'planned']);
-  // The calendar page shows the workout and the events, each once.
+  // The calendar page shows the workout; the dinner with friends that week is not weokk's.
   const week = calendar(scope, { from: '2026-11-30', to: '2026-12-06' }, NOW);
-  assert.deepEqual([week.workouts.map((w) => w.title), week.events.map((ev) => ev.title)], [['Yoga'], ['Dinner with friends']]);
+  assert.deepEqual([week.workouts.map((w) => w.title), week.events.map((ev) => ev.title)], [['Yoga'], []]);
+  assert.deepEqual(calendar(scope, { from: '2026-12-14', to: '2026-12-20' }, NOW).events.map((ev) => ev.title), ['DATE NIGHT – Restaurant Lucia']);
 
-  // Moved in the calendar: it moves here. Removed from it: it goes. An event that
-  // becomes a workout (the home now knows the studio) stops being an event.
+  // Moved in the calendar: it moves here. Removed from it: it goes. An event that the
+  // home comes to know as a studio becomes a workout.
   ensureStudio(scope, 'Lisbon');
   state.body[SHARED] = ics(BERLIN, at('n1', 'DATE NIGHT – Restaurant Lucia', '20261220T193000'), at('y1', 'Yoga', '20261203T180000'), at('u1', 'Lisbon', '20261212T100000'));
   await bridge.refreshHome(g.homeId, { force: true, now: new Date(NOW.getTime() + 61_000) });
   assert.deepEqual(events(), [['DATE NIGHT – Restaurant Lucia', '2026-12-20']]);
   assert.deepEqual(db.prepare('SELECT title FROM workouts ORDER BY date').pluck().all(), ['Yoga', 'Lisbon']);
+});
+
+test('migration: calendar events that are not date nights are no longer kept', () => {
+  const db = freshDb();
+  const g = newHome(db, 'G');
+  const insert = db.prepare('INSERT INTO events (id, home_id, title, date, source) VALUES (?, ?, ?, ?, ?)');
+  insert.run('meeting', g.homeId, 'Team meeting', '2026-12-01', 'calendar');
+  insert.run('night', g.homeId, 'DATE NIGHT – Lucia', '2026-12-05', 'calendar');
+  insert.run('night2', g.homeId, 'Our date night', '2026-11-07', 'calendar');
+  insert.run('trip', g.homeId, 'Lisbon', '2026-12-18', 'calendar');
+  insert.run('by-hand', g.homeId, 'Added in the app long ago', '2026-12-02', 'manual');
+  db.exec(fs.readFileSync(path.resolve(import.meta.dirname, '..', 'migrations', '021_only_date_nights.sql'), 'utf8'));
+  // Date nights stay; so does what was once added by hand (it is not from the calendar).
+  assert.deepEqual(db.prepare('SELECT id FROM events ORDER BY id').pluck().all(), ['by-hand', 'night', 'night2']);
 });
 
 test('migration: of a home\'s links one is kept, the one most recently read successfully', () => {
@@ -573,7 +587,7 @@ test('calendar link API: one link per home, a preview before saving, nothing acr
   const range = `?from=${today}&to=${new Date(Date.parse(`${today}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10)}`;
   const shared = async (memberId: string) => (await call(memberId, 'GET', `/api/calendar${range}`)).json<CalendarData>();
   assert.deepEqual((await shared(e.memberId)).workouts.map((w) => [w.initial, w.sport]), [[null, 'Beat81']]);
-  assert.deepEqual((await shared(e.memberId)).events.map((ev) => ev.title).sort(), ['Date night', 'Dinner']);
+  assert.deepEqual((await shared(e.memberId)).events.map((ev) => ev.title), ['Date night']); // "Dinner" is in the calendar, but not weokk's
   assert.equal(db.prepare('SELECT count(*) FROM workouts').pluck().get(), 3); // the one from 200 days ago is outside the window
 
   // It is the home's link: the partner sees it as linked and may replace it. One link, never two.

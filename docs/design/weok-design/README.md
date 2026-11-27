@@ -62,7 +62,7 @@ Shapes are perfect circles only. No faces, no decorative lines or sparkles. Almo
 
 **Events and calendar**
 - Date night (screens 22 and 23): the heart section is one thing only, a date night once per calendar month, read from the calendars by its title. Planned or done: only a black ball with the day and "weekday · time" inside and the full title below, no horizon line. Not planned: the red ball sinking into a horizon line (crisp above, a blurred reflection below) and "No date night this month yet". Below, the year as twelve circles: filled = happened, faint ring = missed, thick ring = this month (red if not planned), faint = future. Tapping the ball shows the details; nothing is added or edited.
-- Calendar page: W (week list, Monday first), M (month grid, dots only for events), L (Weeks of my life).
+- Calendar page: W (week list, Monday first), M (month grid, dots for date nights, birthdays and the anniversary), L (Weeks of my life). It shows only the app's own things: workouts with titles, cooking and shopping times, date nights, the members' birthdays and the "we met" anniversary. Other calendar events are not shown.
 - Week view top: per person, small dots for the weekly sport target: black = done or booked, red ring = not yet planned. The indicator switches to the coming week every Sunday.
 - Sport bookings from the home's calendar appear as outlined rings with the time and the person's initial. A recurring sport that is not booked this week shows small and red at its slot.
 - Weeks of my life: 100 rows × 52 dots. Weeks before meeting in dark grey, weeks together in black, future faint, this week ringed. The numbers on top: weeks lived, weeks together.

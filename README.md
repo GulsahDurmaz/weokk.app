@@ -44,8 +44,9 @@ There, and only there, red means "done".
 - **Date night**: one evening for the two of you every month, read from the calendar by
   its title. The heart is red until one is planned, grows a little as it comes closer and
   rests, full, once it has been; twelve small circles show the year.
-- **Calendar**: a week and month view of everything in the linked calendars, and *Weeks of
-  my life*: a hundred years of weeks, the ones together in black.
+- **Calendar**: a week and month view of the app's own things only (workouts, cooking and
+  shopping times, date nights, birthdays, the day you met), and *Weeks of my life*: a
+  hundred years of weeks, the ones together in black.
 - **Two people, one home**: changes appear on the other phone at once, initials show who
   added or did what, and four one-tap nudges ("Going shopping – add anything?") arrive as notifications.
 - **One calendar**: the couple's shared iCloud calendar is read for sport bookings and date
@@ -62,6 +63,9 @@ There, and only there, red means "done".
 - **Every home is sealed.** One server can host several homes; every query is scoped to the
   signed-in person's home through a single helper, and tests check that nothing crosses over.
 - **Shapes, not words.** Cream, ink and one red; perfect circles only; the system typeface.
+- **Only what is ours.** The linked calendar holds a whole life; the app takes workouts and
+  date nights from it and leaves meetings and appointments where they are. They are not
+  shown and not stored.
 - **Read, don't ask.** Workouts and date nights come from the calendars you already keep.
   Nothing is logged or added by hand; the app only asks you to correct what it got wrong.
 - **No red inside shopping.** On the shopping shelf a small grey dot on its own (or a grey

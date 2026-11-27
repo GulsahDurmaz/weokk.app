@@ -3,6 +3,7 @@ import { z } from 'zod';
 import type { CalendarData, EventItem } from '@weok/shared';
 import type { Db } from './db.ts';
 import { HttpError } from './errors.ts';
+import { dateNightsBetween } from './dateNight.ts';
 import { DONE, timeZone, trackedWeek, weekProgress } from './exercise.ts';
 import { listMeals } from './meals.ts';
 import { homeScope } from './scope.ts';
@@ -13,47 +14,40 @@ import { addDays, daysBetween, localDate } from './time.ts';
 /** The calendar answers for at most this many days at once. */
 const MAX_RANGE_DAYS = 62;
 
-const EVENT_COLUMNS = "id, title, date, time, note, together, source = 'calendar' AS fromCalendar";
-type EventRow = Omit<EventItem, 'together' | 'fromCalendar'> & { together: number; fromCalendar: number };
-const toEvent = (row: EventRow): EventItem => ({
-  ...row,
-  together: row.together === 1,
-  fromCalendar: row.fromCalendar === 1,
-});
+/** The date nights of a span of days, as the calendar's events. */
+function eventsBetween(scope: HomeScope, from: string, to: string): EventItem[] {
+  return dateNightsBetween(scope, from, to).map((night) => ({ ...night, note: '', together: true, fromCalendar: true }));
+}
 
-/**
- * The events of a span of days, in order of time. "Not a workout" only means that: a
- * calendar event the home has put aside as a workout is still an event of the calendar,
- * so it is listed here like any other (and counted nowhere as a workout).
- */
-function eventsBetween(scope: HomeScope, from: string, to: string, limit = 500): EventItem[] {
-  const events = scope
-    .all<EventRow>(
-      `SELECT ${EVENT_COLUMNS} FROM events
-       WHERE home_id = :home_id AND date >= :from AND date <= :to
-       ORDER BY date, time IS NULL, time, rowid LIMIT :limit`,
-      { from, to, limit },
-    )
-    .map(toEvent);
-  const notWorkouts = scope
-    .all<{ id: string; title: string; date: string; time: string | null }>(
-      `SELECT id, coalesce(title, label) AS title, date, time FROM workouts
-       WHERE home_id = :home_id AND ignored = 1 AND date >= :from AND date <= :to
-       ORDER BY date, time IS NULL, time, rowid LIMIT :limit`,
-      { from, to, limit },
-    )
-    .map((row): EventItem => ({ ...row, note: '', together: false, fromCalendar: true }));
-  if (notWorkouts.length === 0) return events;
-  // All-day entries last within a day, as in the queries above.
-  const key = (event: EventItem) => `${event.date} ${event.time === null ? '1' : '0'} ${event.time ?? ''}`;
-  return [...events, ...notWorkouts].sort((a, b) => key(a).localeCompare(key(b)));
+/** Every return of a day (a birthday, an anniversary) inside a span of days, with how many years it has been. */
+export function yearly(day: string, from: string, to: string): { date: string; years: number }[] {
+  const [year, monthDay] = [Number(day.slice(0, 4)), day.slice(5)];
+  const found: { date: string; years: number }[] = [];
+  for (let current = Number(from.slice(0, 4)); current <= Number(to.slice(0, 4)); current++) {
+    const leap = (current % 4 === 0 && current % 100 !== 0) || current % 400 === 0;
+    // Someone born on 29 February has their day on the 28th in other years.
+    const date = `${current}-${monthDay === '02-29' && !leap ? '02-28' : monthDay}`;
+    if (current > year && date >= from && date <= to) found.push({ date, years: current - year });
+  }
+  return found;
+}
+
+/** The home members' birthdays and the anniversary of the day the two met, inside a span of days. */
+function occasionsBetween(scope: HomeScope, from: string, to: string): CalendarData['occasions'] {
+  const birthdays = scope
+    .all<{ initial: string; birthday: string }>('SELECT initial, birthday FROM members WHERE home_id = :home_id AND birthday IS NOT NULL ORDER BY rowid')
+    .flatMap((member) => yearly(member.birthday, from, to).map((day) => ({ ...day, kind: 'birthday' as const, initial: member.initial })));
+  const metOn = scope.get<{ day: string | null }>('SELECT met_on AS day FROM homes WHERE id = :home_id')?.day;
+  const met = metOn ? yearly(metOn, from, to).map((day) => ({ ...day, kind: 'met' as const, initial: null })) : [];
+  return [...birthdays, ...met].sort((a, b) => a.date.localeCompare(b.date));
 }
 
 /**
- * Everything the calendar shows for a range of days (by default the tracked week).
- * The calendar is shared: it includes every home member's booked and done workouts with
- * sport, day, time and initial, and everyone's repeating sports, because planning the
- * week together depends on seeing them.
+ * Everything the calendar shows for a range of days (by default the tracked week): only
+ * weokk's own things. Workouts (everyone's and the pool's, with their titles), repeating
+ * sports, the shopping and cooking times with the week's meals, date nights, the home
+ * members' birthdays and the anniversary of the day they met. Other events of the linked
+ * calendar, and events the home called "not a workout", are not shown (nor stored).
  */
 export function calendar(scope: HomeScope, range: { from?: string; to?: string } = {}, now = new Date()): CalendarData {
   const zone = timeZone(scope);
@@ -73,6 +67,7 @@ export function calendar(scope: HomeScope, range: { from?: string; to?: string }
     from,
     to,
     events: eventsBetween(scope, from, to),
+    occasions: occasionsBetween(scope, from, to),
     workouts: scope
       .all<Omit<CalendarData['workouts'][number], 'done'> & { done: number }>(
         `SELECT w.id, w.member_id AS memberId, m.initial, w.date, w.time, w.label AS sport, coalesce(w.title, w.label) AS title, ${DONE} AS done

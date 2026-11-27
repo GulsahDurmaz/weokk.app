@@ -96,7 +96,6 @@ function syncWorkouts(scope: HomeScope, linkId: string, found: Occurrence[], fro
     }
   }
 
-  // What this reading takes for workouts; everything else in the calendar is an event.
   const taken = new Set(wanted.keys());
   const existing = scope.all<{ id: string; uid: string; link: string | null; title: string | null; label: string; studio: string | null; date: string; time: string | null }>(
     `SELECT id, external_uid AS uid, link_id AS link, title, label, studio_id AS studio, date, time FROM workouts
@@ -136,9 +135,10 @@ function syncWorkouts(scope: HomeScope, linkId: string, found: Occurrence[], fro
 }
 
 /**
- * The calendar's other events (date nights among them) become events of the home, for
- * the calendar page and the date night section. Like workouts, an event is imported once
- * per home (by UID) and belongs to the link that brought it in, which updates and removes it.
+ * The calendar's date nights become events of the home. Like workouts, an event is
+ * imported once per home (by UID) and belongs to the link that brought it in, which
+ * updates and removes it. Rows of that link that are no longer wanted (a date night that
+ * was deleted, or an event stored before only date nights were kept) are removed.
  */
 function syncEvents(scope: HomeScope, linkId: string, found: Occurrence[], from: string, to: string): boolean {
   const wanted = new Map(found.map((occurrence) => [occurrence.uid, occurrence]));
@@ -231,12 +231,13 @@ export function createBridge(
       // A rolling window. Rows that have left it are not touched any more: they are history.
       const { from, to } = importWindow(zone, now);
       const found = parseIcs(text, { zone, from, to });
-      // One calendar holds everything. A date night is an evening together, never a
-      // workout; what is not a workout is an event.
+      // One calendar holds everything, and weokk takes two things from it: workouts and
+      // date nights (an evening together, never a workout). Whatever else is in the
+      // calendar (meetings, appointments, …) is not stored.
       const changed = db.transaction(() => {
         const workouts = syncWorkouts(scope, link.id, found.filter((occurrence) => !isDateNight(occurrence.title)), from, to);
-        const events = syncEvents(scope, link.id, found.filter((occurrence) => !workouts.taken.has(occurrence.uid)), from, to);
-        return workouts.changed || events;
+        const nights = syncEvents(scope, link.id, found.filter((occurrence) => isDateNight(occurrence.title)), from, to);
+        return workouts.changed || nights;
       })();
       mark('etag = :etag, last_modified = :modified, failures = 0, last_error = NULL', {
         etag: response.headers.get('etag'),

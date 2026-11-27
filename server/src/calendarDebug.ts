@@ -104,7 +104,7 @@ export async function calendarDebug(db: Db, cipher: Cipher, fetcher: Fetcher = f
         if (!detected) {
           const why = event.creator ? `creator ${event.creator} is not a booking app` : 'no creator app';
           const reason = `not a workout: no known studio in the title; ${why}`;
-          return asEvent() ? `imported → calendar event (${reason})` : `not imported yet → calendar event at the next reading (${reason})`;
+          return `skipped: not weokk's (${reason}; not a date night)`;
         }
         const key = titleKey(event.title);
         const row = scope.get<{ member: string | null; ignored: number; link: string | null }>(

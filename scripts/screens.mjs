@@ -105,7 +105,8 @@ const calendar = (from, to) => ({
   weekStart: '2026-11-23',
   from,
   to,
-  events: [event('Mia’s birthday', '2026-11-27'), event('Housewarming', '2026-11-28', '19:00')],
+  events: [event('Date night – Restaurant Lucia', '2026-11-28', '20:00')],
+  occasions: [{ date: '2026-11-27', kind: 'birthday', initial: 'E', years: 35 }, { date: '2026-11-29', kind: 'met', initial: null, years: 6 }].filter((day) => day.date >= from && day.date <= to),
   workouts: [
     workout('G', '2026-11-23', 'Pilates', null, true), workout('E', '2026-11-23', 'Beat81', null, true), workout('E', '2026-11-24', 'Beat81', null, true),
     workout('G', '2026-11-25', 'Yoga', null, true), workout('G', '2026-11-26', 'Pilates', '18:30', false), workout('G', '2026-11-27', 'Beat81', '07:00', false),

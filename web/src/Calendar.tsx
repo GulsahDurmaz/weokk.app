@@ -16,22 +16,24 @@ interface Entry {
 }
 
 /**
- * Everything on one day, in order of time (designs 24–25): outlined rings are slots
- * (workouts, shopping, cooking), filled dots are events, a small red ring is a repeating
- * sport nobody has booked yet.
+ * Everything on one day, in order of time (designs 24–25): only weokk's own things.
+ * Outlined rings are slots (workouts with their titles, shopping, cooking), filled dots
+ * are days to mark (date nights, birthdays, the anniversary), a small red ring is a
+ * repeating sport nobody has booked yet.
  */
 function dayEntries(data: CalendarData, day: string): Entry[] {
   const weekday = weekdayOf(day);
   const entries: Entry[] = [];
 
   for (const workout of data.workouts) {
-    if (workout.date !== day || workout.done) continue;
+    if (workout.date !== day) continue;
     entries.push({
       key: workout.id,
       time: workout.time,
       node: (
         <>
-          <span className="mark ring" />
+          {/* Done or still ahead, assigned or in the pool: every workout is listed with its title. */}
+          <span className={workout.done ? 'mark ring was' : 'mark ring'} />
           <span>{workout.title}</span>
           {workout.time && <span className="at">{workout.time}</span>}
           {workout.initial && <span className="who">{workout.initial}</span>}
@@ -92,6 +94,20 @@ function dayEntries(data: CalendarData, day: string): Entry[] {
           <span className="mark dot" />
           <span>{event.title}</span>
           {event.time && <span className="at">{event.time}</span>}
+        </>
+      ),
+    });
+  }
+
+  for (const occasion of data.occasions) {
+    if (occasion.date !== day) continue;
+    entries.push({
+      key: `${occasion.kind}:${occasion.initial ?? ''}:${day}`,
+      time: null,
+      node: (
+        <>
+          <span className="mark dot" />
+          <span>{occasion.kind === 'birthday' ? `${occasion.initial}’s birthday` : `We met · ${occasion.years} ${occasion.years === 1 ? 'year' : 'years'}`}</span>
         </>
       ),
     });
@@ -184,7 +200,7 @@ function Month(props: {
     },
   };
   const days = daysBetween(data.from, data.to) + 1;
-  const withEvents = new Set(data.events.map((event) => event.date));
+  const withEvents = new Set([...data.events, ...data.occasions].map((entry) => entry.date));
   return (
     <>
       <div className="month" {...swipe}>

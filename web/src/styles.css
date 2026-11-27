@@ -1708,6 +1708,11 @@ input.note {
   border-radius: 50%;
 }
 
+/* A workout that has been done: its ring is filled in, lightly. */
+.mark.ring.was {
+  background: rgba(26, 26, 26, 0.3);
+}
+
 .mark.ring {
   border: 1.5px solid var(--ink);
 }

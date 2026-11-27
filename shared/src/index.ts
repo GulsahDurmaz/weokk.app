@@ -224,8 +224,9 @@ export interface DateNights {
 }
 
 /**
- * Response of GET /api/calendar for a range of days. The calendar is shared: it carries
- * every home member's workouts and repeating sports.
+ * Response of GET /api/calendar for a range of days. The calendar page shows weokk's own
+ * things only: workouts, the cooking and shopping times, date nights, the home members'
+ * birthdays and the anniversary of the day they met. Nothing else from the linked calendar.
  */
 export interface CalendarData {
   today: string;
@@ -233,7 +234,10 @@ export interface CalendarData {
   weekStart: string;
   from: string;
   to: string;
+  /** The date nights in the range. */
   events: EventItem[];
+  /** Yearly days in the range: a member's birthday, or the anniversary of the day the two met. */
+  occasions: { date: string; kind: 'birthday' | 'met'; initial: string | null; years: number }[];
   workouts: {
     id: string;
     /** Both null while the workout is in the pool. */

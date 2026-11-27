@@ -417,13 +417,10 @@ test('not a workout: it leaves the pool and every count, with all of its title, 
   assert.deepEqual(pool(), [run]);
   assert.deepEqual(exerciseInput(scope, MONDAY)!.pool, { done: 0, booked: 1 });
   assert.deepEqual(calendar(scope, {}, MONDAY).workouts.map((w) => w.sport), ['Run']);
-  // "Not a workout" only means that: on the calendar page they are ordinary events now,
-  // like anything else in the calendar that is not a workout.
+  // "Not a workout" events are not weokk's: the calendar page does not show them at all,
+  // neither as workouts nor as events.
   const page = () => calendar(scope, {}, MONDAY);
-  assert.deepEqual(page().events.map((ev) => [ev.title, ev.date, ev.time, ev.fromCalendar]), [
-    ['Brunch with Mia', '2026-12-01', '11:00', true],
-    ['brunch with mia', '2026-12-03', '11:00', true],
-  ]);
+  assert.deepEqual([page().events, page().workouts.map((w) => w.title)], [[], ['Run']]);
   // ...and they stay out of everything that counts workouts.
   assert.deepEqual([exerciseSummary(scope, g.memberId, 'Y', SATURDAY).me.now, exerciseSummary(scope, g.memberId, 'Y', SATURDAY).pool.map((w) => w.title)], [[], ['Run']]);
   assert.deepEqual(calendar(scope, {}, SATURDAY).targets.map((t) => t.planned), [0, 0]);
@@ -454,10 +451,10 @@ test('not a workout: it leaves the pool and every count, with all of its title, 
   // every event with that title, into the pool, and later ones are workouts again.
   const ignored = () => exerciseSummary(scope, g.memberId, 'W', MONDAY).ignored;
   assert.deepEqual(ignored().map((entry) => [entry.sport.toLowerCase(), entry.count]), [['brunch with mia', 3]]);
-  assert.equal(page().events.length, 3); // all three are events while they are put aside
+  assert.equal(page().events.length, 0); // put aside: shown nowhere
   assert.equal(assignWorkout(scope, ignored()[0]!.id, null), true);
   assert.deepEqual(ignored(), []);
-  // Workouts again: back in the pool, and no longer events.
+  // Workouts again: back in the pool, and on the calendar page as workouts.
   assert.deepEqual([page().events, page().workouts.filter((w) => /brunch/i.test(w.title)).length], [[], 3]);
   assert.equal(pool().length, 3);
   add(null, 'Brunch with Mia', '2026-12-06', '11:00');

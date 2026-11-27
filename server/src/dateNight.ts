@@ -18,7 +18,7 @@ export const isDateNight = (title: string) => title.toLowerCase().includes(DATE_
  * calendar with "date night" in the title. (Filtered here rather than in SQL, whose
  * lower() only knows ASCII; the titles are few.)
  */
-function between(scope: HomeScope, from: string, to: string): DateNight[] {
+export function dateNightsBetween(scope: HomeScope, from: string, to: string): DateNight[] {
   return scope
     .all<DateNight>(
       `SELECT id, title, date, time FROM events
@@ -40,7 +40,7 @@ export function dateNights(scope: HomeScope, now = new Date()): DateNights {
   const today = localDate(home.timezone, now);
   const [year, month] = [Number(today.slice(0, 4)), Number(today.slice(5, 7))];
   const startedIn = localDate(home.timezone, new Date(home.created)).slice(0, 7);
-  const all = between(scope, `${year}-01-01`, `${year}-12-31`);
+  const all = dateNightsBetween(scope, `${year}-01-01`, `${year}-12-31`);
   const inMonth = (index: number) => all.filter((night) => Number(night.date.slice(5, 7)) === index);
 
   const mine = inMonth(month);
@@ -64,10 +64,10 @@ export function dateNights(scope: HomeScope, now = new Date()): DateNights {
  */
 export function eventsInput(scope: HomeScope, date = new Date()): HomeInput['events'] {
   const today = localDate(timeZone(scope), date);
-  const mine = between(scope, `${today.slice(0, 7)}-01`, `${today.slice(0, 7)}-31`);
+  const mine = dateNightsBetween(scope, `${today.slice(0, 7)}-01`, `${today.slice(0, 7)}-31`);
   if (mine.length === 0) {
     const linked = scope.get('SELECT 1 FROM calendar_links WHERE home_id = :home_id LIMIT 1');
-    if (!linked && between(scope, '0000-01-01', '9999-12-31').length === 0) return null;
+    if (!linked && dateNightsBetween(scope, '0000-01-01', '9999-12-31').length === 0) return null;
   }
   const next = mine.find((night) => night.date >= today);
   return { done: mine.some((night) => night.date < today), daysToNext: next ? daysBetween(today, next.date) : null };
