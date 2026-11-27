@@ -119,6 +119,46 @@ test('recovery replaces passkeys and sessions and rotates the code', () => {
   assert.equal(findMemberByRecoveryCode(db, next.recoveryCode)?.id, memberId);
 });
 
+test('the owner can give someone in the home a new recovery code; nobody else can', async () => {
+  const db = freshDb();
+  const g = newHome(db, 'G');
+  const e = register(db, createInvite(db, { kind: 'join_home', homeId: g.homeId, createdBy: g.memberId }).token, 'E');
+  const other = newHome(db, 'F');
+  const app = buildApp(db, { origin: ORIGIN, logger: false });
+  const ask = (as: string | null, memberId: string) =>
+    app.inject({
+      method: 'POST',
+      url: `/api/members/${memberId}/recovery-code`,
+      headers: as ? { cookie: `${SESSION_COOKIE}=${createSession(db, as)}`, origin: ORIGIN } : { origin: ORIGIN },
+    });
+  const hash = () => db.prepare('SELECT recovery_hash FROM members WHERE id = ?').pluck().get(e.memberId);
+  const before = hash();
+
+  // Not signed in, a plain member, or the owner of another home: refused, nothing changes.
+  assert.equal((await ask(null, e.memberId)).statusCode, 401);
+  assert.equal((await ask(e.memberId, g.memberId)).statusCode, 403);
+  assert.equal((await ask(e.memberId, e.memberId)).statusCode, 403);
+  assert.equal((await ask(other.memberId, e.memberId)).statusCode, 404);
+  assert.equal(hash(), before);
+  assert.equal(findMemberByRecoveryCode(db, e.recoveryCode)?.id, e.memberId);
+
+  // The owner: E gets a new code. It is 12 words, stored only as a hash, and E's passkey
+  // and sessions stay until it is used.
+  const session = createSession(db, e.memberId);
+  const made = await ask(g.memberId, e.memberId);
+  assert.equal(made.statusCode, 200);
+  const { recoveryCode } = made.json() as { recoveryCode: string };
+  assert.equal(recoveryCode.split(' ').length, RECOVERY_WORD_COUNT);
+  assert.ok(!JSON.stringify(db.prepare('SELECT * FROM members').all()).includes(recoveryCode));
+  assert.equal(findMemberByRecoveryCode(db, e.recoveryCode), undefined); // the lost one is dead
+  assert.equal(findMemberByRecoveryCode(db, recoveryCode)?.id, e.memberId); // still the same person
+  assert.ok(findSession(db, session));
+  assert.equal(db.prepare('SELECT count(*) FROM passkeys WHERE member_id = ?').pluck().get(e.memberId), 1);
+  assert.equal(db.prepare('SELECT count(*) FROM members WHERE home_id = ?').pluck().get(g.homeId), 2); // no second E
+  assert.equal(findMemberByRecoveryCode(db, g.recoveryCode)?.id, g.memberId); // the owner's own code is untouched
+  await app.close();
+});
+
 test('sessions last 30 days and the cookie is HttpOnly, Lax and Secure off localhost', () => {
   const db = freshDb();
   const { memberId } = newHome(db, 'G');

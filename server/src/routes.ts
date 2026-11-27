@@ -12,6 +12,7 @@ import { APP_NAME, homeState, MAX_PORTIONS, MEAL_SLOTS } from '@weok/shared';
 import type { Circle, Me } from '@weok/shared';
 import {
   findMemberByRecoveryCode,
+  issueRecoveryCode,
   InviteError,
   recoverMember,
   registerFromInvite,
@@ -406,6 +407,19 @@ export function registerRoutes(
       createdBy: session.memberId,
     });
     return { url: inviteUrl(origin, token), expiresAt };
+  });
+
+  // Someone in the home cannot sign in any more and has lost their recovery code: the
+  // home's owner gets a new code for them, shown once, to hand over in person. Only the
+  // owner, and only for people of their own home.
+  app.post('/api/members/:id/recovery-code', (req) => {
+    const session = auth(req);
+    const { id } = z.object({ id: z.string().min(1).max(64) }).parse(req.params);
+    const role = db.prepare('SELECT role FROM members WHERE id = ?').pluck().get(session.memberId);
+    if (role !== 'owner') throw new HttpError(403, 'Only the owner of the home can do this');
+    const issued = issueRecoveryCode(db, session.homeId, id);
+    if (!issued) throw new HttpError(404, 'No such person');
+    return issued;
   });
 
   // System-level routes. Deliberately not home-scoped, so they must never return

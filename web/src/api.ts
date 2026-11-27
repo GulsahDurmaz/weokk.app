@@ -198,6 +198,9 @@ export const api = {
   /** An invite into the caller's own home. */
   createInvite: () => request<{ url: string; expiresAt: string }>('POST', '/api/invites'),
 
+  /** The home's owner only: a new recovery code for someone in the home (shown once). */
+  newRecoveryCode: (memberId: string) => request<{ recoveryCode: string }>('POST', `/api/members/${memberId}/recovery-code`),
+
   /** System admins only: an invite that creates a new home. */
   createHomeInvite: () => request<{ url: string; expiresAt: string }>('POST', '/api/admin/invites'),
 

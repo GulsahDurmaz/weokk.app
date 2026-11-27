@@ -39,6 +39,25 @@ export function Settings(props: { me: Me; onChanged: () => void; onSignedOut: ()
     setPushNote(delivered > 0 ? 'Sent.' : 'It could not be sent.');
   }
   const link = useInviteLink();
+  // The owner can give someone in the home a new recovery code (they cannot sign in and
+  // lost theirs). `helping` is that person; `code` the new code once it is made.
+  const [helping, setHelping] = useState<{ id: string; initial: string } | null>(null);
+  const [code, setCode] = useState('');
+  const [codeNote, setCodeNote] = useState('');
+  const isOwner = me.member.role === 'owner';
+  const closeHelp = () => {
+    setHelping(null);
+    setCode('');
+    setCodeNote('');
+  };
+  async function newCode() {
+    if (!helping) return;
+    try {
+      setCode((await api.newRecoveryCode(helping.id)).recoveryCode);
+    } catch {
+      setCodeNote('It could not be made.');
+    }
+  }
   const isSystemAdmin = me.member.isSystemAdmin;
 
   useEffect(() => {
@@ -103,16 +122,50 @@ export function Settings(props: { me: Me; onChanged: () => void; onSignedOut: ()
       </div>
 
       <div className="people">
-        {me.members.map((member) => (
-          <span key={member.id} className="dot">
-            {member.initial}
-          </span>
-        ))}
+        {me.members.map((member) =>
+          isOwner ? (
+            <button key={member.id} className="dot" aria-label={`${member.initial}: sign-in help`} onClick={() => setHelping(member)}>
+              {member.initial}
+            </button>
+          ) : (
+            <span key={member.id} className="dot">
+              {member.initial}
+            </span>
+          ),
+        )}
         <button className="ring people-add" aria-label="Invite someone" onClick={() => link.create('join_home')}>
           <Icon name="plus" size={14} />
         </button>
       </div>
       <InviteLink link={link} />
+      {helping && (
+        <Sheet label={`Sign-in help for ${helping.initial}`} onClose={closeHelp}>
+          {code ? (
+            <>
+              <span className="label">New recovery code for {helping.initial}</span>
+              <ol className="words">
+                {code.split(' ').map((word, index) => (
+                  <li key={index}>{word}</li>
+                ))}
+              </ol>
+              <p className="hint">
+                Shown only once. On {helping.initial}'s phone: open weokk, choose "Use recovery code" on the sign-in screen and enter these words. The old code no longer works.
+              </p>
+            </>
+          ) : (
+            <>
+              <span className="label">{helping.initial} can't sign in?</span>
+              <p className="hint">
+                Make a new recovery code and give it to {helping.initial}. Signing in with it creates a new passkey and keeps everything {helping.initial} has in the home. Don't send a new invite: that would add a second person.
+              </p>
+              <button className="quiet" onClick={() => void newCode()}>
+                New recovery code
+              </button>
+              {codeNote && <p className="hint">{codeNote}</p>}
+            </>
+          )}
+        </Sheet>
+      )}
 
       <div className="footer">
         {isSystemAdmin && (

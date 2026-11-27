@@ -101,6 +101,17 @@ export function findMemberByRecoveryCode(
 }
 
 /**
+ * A new recovery code for a member of a home, for someone who can no longer sign in and
+ * has lost the code. The old code stops working; passkeys and sessions stay as they are
+ * until the new code is used. Returns undefined when the member is not in that home.
+ */
+export function issueRecoveryCode(db: Db, homeId: string, memberId: string): { recoveryCode: string } | undefined {
+  const recoveryCode = newRecoveryCode();
+  const changed = db.prepare('UPDATE members SET recovery_hash = ? WHERE id = ? AND home_id = ?').run(sha256(recoveryCode), memberId, homeId);
+  return changed.changes === 1 ? { recoveryCode } : undefined;
+}
+
+/**
  * Finishes a recovery: the new passkey replaces all old ones, every session is signed
  * out and the recovery code is rotated (the used one stops working).
  */

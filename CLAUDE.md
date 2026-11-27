@@ -86,6 +86,7 @@ Work on one milestone at a time, only when asked. Commit to git at the end of ev
 - **Passkeys only:** discoverable credentials with user verification required. Challenges live in memory for 5 minutes (`server/src/flows.ts`).
 - **Sessions:** cookie `weok_session`, 30 days, HttpOnly, SameSite=Lax. Non-GET requests with a foreign `Origin` header are refused.
 - **Recovery code:** 12 words from the 256-word list in `server/src/words.ts`, shown once. Using it replaces the member's passkeys, signs out their sessions and issues a new code.
+- **Nobody is removed and re-invited.** Someone who cannot sign in and lost their code gets a new recovery code from the home's owner (`issueRecoveryCode`, `POST /api/members/:id/recovery-code`; in Settings, a tap on the person's initial). Owner only, own home only.
 - Members have no name, only an `initial` (one letter) and a `birthday`.
 
 ## Shopping

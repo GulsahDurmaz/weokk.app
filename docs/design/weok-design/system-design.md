@@ -82,6 +82,7 @@ Sign-in uses passkeys only: no passwords, no email. An account is a `members` ro
 2. **Adding someone to a home:** a member creates a `join_home` invite in settings (valid for 48 hours, single use). User 2 opens the link, enters their initial and birthday, and creates a passkey with Face ID.
 3. **New home (friend couples):** only a system admin can generate a `new_home` invite (in settings, or from the command line). Whoever opens it becomes the `owner` of a new home and invites their partner themselves. Opening a `new_home` invite never makes someone a system admin.
 4. **Sign-in:** via WebAuthn; the server verifies the signature and issues a 30-day `HttpOnly`, `Secure`, `SameSite=Lax` session cookie.
+5. **Lost passkey and lost recovery code:** nobody is removed from a home and invited again (a new invite would add a second person and leave the workouts with the first). Instead the home's **owner** makes a new recovery code for that person: Settings → tap their initial → "New recovery code" (`POST /members/:id/recovery-code`, owner only, own home only). It is shown once and handed over in person; the lost code stops working, and the person's passkeys and sessions stay until the new code is used. If the owner is the one locked out, there is no way in through the app.
 5. **Recovery:** a 12-word recovery code is shown once during setup (the server stores only its hash). Using it creates a new passkey, removes the old ones, signs out every session and issues a new code. Home members can also send each other an invite for a new device.
 
 - **Two separate roles.** Inside a home, `role` is `owner` (opened the `new_home` invite) or `member`. System-wide, `is_system_admin` marks who may create `new_home` invites and see the total number of homes; it is set only for the owner of the very first home or with `npm run make-admin -- <member id>`.
@@ -95,7 +96,7 @@ The API is a JSON REST interface under the `/api` prefix (the paths below are wr
 
 | Area | Endpoints |
 | --- | --- |
-| Sign-in | `POST /register/options`, `/register/verify` (also finishes a recovery), `/login/options`, `/login/verify`, `/logout`, `/recover/options` |
+| Sign-in | `POST /register/options`, `/register/verify` (also finishes a recovery), `/login/options`, `/login/verify`, `/logout`, `/recover/options`, `POST /members/:id/recovery-code` (owner: a new recovery code for someone in the home) |
 | Invites | `POST /invites` (join_home), `POST /invites/check` (token in the body) |
 | System admin | `POST /admin/invites` (new_home), `GET /admin/stats` (total number of homes) |
 | Home | `GET /home` (home screen state), `PATCH /home`, `GET /me`, `PATCH /me` (your own profile), `PATCH /members/:id` (`birthday`: anyone in the home may set the birthday of anyone in the home) |
