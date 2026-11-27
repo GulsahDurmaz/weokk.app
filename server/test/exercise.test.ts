@@ -417,6 +417,17 @@ test('not a workout: it leaves the pool and every count, with all of its title, 
   assert.deepEqual(pool(), [run]);
   assert.deepEqual(exerciseInput(scope, MONDAY)!.pool, { done: 0, booked: 1 });
   assert.deepEqual(calendar(scope, {}, MONDAY).workouts.map((w) => w.sport), ['Run']);
+  // "Not a workout" only means that: on the calendar page they are ordinary events now,
+  // like anything else in the calendar that is not a workout.
+  const page = () => calendar(scope, {}, MONDAY);
+  assert.deepEqual(page().events.map((ev) => [ev.title, ev.date, ev.time, ev.fromCalendar]), [
+    ['Brunch with Mia', '2026-12-01', '11:00', true],
+    ['brunch with mia', '2026-12-03', '11:00', true],
+  ]);
+  // ...and they stay out of everything that counts workouts.
+  assert.deepEqual([exerciseSummary(scope, g.memberId, 'Y', SATURDAY).me.now, exerciseSummary(scope, g.memberId, 'Y', SATURDAY).pool.map((w) => w.title)], [[], ['Run']]);
+  assert.deepEqual(calendar(scope, {}, SATURDAY).targets.map((t) => t.planned), [0, 0]);
+  assert.deepEqual(homeState(homeInput(scope, SATURDAY))[2]!.size, 0.25); // only "Run" counts for the home: one of four
   // The rows are kept, so the next reading of the calendar cannot bring them back,
   // and a later event with that title never reaches the pool.
   assert.equal(scope.get<{ n: number }>('SELECT count(*) AS n FROM workouts WHERE home_id = :home_id AND ignored = 1')!.n, 2);
@@ -443,8 +454,11 @@ test('not a workout: it leaves the pool and every count, with all of its title, 
   // every event with that title, into the pool, and later ones are workouts again.
   const ignored = () => exerciseSummary(scope, g.memberId, 'W', MONDAY).ignored;
   assert.deepEqual(ignored().map((entry) => [entry.sport.toLowerCase(), entry.count]), [['brunch with mia', 3]]);
+  assert.equal(page().events.length, 3); // all three are events while they are put aside
   assert.equal(assignWorkout(scope, ignored()[0]!.id, null), true);
   assert.deepEqual(ignored(), []);
+  // Workouts again: back in the pool, and no longer events.
+  assert.deepEqual([page().events, page().workouts.filter((w) => /brunch/i.test(w.title)).length], [[], 3]);
   assert.equal(pool().length, 3);
   add(null, 'Brunch with Mia', '2026-12-06', '11:00');
   autoAssign(scope);

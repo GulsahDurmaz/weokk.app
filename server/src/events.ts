@@ -21,8 +21,13 @@ const toEvent = (row: EventRow): EventItem => ({
   fromCalendar: row.fromCalendar === 1,
 });
 
+/**
+ * The events of a span of days, in order of time. "Not a workout" only means that: a
+ * calendar event the home has put aside as a workout is still an event of the calendar,
+ * so it is listed here like any other (and counted nowhere as a workout).
+ */
 function eventsBetween(scope: HomeScope, from: string, to: string, limit = 500): EventItem[] {
-  return scope
+  const events = scope
     .all<EventRow>(
       `SELECT ${EVENT_COLUMNS} FROM events
        WHERE home_id = :home_id AND date >= :from AND date <= :to
@@ -30,6 +35,18 @@ function eventsBetween(scope: HomeScope, from: string, to: string, limit = 500):
       { from, to, limit },
     )
     .map(toEvent);
+  const notWorkouts = scope
+    .all<{ id: string; title: string; date: string; time: string | null }>(
+      `SELECT id, coalesce(title, label) AS title, date, time FROM workouts
+       WHERE home_id = :home_id AND ignored = 1 AND date >= :from AND date <= :to
+       ORDER BY date, time IS NULL, time, rowid LIMIT :limit`,
+      { from, to, limit },
+    )
+    .map((row): EventItem => ({ ...row, note: '', together: false, fromCalendar: true }));
+  if (notWorkouts.length === 0) return events;
+  // All-day entries last within a day, as in the queries above.
+  const key = (event: EventItem) => `${event.date} ${event.time === null ? '1' : '0'} ${event.time ?? ''}`;
+  return [...events, ...notWorkouts].sort((a, b) => key(a).localeCompare(key(b)));
 }
 
 /**
