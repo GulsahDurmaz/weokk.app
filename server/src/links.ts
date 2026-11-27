@@ -30,8 +30,6 @@ const SUNDAY_UNTIL = 22 * 60;
 const MIN_REFRESH_MS = 60_000;
 const FETCH_TIMEOUT_MS = 15_000;
 const MAX_ICS_BYTES = 5_000_000;
-/** How far ahead our own feed's events reach back. */
-const FEED_PAST_DAYS = 60;
 
 export type Fetcher = typeof fetch;
 
@@ -387,7 +385,11 @@ export async function previewCalendar(scope: HomeScope, fetcher: Fetcher, input:
   };
 }
 
-/** Our feed: events added in the app (not the ones we imported) plus shopping and cooking times. */
+/**
+ * Our feed: the home's own weekly times, shopping and cooking, as repeating entries.
+ * (It once carried events added in the app; that feature is gone.) Nothing that came
+ * from the linked calendar is echoed back into it.
+ */
 export function homeFeed(scope: HomeScope, now = new Date()): string {
   const home = scope.get<{ name: string; timezone: string; shopping: string | null; cooking: string | null }>(
     'SELECT name, timezone, shopping_time AS shopping, cooking_time AS cooking FROM homes WHERE id = :home_id',
@@ -408,11 +410,6 @@ export function homeFeed(scope: HomeScope, now = new Date()): string {
     name: home.name || APP_NAME,
     zone: home.timezone,
     now,
-    events: scope.all(
-      `SELECT id, title, date, time, note FROM events
-       WHERE home_id = :home_id AND source = 'manual' AND date >= :from ORDER BY date, time`,
-      { from: addDays(today, -FEED_PAST_DAYS) },
-    ),
     weekly,
   });
 }

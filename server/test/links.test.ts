@@ -429,6 +429,17 @@ test('one calendar: workouts and date nights are read from the same link, and no
   assert.deepEqual(db.prepare('SELECT title FROM workouts ORDER BY date').pluck().all(), ['Yoga', 'Lisbon']);
 });
 
+test('migration: events once added by hand are removed for good', () => {
+  const db = freshDb();
+  const g = newHome(db, 'G');
+  addEvent(db, g.homeId, 'Housewarming', '2026-12-05', '19:00', 'manual', 'Bring wine');
+  addEvent(db, g.homeId, 'Date night', '2026-12-11', '20:00', 'manual'); // by hand: goes too
+  const night = addEvent(db, g.homeId, 'Date night – Lucia', '2026-12-19', '20:00'); // from the calendar: stays
+  db.exec(fs.readFileSync(path.resolve(import.meta.dirname, '..', 'migrations', '022_no_manual_events.sql'), 'utf8'));
+  assert.deepEqual(db.prepare('SELECT id FROM events').pluck().all(), [night]);
+  assert.equal(dateNights(homeScope(db, g.homeId), new Date('2026-12-02T09:00:00Z')).night?.id, night);
+});
+
 test('migration: calendar events that are not date nights are no longer kept', () => {
   const db = freshDb();
   const g = newHome(db, 'G');
@@ -471,23 +482,21 @@ test('migration: of a home\'s links one is kept, the one most recently read succ
   assert.equal(db.prepare('SELECT count(*) FROM calendar_links WHERE home_id = ?').pluck().get(none.homeId), 0);
 });
 
-test('our own feed: events added in the app plus shopping and cooking, behind an unguessable address', async () => {
+test('our own feed: the home\'s shopping and cooking times, behind an unguessable address', async () => {
   const db = freshDb();
   const g = newHome(db, 'G');
   const other = newHome(db, 'X');
   const scope = homeScope(db, g.homeId);
-  // Events that were added in the app when that was still possible.
-  addEvent(db, g.homeId, 'Dinner; at Ayşe’s, 8pm', '2026-12-04', '20:00', 'manual', 'Bring wine\nand a plant');
-  addEvent(db, g.homeId, 'Lisbon', '2026-12-18', null, 'manual');
-  db.prepare("INSERT INTO events (id, home_id, title, date, source, external_uid) VALUES ('imported', ?, 'From iCloud', '2026-12-05', 'calendar', 'u1')").run(g.homeId);
-  addEvent(db, other.homeId, 'Not ours', '2026-12-04', null, 'manual');
+  // Nothing but the two weekly times is in it: not what came from the linked calendar,
+  // and not events once added by hand (that feature is gone; such rows are deleted).
+  addEvent(db, g.homeId, 'Date night', '2026-12-05', '20:00');
+  addEvent(db, g.homeId, 'Added by hand long ago', '2026-12-04', '20:00', 'manual');
+  db.prepare("UPDATE homes SET name = 'Gül & Emre; home, sweet home' WHERE id = ?").run(g.homeId);
+  db.prepare("UPDATE homes SET shopping_time = '5 18:30' WHERE id = ?").run(other.homeId);
 
   const feed = homeFeed(scope, NOW);
   assert.ok(feed.startsWith('BEGIN:VCALENDAR\r\n') && feed.endsWith('END:VCALENDAR\r\n'));
-  assert.match(feed, /SUMMARY:Dinner\\; at Ayşe’s\\, 8pm/);
-  assert.match(feed, /DTSTART;TZID=Europe\/Berlin:20261204T200000\r\n/);
-  assert.match(feed, /DESCRIPTION:Bring wine\\nand a plant/);
-  assert.match(feed, /DTSTART;VALUE=DATE:20261218/);
+  assert.match(feed, /X-WR-CALNAME:Gül & Emre\\; home\\, sweet home/); // text is escaped
   // Shopping on Saturdays at 10, cooking on Sundays at 15, starting from the coming one.
   assert.match(feed, /DTSTART;TZID=Europe\/Berlin:20261205T100000\r\nDURATION:PT1H\r\nRRULE:FREQ=WEEKLY;BYDAY=SA\r\nSUMMARY:Shopping/);
   assert.match(feed, /DTSTART;TZID=Europe\/Berlin:20261206T150000\r\nDURATION:PT1H\r\nRRULE:FREQ=WEEKLY;BYDAY=SU\r\nSUMMARY:Cooking/);
@@ -496,21 +505,20 @@ test('our own feed: events added in the app plus shopping and cooking, behind an
   assert.match(feed, /BEGIN:VTIMEZONE\r\nTZID:Europe\/Berlin\r\n/);
   assert.match(feed, /BEGIN:DAYLIGHT\r\nDTSTART:20250330T020000\r\nRRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=-1SU\r\nTZOFFSETFROM:\+0100\r\nTZOFFSETTO:\+0200\r\nEND:DAYLIGHT/);
   assert.match(feed, /BEGIN:STANDARD\r\nDTSTART:20251026T030000\r\nRRULE:FREQ=YEARLY;BYMONTH=10;BYDAY=-1SU\r\nTZOFFSETFROM:\+0200\r\nTZOFFSETTO:\+0100\r\nEND:STANDARD/);
-  // A phone that has travelled to New York reads dinner at 20:00 Berlin as 14:00 there,
-  // and a summer event correctly too (Berlin is then 6 hours ahead as well, both on DST).
-  const abroad = parseIcs(feed, { zone: 'America/New_York', from: '2026-12-04', to: '2026-12-04' });
-  assert.deepEqual(abroad.map((o) => [o.title, o.time]), [['Dinner; at Ayşe’s, 8pm', '14:00']]);
-  // Imported events are not echoed back, and other homes are not in it.
-  assert.ok(!feed.includes('From iCloud') && !feed.includes('Not ours'));
+  // A phone that has travelled to New York reads shopping at 10:00 Berlin as 04:00 there.
+  const abroad = parseIcs(feed, { zone: 'America/New_York', from: '2026-12-05', to: '2026-12-05' });
+  assert.deepEqual(abroad.map((o) => [o.title, o.time]), [['Shopping', '04:00']]);
+  // Nothing from the calendar is echoed back, nothing added by hand, nothing of another home.
+  assert.equal((feed.match(/BEGIN:VEVENT/g) ?? []).length, 2);
+  assert.ok(!feed.includes('Date night') && !feed.includes('Added by hand') && !feed.includes('T183000'));
   // It is a valid calendar: our own parser reads it back.
   const back = parseIcs(feed, { zone: 'Europe/Berlin', from: '2026-12-01', to: '2026-12-08' });
   assert.deepEqual(back.map((o) => [o.title, o.date, o.time]), [
-    ['Dinner; at Ayşe’s, 8pm', '2026-12-04', '20:00'],
     ['Shopping', '2026-12-05', '10:00'],
     ['Cooking', '2026-12-06', '15:00'],
   ]);
   // Long lines are folded at 75 bytes without breaking characters.
-  const long = buildFeed({ name: 'x', zone: 'UTC', now: NOW, events: [{ id: 'e', title: 'ş'.repeat(100), date: '2026-12-01', time: null, note: '' }], weekly: [] });
+  const long = buildFeed({ name: 'x', zone: 'UTC', now: NOW, weekly: [{ id: 'w', title: 'ş'.repeat(100), weekday: 2, time: '10:00', from: '2026-12-01' }] });
   assert.ok(long.split('\r\n').every((line) => Buffer.byteLength(line) <= 75));
   assert.equal(parseIcs(long, { zone: 'UTC', from: '2026-12-01', to: '2026-12-01' })[0]!.title, 'ş'.repeat(100));
 
@@ -527,7 +535,7 @@ test('our own feed: events added in the app plus shopping and cooking, behind an
   const served = await app.inject({ url: path(first) });
   assert.equal(served.statusCode, 200);
   assert.match(served.headers['content-type'] as string, /^text\/calendar/);
-  assert.ok(served.body.includes('SUMMARY:Lisbon') && !served.body.includes('Not ours'));
+  assert.ok(served.body.includes('SUMMARY:Shopping') && !served.body.includes('Added by hand'));
   assert.equal((await app.inject({ url: '/api/ics/guess.ics' })).statusCode, 404);
   assert.equal((await app.inject({ url: '/api/ics/.ics' })).statusCode, 404);
   // Only hashes and ciphertext of the secret are stored.

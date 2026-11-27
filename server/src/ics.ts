@@ -146,7 +146,6 @@ export interface FeedInput {
   zone: string;
   /** For DTSTAMP; the moment the feed is generated. */
   now: Date;
-  events: { id: string; title: string; date: string; time: string | null; note: string }[];
   /** Weekly slots such as shopping and cooking: 'D HH:MM'; `from` is a date to start the series on. */
   weekly: { id: string; title: string; weekday: number; time: string; from: string }[];
 }
@@ -167,16 +166,8 @@ export function buildFeed(input: FeedInput): string {
     // Rules as of last year, so that they also cover the past weeks the feed still carries.
     ...vtimezone(input.zone, input.now.getUTCFullYear() - 1),
   ];
-  const start = (date: string, time: string | null) =>
-    time ? `DTSTART;TZID=${input.zone}:${compactDate(date)}T${compactTime(time)}` : `DTSTART;VALUE=DATE:${compactDate(date)}`;
+  const start = (date: string, time: string) => `DTSTART;TZID=${input.zone}:${compactDate(date)}T${compactTime(time)}`;
 
-  for (const event of input.events) {
-    lines.push('BEGIN:VEVENT', `UID:${event.id}@weok`, `DTSTAMP:${stamp}`, start(event.date, event.time));
-    if (event.time) lines.push('DURATION:PT1H');
-    lines.push(`SUMMARY:${escapeText(event.title)}`);
-    if (event.note) lines.push(`DESCRIPTION:${escapeText(event.note)}`);
-    lines.push('END:VEVENT');
-  }
   for (const slot of input.weekly) {
     lines.push(
       'BEGIN:VEVENT',
