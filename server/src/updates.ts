@@ -3,7 +3,7 @@
 import { randomUUID } from 'node:crypto';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
-import { NUDGES } from '@weok/shared';
+import { APP_NAME, NUDGES } from '@weok/shared';
 import type { NudgeKind, SectionId, Updates } from '@weok/shared';
 import type { Db } from './db.ts';
 import type { Publish } from './live.ts';
@@ -143,7 +143,7 @@ export function registerUpdateRoutes(
   app.post('/api/push/test', async (req) => {
     const session = auth(req);
     const delivered = await pusher.notify(session.homeId, [session.memberId], {
-      title: 'weok',
+      title: APP_NAME,
       body: 'Notifications are on.',
       url: '/',
       tag: 'test',

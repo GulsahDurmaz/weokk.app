@@ -19,7 +19,8 @@
     "invite": "node server/src/cli.ts invite",
     "test": "node --test \"shared/test/*.test.ts\" \"server/test/*.test.ts\"",
     "make-admin": "node server/src/cli.ts make-admin",
-    "vapid-key": "node server/src/cli.ts vapid-key"
+    "vapid-key": "node server/src/cli.ts vapid-key",
+    "screens": "npm run build && node scripts/screens.mjs"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",

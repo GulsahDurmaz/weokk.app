@@ -131,7 +131,7 @@ export function buildFeed(input: FeedInput): string {
   const lines = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//weok//weok//EN',
+    'PRODID:-//weokk//weokk//EN',
     'CALSCALE:GREGORIAN',
     `X-WR-CALNAME:${escapeText(input.name)}`,
     `X-WR-TIMEZONE:${input.zone}`,

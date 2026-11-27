@@ -1,4 +1,4 @@
-# weok – System Design
+# weokk – System Design
 
 This file is the source of truth for how weok works. When a decision changes, this file changes with it.
 
@@ -234,5 +234,7 @@ A native iPhone app uses the same API and the same passkeys; the database and se
 - **Events page:** up to four circles standing on the line in order of time; the closer, the bigger (120 px for today or tomorrow, shrinking to 44 px). When nothing together is planned within 14 days, an empty red ring takes its place in that order and opens the add sheet with "Both of us" chosen. Tapping an event opens its card, where it can be edited or removed.
 - **Calendar page:** W lists the tracked week (the coming week on Sunday) with the target dots on top, M shows a month (the current one first) with the chosen day's entries underneath, L is Weeks of my life. A "+" adds an event. The initials on the right of a day are the people who worked out that day.
 - **Weeks of my life** uses the person's birthday and the home's "We met on"; it is computed on the phone.
-- **Shopping:** the grid shows the first 12 needed one-off items, the rest follow as items are bought. Holding an item opens a sheet with its name and a Remove button.
+- **Name:** the app is called weokk. Internal identifiers (packages, environment variables, the session cookie) keep the older spelling "weok".
+- **Visual source of truth:** the design canvas; the screens in this folder are copies of its artboards.
+- **Shopping:** the grid shows 12 needed one-off items at a time, as one chain in reading order; swiping sideways shifts the whole chain by one, and a sliver of the next ball shows at the bottom right while there is more. Holding an item opens a sheet with its name and a Remove button.
 - **Setup** has three steps: you and your home; your sports, repeating sports and weekly target; calendar links.

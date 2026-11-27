@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { FormEvent } from 'react';
+import type { FormEvent, PointerEvent } from 'react';
 import type { Item, ShoppingList } from '@weok/shared';
 import { api } from './api.ts';
 import { Icon } from './icons.tsx';
@@ -11,6 +11,8 @@ import { useLongPress } from './useLongPress.ts';
 
 /** The grid shows this many one-off items (3 rows); the rest wait their turn. */
 const VISIBLE = 12;
+/** A sideways swipe further than this shifts the chain by one ball. */
+const SWIPE_PX = 40;
 /** A bought item stays black this long (tap again to undo), then shrinks away. */
 const BOUGHT_MS = 1200;
 const SHRINK_MS = 300;
@@ -81,6 +83,10 @@ export function Shopping() {
   const [removing, setRemoving] = useState<Item | null>(null);
   // One-off items on their way out: just bought (black), then shrinking.
   const [leaving, setLeaving] = useState<Record<string, Leaving>>({});
+  // How many balls the chain has been swiped along.
+  const [offset, setOffset] = useState(0);
+  const swipeFrom = useRef<number | null>(null);
+  const swiped = useRef(false);
   const kept = useRef<Record<string, Item>>({});
   const timers = useRef<Record<string, number>>({});
 
@@ -164,7 +170,32 @@ export function Shopping() {
   // The chain: what is still needed, with the items on their way out kept in their place.
   const departing = Object.values(kept.current).filter((item) => !list.needed.some((n) => n.id === item.id));
   const chain = [...departing, ...list.needed];
-  const shown = chain.slice(0, VISIBLE);
+  // One chain of balls in reading order; a swipe to the left shifts all of them by one,
+  // so what did not fit comes in from the bottom right.
+  const furthest = Math.max(0, chain.length - VISIBLE);
+  const start = Math.min(offset, furthest);
+  const shown = chain.slice(start, start + VISIBLE);
+  const swipe = {
+    onPointerDown: (event: PointerEvent) => {
+      swipeFrom.current = event.clientX;
+      swiped.current = false;
+    },
+    onPointerUp: (event: PointerEvent) => {
+      const from = swipeFrom.current;
+      swipeFrom.current = null;
+      if (from === null || Math.abs(event.clientX - from) < SWIPE_PX) return;
+      swiped.current = true;
+      setOffset(Math.min(furthest, Math.max(0, start + (event.clientX < from ? 1 : -1))));
+    },
+    onPointerCancel: () => {
+      swipeFrom.current = null;
+    },
+    // The tap that ends a swipe must not buy the ball under the finger.
+    onClickCapture: (event: { stopPropagation: () => void }) => {
+      if (swiped.current) event.stopPropagation();
+      swiped.current = false;
+    },
+  };
 
   return (
     <main className="screen page">
@@ -192,6 +223,7 @@ export function Shopping() {
         </div>
       ) : (
         <>
+          <div className="shelf">
           <div className="staples">
             {list.staples.map((item) => (
               <ItemButton
@@ -205,13 +237,15 @@ export function Shopping() {
             ))}
           </div>
 
+          </div>
+
           <div className="weekly-time">
             <span className="rule" />
             {list.shoppingTime && <span>{formatWeeklyTime(list.shoppingTime)}</span>}
             <span className="rule short" />
           </div>
 
-          <div className="item-grid">
+          <div className="item-grid" aria-label={chain.length > VISIBLE ? `${chain.length} things to buy; swipe sideways for more` : undefined} {...swipe}>
             {shown.map((item, index) => (
               <div key={item.id} className="item-cell">
                 <ItemButton
@@ -223,7 +257,7 @@ export function Shopping() {
                   onRemove={() => setRemoving(item)}
                 />
                 {/* More than fits: a sliver of the next circle peeks in at the bottom right. */}
-                {index === VISIBLE - 1 && chain.length > VISIBLE && <span className="item-circle sliver" aria-hidden="true" />}
+                {index === VISIBLE - 1 && start < furthest && <span className="item-circle sliver" aria-hidden="true" />}
               </div>
             ))}
           </div>

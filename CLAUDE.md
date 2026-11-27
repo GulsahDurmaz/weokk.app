@@ -1,4 +1,6 @@
-# weok
+# weokk
+
+The app is called **weokk** (`APP_NAME` in `shared/src/index.ts`): use that name wherever a person reads it. Internal identifiers keep the older spelling "weok" (package names `@weok/*`, `WEOK_*` variables, the `weok_session` cookie, file and folder names) and should not be renamed casually: changing the cookie signs everyone out. The logo SVG still reads "we●k" and needs a new file from the owner.
 
 A personal routine web app (PWA) for a couple, designed to also host a few other couples ("homes").
 
@@ -25,6 +27,8 @@ Sections: Meals (weekly meal plan, food collection, optional recipes), Shopping 
 - Wordmark: an SVG file with outlined paths (Outfit 800), provided by the owner later. Until then `web/src/Wordmark.tsx` renders a placeholder text wordmark.
 - Minimal, almost no text, perfect circles only.
 - The design reference (system design, screen mock-ups, logo SVGs) is in `docs/design/weok-design/`. Read its README and the relevant screens before building or changing a screen.
+- **The design canvas is the visual source of truth:** https://claude.ai/artifact/HBUB2akR7cgpaRXco9gGrE (ignore its "Case study board" artboard). The files in `docs/design/weok-design/screens/` are copies of its artboards (byte-identical as of 2026-11-27); when the canvas changes, refresh the copies. Artboard titles on the canvas carry behaviour too, e.g. shopping: "one chain of balls, swipe left shifts all by one".
+- `npm run screens` (dev only, no dependency: it drives the installed Chrome) renders every screen of the built app next to its design at 390 × 844 into `.screens/`. Use it before and after changing a screen.
 - **`docs/design/weok-design/system-design.md` is the source of truth** for architecture, data model, API and rules. Whenever a decision changes, update that file in the same commit.
 
 ## Milestones
@@ -88,7 +92,7 @@ Work on one milestone at a time, only when asked. Commit to git at the end of ev
 - `server/src/items.ts` holds the rules and the routes (`/api/items`); `web/src/Shopping.tsx` is the page (designs 14–16 and 30).
 - A staple is `home` or `needed`; a one-off is `needed` or `bought`. Leaving `needed` records who bought it and when. "Bought this week" is computed at read time from `bought_at` (since Monday 00:00 in the home's time zone); nothing is deleted yet — the Monday clean-up job comes with milestone 8.
 - The home's shopping time is `homes.shopping_time`, stored as `'D HH:MM'` (D = ISO weekday). Time-zone helpers are in `server/src/time.ts`.
-- The grid shows the first 12 needed one-off items; the rest wait in the chain. Holding an item opens the remove sheet.
+- The grid shows 12 needed one-off items at a time: one chain in reading order. A sideways swipe shifts the whole chain by one ball; a sliver of the next ball shows at the bottom right while there is more. Holding an item opens the remove sheet.
 
 ## Meals
 

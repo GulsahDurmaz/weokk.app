@@ -5,7 +5,7 @@
   --red: #d7261e; /* only for "needs attention" */
   --hairline: rgba(26, 26, 26, 0.08);
   --line: rgba(26, 26, 26, 0.25);
-  --top: calc(env(safe-area-inset-top) + 12px);
+  --top: max(env(safe-area-inset-top) + 9px, 56px);
 
   font-family: -apple-system, system-ui, sans-serif;
   color: var(--ink);
@@ -326,7 +326,7 @@ input.initial {
 .rows {
   display: flex;
   flex-direction: column;
-  margin-top: -40px;
+  margin-top: -44px;
 }
 
 .row {
@@ -496,7 +496,22 @@ select.value {
   overflow-x: auto;
   scrollbar-width: none;
   scroll-snap-type: x mandatory;
-  background: linear-gradient(rgba(26, 26, 26, 0.12), rgba(26, 26, 26, 0.12)) 0 56px / 100% 1px no-repeat;
+}
+
+/* The shelf: a line across the whole screen that the staples stand on. */
+.shelf {
+  position: relative;
+}
+
+.shelf::before {
+  content: '';
+  position: absolute;
+  left: -24px;
+  right: -24px;
+  top: 68px; /* the staples' top margin plus their 56 px */
+  height: 1px;
+  background: var(--ink);
+  opacity: 0.12;
 }
 
 .staples::-webkit-scrollbar {
@@ -516,7 +531,7 @@ select.value {
   display: flex;
   align-items: center;
   gap: 12px;
-  margin: 40px 0 46px;
+  margin: 44px 0 46px;
   min-height: 14px;
   font-size: 12px;
   letter-spacing: 0.04em;
@@ -535,6 +550,7 @@ select.value {
 }
 
 .item-grid {
+  touch-action: pan-y; /* a sideways swipe moves the chain */
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   grid-auto-rows: max-content;

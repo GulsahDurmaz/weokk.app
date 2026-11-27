@@ -8,7 +8,7 @@ import {
 } from '@simplewebauthn/server';
 import type { AuthenticationResponseJSON, RegistrationResponseJSON } from '@simplewebauthn/server';
 import { z } from 'zod';
-import { homeState } from '@weok/shared';
+import { APP_NAME, homeState } from '@weok/shared';
 import type { Circle, Me } from '@weok/shared';
 import {
   findMemberByRecoveryCode,
@@ -117,7 +117,7 @@ export function registerRoutes(
 
   function registrationOptions(userName: string, userHandle: Uint8Array<ArrayBuffer>) {
     return generateRegistrationOptions({
-      rpName: 'weok',
+      rpName: APP_NAME,
       rpID,
       userName,
       userID: userHandle,

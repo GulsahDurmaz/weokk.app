@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { FastifyInstance } from 'fastify';
 import cron from 'node-cron';
-import { MEALS_FULL_WEEK, SHOPPING_WARN_MINUTES, SUNDAY } from '@weok/shared';
+import { APP_NAME, MEALS_FULL_WEEK, SHOPPING_WARN_MINUTES, SUNDAY } from '@weok/shared';
 import type { Db } from './db.ts';
 import { timeZone, trackedWeek, weekProgress } from './exercise.ts';
 import type { Publish } from './live.ts';
@@ -58,7 +58,7 @@ export async function alertAdmins(deps: Pick<JobDeps, 'db' | 'notify'>, body: st
     id: string;
     homeId: string;
   }[];
-  for (const admin of admins) await deps.notify(admin.homeId, [admin.id], { title: 'weok', body, tag: 'admin' });
+  for (const admin of admins) await deps.notify(admin.homeId, [admin.id], { title: APP_NAME, body, tag: 'admin' });
 }
 
 export function createJobs(deps: JobDeps) {
@@ -95,7 +95,7 @@ export function createJobs(deps: JobDeps) {
           : mealsMissing
             ? 'Next week’s meals are not chosen yet.'
             : 'Your sport for next week is not planned yet.';
-      await notify(scope.homeId, [person.memberId], { title: 'weok', body, url: mealsMissing ? '/meals' : '/calendar', tag: 'planning' });
+      await notify(scope.homeId, [person.memberId], { title: APP_NAME, body, url: mealsMissing ? '/meals' : '/calendar', tag: 'planning' });
     }
   }
 
@@ -105,7 +105,7 @@ export function createJobs(deps: JobDeps) {
     if (needed === 0) return;
     const members = scope.all<{ id: string }>('SELECT id FROM members WHERE home_id = :home_id').map((member) => member.id);
     await notify(scope.homeId, members, {
-      title: 'weok',
+      title: APP_NAME,
       body: `Shopping in 2 hours: ${needed} ${needed === 1 ? 'thing' : 'things'} on the list.`,
       url: '/shopping',
       tag: 'shopping',
@@ -122,7 +122,7 @@ export function createJobs(deps: JobDeps) {
       );
       for (const event of events) {
         await notify(scope.homeId, members, {
-          title: 'weok',
+          title: APP_NAME,
           body: `${event.title} is ${when}${event.time ? ` at ${event.time}` : ''}.`,
           url: '/events',
           tag: `event-${event.id}`,

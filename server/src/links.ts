@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import cron from 'node-cron';
 import { z } from 'zod';
-import { SUNDAY } from '@weok/shared';
+import { APP_NAME, SUNDAY } from '@weok/shared';
 import type { CalendarLinks, LinkStatus } from '@weok/shared';
 import { randomToken, sha256 } from './crypto.ts';
 import type { Db } from './db.ts';
@@ -323,7 +323,7 @@ export function homeFeed(scope: HomeScope, now = new Date()): string {
     return [{ id: `${id}-${scope.homeId}`, title, weekday: parsed.weekday, time: parsed.time, from }];
   });
   return buildFeed({
-    name: home.name || 'weok',
+    name: home.name || APP_NAME,
     zone: home.timezone,
     now,
     events: scope.all(
