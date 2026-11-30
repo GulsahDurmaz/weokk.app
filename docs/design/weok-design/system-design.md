@@ -42,7 +42,7 @@ SQLite holds 19 tables; each one belongs either to a home (`home_id`) or to a pe
 | `homes` | — | id, name, timezone, shopping_time, cooking_time, met_on, reminder_time, ics_secret_hash, ics_secret_encrypted, created_at, demo (1 for a demo home), demo_expires_at? (when a demo home is deleted) |
 | `members` | home | id, home_id, initial, birthday, weekly_target, role (`owner`/`member`), is_system_admin, updates_seen_at, tips_seen (JSON array: the info cards this person has seen), simulated (1 for the partner in a demo home), created_at |
 | `passkeys` | person | id, member_id, credential_id, public_key, counter, transports |
-| `invites` | home / system | id, token_hash, kind (`new_home`/`join_home`), home_id?, created_by?, expires_at, used_at |
+| `invites` | home / system | id, token_hash, kind (`new_home`/`join_home`), home_id?, created_by?, expires_at, used_at, grants_admin (1 only for an invite made with `weokk invite --admin`) |
 | `sessions` | person | id, token_hash, member_id, expires_at |
 | `foods` | home | id, home_id, name, favorite, recipe_note, ingredients (JSON), created_by |
 | `planned_meals` | home | id, home_id, week_start, food_id, portions_total, portions_left (a food at most once per week) |
@@ -88,7 +88,10 @@ Sign-in uses passkeys only: no passwords, no email. An account is a `members` ro
 - **Two separate roles.** Inside a home, `role` is `owner` (opened the `new_home` invite) or `member`. System-wide, `is_system_admin` marks who may create `new_home` invites and see the total number of homes; it is set only for the owner of the very first home or with `npm run make-admin -- <member id>`.
 - Invite and session tokens are stored on the server only as SHA-256 hashes. An invite link carries its token after `#` (`/invite#token`), so it never reaches server logs. `new_home` invites are valid for 7 days, `join_home` invites for 48 hours.
 - Passkeys move between devices through iCloud Keychain; they also work on Android.
-- A system admin can permanently delete a home and all its data; every home can also export and delete its own data.
+- **Download my data** (Settings, near the bottom; `GET /home/export`): anyone in the home gets everything the home holds as one JSON file: settings, people (by initial), foods and meal plans, the shopping list, studios, workouts, repeating sports, date nights, updates and nudges. No secrets are in it (no passkeys, codes or calendar address). On the iPhone it is handed to the share sheet ("Save to Files").
+- **Delete home** (Settings, at the very bottom, in red; `DELETE /home`): **only the home's owner.** A sheet lists what goes (all meals, shopping, workouts, date nights, the calendar link, every member and their sign-in) and the owner must type `DELETE`. Then the `homes` row is deleted and everything of that home with it (`ON DELETE CASCADE`), including every member's passkeys, sessions, recovery codes and notification subscriptions; everyone of that home is signed out on every phone. Other homes are not touched. There is no undo; nightly backups still hold the home for up to 14 days. The person lands on the landing page with the note "You can also remove the weokk passkey in the Passwords app.": the passkey stays in their iCloud Keychain, where the server cannot reach it.
+- **Leave home** (the same place, for everyone who is not the owner; `POST /home/leave`): removes only that person, with their sign-in and what was personal (repeating sports, what the home had learned about their workout titles). The home keeps everything it shares; their workouts go back into the pool. The owner cannot leave, only delete.
+- **System admin rights survive a deleted home.** If the deleted home held the only system admin, nobody could make `new_home` invites any more. The way back is on the server's command line: `weokk invite --admin` (in development `npm run invite -- --admin`) creates a `new_home` invite whose owner becomes a system admin. Invites made in the app never carry that right. A system admin cannot delete other people's homes.
 
 ## Visitors: the landing page and the demo
 
@@ -134,7 +137,7 @@ The API is a JSON REST interface under the `/api` prefix (the paths below are wr
 | Sign-in | `POST /register/options`, `/register/verify` (also finishes a recovery), `/login/options`, `/login/verify`, `/logout`, `/recover/options`, `POST /members/:id/recovery-code` (owner: a new recovery code for someone in the home) |
 | Invites | `POST /invites` (join_home), `POST /invites/check` (token in the body) |
 | System admin | `POST /admin/invites` (new_home), `GET /admin/stats` (total number of homes) |
-| Home | `GET /home` (home screen state), `PATCH /home`, `GET /me`, `PATCH /me` (your own profile), `PATCH /members/:id` (`birthday`: anyone in the home may set the birthday of anyone in the home) |
+| Home | `GET /home` (home screen state), `PATCH /home`, `GET /home/export` (download my data), `DELETE /home` (`confirm: "DELETE"`; the owner only), `POST /home/leave` (anyone but the owner), `GET /me`, `PATCH /me` (your own profile), `PATCH /members/:id` (`birthday`: anyone in the home may set the birthday of anyone in the home) |
 | Meals | `GET /meals` (the week shown, its meals and the food collection), `POST /foods`, `PATCH/DELETE /foods/:id`, `POST /foods/:id/to-shopping`, `POST /meals` (plan a food into the week shown), `PATCH/DELETE /meals/:id`, `POST /meals/:id/eat` |
 | Shopping | `GET/POST /items`, `PATCH /items/:id` (state), `DELETE /items/:id` |
 | Exercise | `GET /exercise?period=W\|M\|Y` (week by default: your repeating slots; the home's studios with counts; your done workouts of the period and of the one before; everyone else's done workouts of the period; the pool; and what the home has called "not a workout"), `GET /studios`, `PATCH /studios/:id` (rename; another studio's name merges), `POST /studios/:id/merge`, `DELETE /studios/:id` (only without workouts), `POST /workouts/:id/studio` (`studioId` or `name`), `POST /workouts/:id/assign` (`memberId`, or null for back into the pool), `POST /workouts/:id/ignore` (not a workout), `POST /recurring`, `DELETE /recurring/:id`. There is no endpoint that creates or removes a workout: workouts come only from calendars |
@@ -245,7 +248,7 @@ Because we also hold other homes' data, the rule is simple: keep the least data,
 - **Backups:** a consistent copy every night with SQLite's `.backup` command; the last 14 nights are kept on the server. The provider's weekly disk backup is also on. Restoring from a backup is tested once a month.
 - **The demo:** asks for no personal data and stores only an initial and the sample data the visitor changes; one session cookie, no tracking. Demo homes are deleted after 3 days and are capped in number, per address and in how much they can change. `/impressum` and `/privacy` say so in plain words; they name the owner (name, city, email) as the person responsible and the contact.
 - **Search engines:** the whole site is kept out of them: every page carries `<meta name="robots" content="noindex, nofollow">` (it is one HTML page) and `/robots.txt` disallows everything.
-- **Data rights:** every home can download its data as JSON and delete the home entirely from settings; a deleted home drops out of backups within 14 days.
+- **Data rights:** everyone can download their home's data as JSON; the owner can delete the home entirely and anyone else can leave it, all from settings; a deleted home drops out of backups within 14 days.
 
 ## Deployment, updates and testing
 

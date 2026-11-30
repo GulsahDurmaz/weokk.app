@@ -51,7 +51,7 @@ Work on one milestone at a time, only when asked. Commit to git at the end of ev
 - `npm run dev` — server on http://127.0.0.1:3100 (reloads on change) + Vite on http://localhost:5173 (proxies `/health` and `/api` to the server)
 - `npm run typecheck` — type-check all three workspaces
 - `npm test` — all tests (`node --test`, files in `shared/test`, `server/test` and `web/test`; no test library). Web tests cover pure modules only (no DOM)
-- `npm run invite` — CLI: creates a single-use new_home invite (valid 7 days) and prints the link
+- `npm run invite` — CLI: creates a single-use new_home invite (valid 7 days) and prints the link; with `-- --admin` its owner becomes a system admin
 - `npm run make-admin -- <member id>` — CLI: makes a member a system admin
 - `npm run vapid-key` — CLI: prints a new key for Web Push
 - `npm run calendar-debug` — CLI: reads every linked calendar like the sync and prints, per event, what the sync makes of it and why (no links or secrets in the output). The first thing to run when a workout "is missing"
@@ -92,6 +92,8 @@ Work on one milestone at a time, only when asked. Commit to git at the end of ev
 - **Recovery code:** 12 words from the 256-word list in `server/src/words.ts`, shown once. Using it replaces the member's passkeys, signs out their sessions and issues a new code.
 - **Nobody is removed and re-invited.** Someone who cannot sign in and lost their code gets a new recovery code from the home's owner (`issueRecoveryCode`, `POST /api/members/:id/recovery-code`; in Settings, a tap on the person's initial). Owner only, own home only.
 - Members have no name, only an `initial` (one letter) and a `birthday`.
+- **Ending a home** (`server/src/homes.ts`; Settings, at the bottom): "Download my data" (`GET /api/home/export`, anyone in the home; never put a secret or an internal id into the export), "Delete home" (`DELETE /api/home` with `confirm: "DELETE"`, **owner only**; the `homes` row goes and everything cascades, members' passkeys and sessions included) or, for everyone else, "Leave home" (`POST /api/home/leave`: only that member; their workouts go back to the pool). Every new home-owned table must cascade from `homes`; add it to `HOME_TABLES` in `server/test/homes.test.ts`.
+- **Admin invite:** `npm run invite -- --admin` (on the server `sudo weokk invite --admin`) creates a new_home invite with `invites.grants_admin = 1`: its owner becomes a system admin. It exists for when the only system admin's home was deleted. Only the CLI can set it; `/api/admin/invites` never does.
 
 ## Visitors, the demo, homes of one, info cards
 

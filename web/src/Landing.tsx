@@ -21,8 +21,9 @@ const RED = { x: 240, r: 22 };
 
 function LandingHorizon() {
   const { width } = useViewport();
-  // The design's 390 px drawing, centred on wider screens.
-  const shift = (Math.min(width, 440) - 390) / 2;
+  // The design's 390 px drawing, centred on the page: it starts in the page's 40 px side
+  // padding (at the screen's edge on a 390 px phone).
+  const shift = (Math.min(width, 440) - 390) / 2 - 40;
   return (
     <svg className="landing-horizon" aria-hidden="true" width="390" height="200" viewBox="0 0 390 200" style={{ marginLeft: shift }}>
       <path d={`M24 ${LINE_Y}H62C78 ${LINE_Y} 84 ${LINE_Y + 4} 103 ${LINE_Y + 4}C122 ${LINE_Y + 4} 128 ${LINE_Y} 144 ${LINE_Y}H152C162 ${LINE_Y} 170 ${LINE_Y + 5} 171 ${LINE_Y + 5}C188 ${LINE_Y + 5} 196 ${LINE_Y} 212 ${LINE_Y}H366`} fill="none" stroke={INK} strokeOpacity="0.2" />
@@ -45,9 +46,17 @@ function LandingWordmark() {
   );
 }
 
-export function Landing() {
+/** How someone just left for good: they deleted their home, or left it. */
+export type Farewell = 'deleted' | 'left';
+
+export function Landing({ farewell = null }: { farewell?: Farewell | null }) {
   return (
     <main className="landing">
+      {farewell && (
+        <p className="demo-note landing-farewell" role="status">
+          {farewell === 'deleted' ? 'Your home and everything in it are deleted.' : 'You have left the home.'} You can also remove the weokk passkey in the Passwords app.
+        </p>
+      )}
       <LandingWordmark />
       <p className="landing-line">A shared week, on one line.</p>
       <p className="landing-about">Meals, shopping, sport and date night as four circles. Each one grows, sinks or jumps with how your week is going.</p>

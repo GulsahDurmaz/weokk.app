@@ -73,6 +73,11 @@ Shapes are perfect circles only. No faces, no decorative lines or sparkles. Almo
 - Each person is shown by their initial (bold, 10 px) under items and balls. Up to 4 people per home.
 - A home can be one person. Then there is no partner initial on the home screen and no nudges; Exercise compares only Last | Sports and the pool has no sides (sideways = mine, up = not a workout); the Exercise circle is about that person's target alone. Date night stays: there are always four circles. When a partner joins, the two-person features appear by themselves.
 
+**Settings: the end of the page**
+- Under "Sign out": "Download my data" (quiet grey, like "Sign out") and below it, as the last thing on the page, "Delete home" for the home's owner or "Leave home" for anyone else, in signal red (13 px semibold). It is the one destructive thing in the app; red is used for it and for nothing else in settings.
+- "Delete home" opens a sheet that lists what goes and asks the owner to type DELETE; its filled button stays disabled until then. "Leave home" opens a sheet with one sentence and a button. Neither is on the artboards.
+- Afterwards the person is on the landing page with a grey note at the top: what happened, and "You can also remove the weokk passkey in the Passwords app."
+
 **Landing page and demo** (screens 37–50)
 - Signed-out visitors see the landing page at `/`: wordmark, "A shared week, on one line.", one sentence, the horizon with one red circle sinking, "Try weokk", the note about the demo, a small "Sign in" link, and Impressum and Privacy at the bottom. Signed-in people go straight to their home.
 - "Try weokk" asks for an initial and "Just me" or "With a partner" (plus the partner's initial). Nothing else: no account, no email, no passkey. The partner is simulated.

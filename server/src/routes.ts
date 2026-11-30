@@ -9,7 +9,7 @@ import {
 import type { AuthenticationResponseJSON, RegistrationResponseJSON } from '@simplewebauthn/server';
 import { z } from 'zod';
 import { APP_NAME, homeState, MAX_PORTIONS, MEAL_SLOTS, TIP_IDS } from '@weok/shared';
-import type { Circle, Me, TipId } from '@weok/shared';
+import type { Circle, HomeExport, Me, TipId } from '@weok/shared';
 import {
   findMemberByRecoveryCode,
   issueRecoveryCode,
@@ -27,6 +27,7 @@ import { registerExerciseRoutes } from './exercise.ts';
 import { registerStudioRoutes } from './studios.ts';
 import { createFlowStore } from './flows.ts';
 import { homeInput } from './home.ts';
+import { DELETE_WORD, deleteHome, exportHome, leaveHome } from './homes.ts';
 import { createInvite, findValidInvite, inviteUrl } from './invites.ts';
 import { registerItemRoutes } from './items.ts';
 import { alertAdmins, createJobs, startJobs } from './jobs.ts';
@@ -407,6 +408,37 @@ export function registerRoutes(
       scope.run('UPDATE homes SET default_portions = :value WHERE id = :home_id', { value: changes.defaultPortions });
     }
     publish(session.homeId, 'home.updated', session.homeId, changes);
+    return { ok: true };
+  });
+
+  // "Download my data": everything the home holds, for anyone in it.
+  app.get('/api/home/export', (req, reply): HomeExport => {
+    const session = auth(req);
+    reply.header('content-disposition', `attachment; filename="weokk-${new Date().toISOString().slice(0, 10)}.json"`);
+    reply.header('cache-control', 'no-store');
+    return exportHome(homeScope(db, session.homeId));
+  });
+
+  // "Delete home": the owner only, and only after typing DELETE. Everything the home
+  // holds goes, with every member's passkeys and sessions. There is no undo.
+  app.delete('/api/home', (req, reply) => {
+    const session = auth(req);
+    const { confirm } = z.object({ confirm: z.string().max(20) }).parse(req.body);
+    const role = homeScope(db, session.homeId).get<{ role: string }>('SELECT role FROM members WHERE home_id = :home_id AND id = :id', { id: session.memberId })?.role;
+    if (role !== 'owner') throw new HttpError(403, 'Only the owner of the home can delete it');
+    if (confirm !== DELETE_WORD) throw new HttpError(400, `Type ${DELETE_WORD} to confirm`);
+    deleteHome(db, session.homeId);
+    hub.close(session.homeId);
+    reply.header('set-cookie', clearedSessionCookie(secure));
+    return { ok: true };
+  });
+
+  // "Leave home": anyone but the owner removes themselves, and only themselves.
+  app.post('/api/home/leave', (req, reply) => {
+    const session = auth(req);
+    if (!leaveHome(db, session.homeId, session.memberId)) throw new HttpError(403, 'The owner cannot leave the home, only delete it');
+    publish(session.homeId, 'member.updated', session.memberId, { left: true });
+    reply.header('set-cookie', clearedSessionCookie(secure));
     return { ok: true };
   });
 

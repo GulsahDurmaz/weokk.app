@@ -45,6 +45,39 @@ export interface Me {
   members: { id: string; initial: string; birthday: string | null; weeklyTarget: number | null }[];
 }
 
+/**
+ * Response of GET /api/home/export ("Download my data"): everything the home holds, as
+ * plain data. People appear by their initial. It holds no secrets: no passkeys, no
+ * sign-in or recovery codes, no calendar address.
+ */
+export interface HomeExport {
+  app: 'weokk';
+  exportedAt: string;
+  home: {
+    name: string;
+    timezone: string;
+    metOn: string | null;
+    shoppingTime: string | null;
+    cookingTime: string | null;
+    reminderTime: string;
+    mealsTarget: number;
+    defaultPortions: number;
+    createdAt: string;
+  };
+  members: { initial: string; role: Role; birthday: string | null; weeklyTarget: number | null; joinedAt: string }[];
+  /** Whether a calendar is linked. Its address is a secret and is not exported. */
+  calendarLinked: boolean;
+  foods: { name: string; favorite: boolean; ingredients: string[]; recipeNote: string }[];
+  plannedMeals: { weekStart: string; food: string; portionsTotal: number; portionsLeft: number }[];
+  shopping: { name: string; kind: string; state: string; forMeal: boolean; addedBy: string | null; boughtBy: string | null; boughtAt: string | null }[];
+  studios: string[];
+  workouts: { date: string; time: string | null; studio: string; title: string; owner: string | null; notAWorkout: boolean }[];
+  repeatingSports: { person: string; studio: string; weekday: number; time: string | null }[];
+  dateNights: { title: string; date: string; time: string | null }[];
+  updates: { person: string; section: string; text: string; at: string }[];
+  nudges: { from: string; to: string; kind: string; at: string }[];
+}
+
 /** staple: bought every week; oneoff: bought once. */
 export type ItemKind = 'staple' | 'oneoff';
 /**

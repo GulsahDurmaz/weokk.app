@@ -11,6 +11,7 @@ import { ExerciseSettings } from './ExerciseSettings.tsx';
 import { Home } from './Home.tsx';
 import { Invite } from './Invite.tsx';
 import { DemoStart, Impressum, Landing, Privacy } from './Landing.tsx';
+import type { Farewell } from './Landing.tsx';
 import { Meals } from './Meals.tsx';
 import { MealsSettings } from './MealsSettings.tsx';
 import { navigate, usePath } from './nav.ts';
@@ -21,9 +22,9 @@ import { ShoppingSettings } from './ShoppingSettings.tsx';
 import { SignIn } from './SignIn.tsx';
 
 /** The page of a signed-in member (of a real home or a demo home) for a path. */
-function page(path: string, me: Me, refresh: () => void, enter: () => void): ReactNode {
+function page(path: string, me: Me, refresh: () => void, enter: () => void, gone: (how: Farewell) => void): ReactNode {
   if (path === '/settings') {
-    return me.home.demo ? <DemoSettings me={me} onChanged={refresh} onLeft={enter} /> : <Settings me={me} onChanged={refresh} onSignedOut={enter} />;
+    return me.home.demo ? <DemoSettings me={me} onChanged={refresh} onLeft={enter} /> : <Settings me={me} onChanged={refresh} onSignedOut={enter} onGone={gone} />;
   }
   if (path === '/shopping') return <Shopping me={me} onChanged={refresh} />;
   if (path === '/shopping/settings') return <ShoppingSettings me={me} onChanged={refresh} />;
@@ -49,6 +50,12 @@ export function App() {
     await refresh();
     navigate('/');
   };
+  // After deleting or leaving a home the person is on the landing page, with a word about it.
+  const [farewell, setFarewell] = useState<Farewell | null>(null);
+  const gone = (how: Farewell) => {
+    setFarewell(how);
+    void enter().then(() => window.scrollTo(0, 0));
+  };
 
   if (path === '/invite') return <Invite onDone={enter} />;
   // The legal pages are for everyone, signed in or not.
@@ -60,12 +67,12 @@ export function App() {
     if (path === '/recover') return <Recover onDone={enter} />;
     if (path === '/signin') return <SignIn onDone={enter} />;
     if (path === '/demo') return <DemoStart onDone={enter} />;
-    return <Landing />;
+    return <Landing farewell={farewell} />;
   }
   return (
     <DemoContext.Provider value={me.home.demo}>
       {me.home.demo && <DemoLabel />}
-      {page(path, me, () => void refresh(), () => void enter())}
+      {page(path, me, () => void refresh(), () => void enter(), gone)}
     </DemoContext.Provider>
   );
 }

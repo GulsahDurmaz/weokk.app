@@ -1,5 +1,6 @@
 // Admin commands, run on the server itself:
 //   npm run invite                     single-use invite for a new home
+//   npm run invite -- --admin          the same, and its owner becomes a system admin
 //   npm run make-admin -- <member id>  grant system admin rights
 //   npm run vapid-key                  print a new key for Web Push
 //   npm run calendar-debug             what the sync makes of every linked calendar, and why
@@ -17,9 +18,11 @@ const command = process.argv[2];
 if (command === 'invite') {
   const db = openDb(config.dbFile);
   migrate(db, config.migrationsDir);
-  const { token, expiresAt } = createInvite(db, { kind: 'new_home' });
+  // --admin: for when nobody is system admin any more (the admin's home was deleted).
+  const admin = process.argv.includes('--admin');
+  const { token, expiresAt } = createInvite(db, { kind: 'new_home', admin });
   db.close();
-  console.log('Single-use invite for a new home:\n');
+  console.log(admin ? 'Single-use invite for a new home whose owner becomes a system admin:\n' : 'Single-use invite for a new home:\n');
   console.log(`  ${inviteUrl(config.origin, token)}\n`);
   console.log(`Expires ${expiresAt}. The link cannot be shown again.`);
 } else if (command === 'make-admin' && process.argv[3]) {
@@ -51,6 +54,6 @@ if (command === 'invite') {
   console.log('Set this in the server\'s environment (and keep a copy in your password manager):\n');
   console.log(`  WEOK_VAPID_PRIVATE_KEY=${newVapidKey().toString('base64url')}`);
 } else {
-  console.error('Usage: npm run invite | npm run make-admin -- <member id> | npm run vapid-key | npm run calendar-debug');
+  console.error('Usage: npm run invite [-- --admin] | npm run make-admin -- <member id> | npm run vapid-key | npm run calendar-debug');
   process.exitCode = 1;
 }

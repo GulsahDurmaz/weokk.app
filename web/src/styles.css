@@ -457,6 +457,35 @@ input.date-cover {
   border: 1.5px solid rgba(26, 26, 26, 0.35);
 }
 
+/* Delete home / Leave home: the one destructive thing in settings, in red. */
+.danger {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--red);
+}
+
+/* What goes with a deleted home. */
+.gone-list {
+  margin: -12px 0 20px;
+  padding: 0 0 0 18px;
+  font-size: 14px;
+  line-height: 24px;
+}
+
+.sheet .end-action {
+  margin-top: 24px;
+}
+
+/* On the landing page after deleting or leaving a home. */
+.landing-farewell {
+  position: absolute;
+  left: 24px;
+  right: 24px;
+  top: calc(var(--top) + 4px);
+  margin: 0;
+  text-align: left;
+}
+
 .footer {
   margin-top: auto;
   display: flex;
@@ -2100,7 +2129,7 @@ button.row:disabled {
 .landing-horizon {
   flex: none;
   align-self: flex-start;
-  margin: 27px 0 0 -40px;
+  margin-top: 27px; /* its left edge is set in Landing.tsx */
 }
 
 /* The one filled button of a screen: "Try weokk", "Start the demo", "Add to the pool". */

@@ -196,6 +196,21 @@ sudo tail -f /var/log/caddy/weokk.log    # requests
 Other admin commands on the server: `sudo weokk make-admin <member id>` and
 `sudo weokk calendar-debug`.
 
+### If nobody is system admin any more
+
+Only a system admin can create invites for new homes in the app. If the home of the only
+system admin is deleted (Settings → "Delete home"), that right is gone with it, while
+other homes live on. Get it back with an invite whose owner becomes a system admin:
+
+```sh
+ssh -i ~/.ssh/weokk_ed25519 deploy@weokk.app sudo weokk invite --admin
+```
+
+It prints a link that works once, for 7 days, like `sudo weokk invite`. Whoever opens it
+creates a new home and is a system admin. Give this link to nobody you would not trust
+with that. (When no home is left at all, plain `sudo weokk invite` is enough: the owner
+of the first home is always a system admin.)
+
 A job or a calendar read that fails three times in a row sends the system admins a push.
 
 ## Not done yet

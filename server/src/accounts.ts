@@ -35,7 +35,8 @@ function insertPasskey(db: Db, memberId: string, passkey: NewPasskey): void {
  * Consumes an invite and creates the member with their first passkey — all or nothing.
  * A new_home invite also creates the home and makes the member its owner. Owning a home
  * grants nothing outside it: only the owner of the very first home on an empty database
- * becomes a system admin (everyone else needs `npm run make-admin`).
+ * becomes a system admin (everyone else needs `npm run make-admin`), or the owner of a
+ * home created from an admin invite (`weokk invite --admin`, command line only).
  * Returns the recovery code, which exists in plain text only in this return value.
  */
 export function registerFromInvite(
@@ -73,7 +74,8 @@ export function registerFromInvite(
       memberId,
       homeId,
       invite.kind === 'new_home' ? 'owner' : 'member',
-      isFirstHome ? 1 : 0,
+      // The first home's owner, or the owner from an invite made with `weokk invite --admin`.
+      isFirstHome || (invite.kind === 'new_home' && invite.grants_admin === 1) ? 1 : 0,
       input.profile.initial,
       input.profile.birthday,
       input.userHandle,

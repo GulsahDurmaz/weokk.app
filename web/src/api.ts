@@ -13,6 +13,7 @@ import type {
   DateNights,
   ExerciseSummary,
   Food,
+  HomeExport,
   InviteKind,
   ItemKind,
   ItemState,
@@ -117,6 +118,13 @@ export const api = {
     defaultPortions?: number;
   }) =>
     request('PATCH', '/api/home', changes),
+
+/** "Download my data": everything the home holds. */
+  exportHome: () => request<HomeExport>('GET', '/api/home/export'),
+  /** The owner only: deletes the home and everything in it. `confirm` is what the person typed. */
+  deleteHome: (confirm: string) => request('DELETE', '/api/home', { confirm }),
+  /** Anyone but the owner: removes only themselves from the home. */
+  leaveHome: () => request('POST', '/api/home/leave'),
 
   items: () => request<ShoppingList>('GET', '/api/items'),
 

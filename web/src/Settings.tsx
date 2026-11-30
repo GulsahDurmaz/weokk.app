@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import type { Me } from '@weok/shared';
-import { api } from './api.ts';
+import { api, errorMessage } from './api.ts';
+import { saveJson } from './download.ts';
+import type { Farewell } from './Landing.tsx';
 import { ExerciseRows } from './ExerciseSettings.tsx';
 import { BirthdayRow, CalendarRow, CookingTimeRow, MealsTargetRow, MetOnRow, ShoppingTimeRow, StaplesRow } from './SettingsRows.tsx';
 import { NotInDemoRow } from './demo.tsx';
@@ -69,7 +71,7 @@ export function DemoSettings(props: { me: Me; onChanged: () => void; onLeft: () 
  * Settings (design 32). The sport-related rows are `ExerciseRows`, which the exercise
  * page's own settings show as well.
  */
-export function Settings(props: { me: Me; onChanged: () => void; onSignedOut: () => void }) {
+export function Settings(props: { me: Me; onChanged: () => void; onSignedOut: () => void; onGone: (how: Farewell) => void }) {
   const { me, onChanged } = props;
   const back = () => goBack('/');
   const [homes, setHomes] = useState<number | undefined>(undefined);
@@ -112,6 +114,40 @@ export function Settings(props: { me: Me; onChanged: () => void; onSignedOut: ()
     }
   }
   const isSystemAdmin = me.member.isSystemAdmin;
+
+  // The end of the page: download the home's data, and delete the home (its owner) or
+  // leave it (anyone else). `ending` is the confirmation sheet that is open.
+  const [ending, setEnding] = useState<'delete' | 'leave' | null>(null);
+  const [typed, setTyped] = useState('');
+  const [endNote, setEndNote] = useState('');
+  const [dataNote, setDataNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  const others = me.members.filter((member) => member.id !== me.member.id);
+  const closeEnding = () => {
+    setEnding(null);
+    setTyped('');
+    setEndNote('');
+  };
+  async function download() {
+    setDataNote('');
+    try {
+      await saveJson(`weokk-${today()}.json`, await api.exportHome());
+    } catch {
+      setDataNote('It could not be downloaded.');
+    }
+  }
+  async function end() {
+    if (!ending) return;
+    setBusy(true);
+    setEndNote('');
+    try {
+      await (ending === 'delete' ? api.deleteHome(typed) : api.leaveHome());
+      props.onGone(ending === 'delete' ? 'deleted' : 'left');
+    } catch (caught) {
+      setEndNote(errorMessage(caught));
+      setBusy(false);
+    }
+  }
 
   useEffect(() => {
     if (isSystemAdmin) api.stats().then((stats) => setHomes(stats.homes), () => {});
@@ -229,7 +265,51 @@ export function Settings(props: { me: Me; onChanged: () => void; onSignedOut: ()
         <button className="quiet" onClick={signOut}>
           Sign out
         </button>
+        <button className="quiet" onClick={() => void download()}>
+          Download my data
+        </button>
+        {dataNote && <p className="hint">{dataNote}</p>}
+        {/* The owner deletes the home; anyone else can only take themselves out of it. */}
+        <button className="danger" onClick={() => setEnding(isOwner ? 'delete' : 'leave')}>
+          {isOwner ? 'Delete home' : 'Leave home'}
+        </button>
       </div>
+
+      {ending === 'delete' && (
+        <Sheet label="Delete home" onClose={closeEnding}>
+          <p className="sheet-title">Delete this home?</p>
+          <p className="hint help-text">Everything in it is deleted at once and for good{others.length > 0 ? `, for ${others.map((member) => member.initial).join(' and ')} too` : ''}:</p>
+          <ul className="gone-list">
+            <li>all meals and the food collection</li>
+            <li>the shopping list</li>
+            <li>all workouts and studios</li>
+            <li>all date nights</li>
+            <li>the calendar link</li>
+            <li>every member and their sign-in</li>
+          </ul>
+          <p className="hint help-text">It cannot be undone. Download your data first if you want to keep it.</p>
+          <label className="field">
+            <span className="field-label">Type DELETE to confirm</span>
+            <input aria-label="Type DELETE to confirm" value={typed} onChange={(event) => setTyped(event.target.value)} autoCapitalize="characters" autoComplete="off" autoCorrect="off" spellCheck={false} maxLength={20} enterKeyHint="done" />
+          </label>
+          {endNote && <p className="hint help-text">{endNote}</p>}
+          <button className="help-action end-action" disabled={typed !== 'DELETE' || busy} onClick={() => void end()}>
+            Delete home
+          </button>
+        </Sheet>
+      )}
+      {ending === 'leave' && (
+        <Sheet label="Leave home" onClose={closeEnding}>
+          <p className="sheet-title">Leave this home?</p>
+          <p className="hint help-text">
+            Only you are removed, with your sign-in. The home and everything in it stay{others.length > 0 ? ` for ${others.map((member) => member.initial).join(' and ')}` : ''}; your workouts go back into the pool. To come back you need a new invite.
+          </p>
+          {endNote && <p className="hint help-text">{endNote}</p>}
+          <button className="help-action end-action" disabled={busy} onClick={() => void end()}>
+            Leave home
+          </button>
+        </Sheet>
+      )}
     </main>
   );
 }

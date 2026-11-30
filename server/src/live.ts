@@ -4,6 +4,7 @@ import type { LiveEvent } from '@weok/shared';
 interface Socket {
   readyState: number;
   send(data: string): void;
+  close(code?: number, reason?: string): void;
   on(event: 'close', listener: () => void): void;
 }
 const OPEN = 1;
@@ -25,6 +26,11 @@ export function createHub() {
         channel.delete(socket);
         if (channel.size === 0) channels.delete(homeId);
       });
+    },
+    /** The home is gone: its open connections are closed. */
+    close(homeId: string): void {
+      for (const socket of channels.get(homeId) ?? []) socket.close(1008, 'Home deleted');
+      channels.delete(homeId);
     },
     broadcast(homeId: string, event: LiveEvent): void {
       const message = JSON.stringify(event);

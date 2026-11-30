@@ -277,6 +277,16 @@ const SCREENS = {
   '30': { path: '/shopping', steps: [click('.add'), { wait: 300 }, type('Lemons')] },
   '32': { path: '/settings' },
   '32c': { path: '/settings', steps: [{ js: `document.querySelector('.people button.dot').click()` }, { wait: 300 }] },
+  // The end of settings: download, and delete the home (its owner) or leave it (a member).
+  '32d': { path: '/settings', steps: [{ js: `document.scrollingElement.scrollTo(0, 5000)` }, { wait: 200 }] },
+  '32e': { path: '/settings', steps: [click('.danger'), { wait: 300 }, click('.sheet input'), type('DELETE')] },
+  '32f': { path: '/settings', fixtures: { 'GET /api/me': { ...me, member: { ...me.member, role: 'member' } } }, steps: [click('.danger'), { wait: 300 }] },
+  // Deleted: signed out from then on, and on the landing page with the note about the passkey.
+  '37d': {
+    path: '/settings',
+    fixtures: { 'GET /api/me': (() => { let asked = 0; return () => (asked++ === 0 ? me : { __status: 401 }); })() },
+    steps: [click('.danger'), { wait: 300 }, click('.sheet input'), type('DELETE'), click('.end-action'), { wait: 600 }],
+  },
   // The landing page, the demo and the legal pages.
   '37': { path: '/', fixtures: signedOut },
   '38': { path: '/demo', fixtures: signedOut, steps: [click('input.start-circle'), type('M'), click('.start-who ~ .start-initial input'), type('J')] },
@@ -336,8 +346,9 @@ const server = http.createServer((req, res) => {
   if (url.pathname.startsWith('/api/')) {
     const fixture = fixtures[`${req.method} ${url.pathname}`];
     // A fixture can also be an error: { __status: 401 } is "not signed in".
-    if (fixture?.__status) return send(fixture.__status, 'application/json', '{"error":"fixture"}');
-    if (fixture !== undefined) return send(200, 'application/json', JSON.stringify(typeof fixture === 'function' ? fixture(url) : fixture));
+    const answer = typeof fixture === 'function' ? fixture(url) : fixture;
+    if (answer?.__status) return send(answer.__status, 'application/json', '{"error":"fixture"}');
+    if (answer !== undefined) return send(200, 'application/json', JSON.stringify(answer));
     // Writes succeed and change nothing; unknown reads are a mistake in the fixtures.
     if (req.method !== 'GET') return send(200, 'application/json', '{"ok":true}');
     console.warn(`   no fixture for GET ${url.pathname}`);
