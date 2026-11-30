@@ -406,7 +406,8 @@ test('migration 023: people who were here before the info cards have seen them a
   const db = openDb(':memory:');
   migrate(db, earlier);
   db.exec("INSERT INTO homes (id) VALUES ('h'); INSERT INTO members (id, home_id, initial) VALUES ('m', 'h', 'G')");
-  assert.deepEqual(migrate(db, all), ['023_demo_and_tips.sql']);
+  // (Later migrations run as well; this test is about what 023 does to people who were there.)
+  assert.equal(migrate(db, all)[0], '023_demo_and_tips.sql');
   assert.deepEqual(JSON.parse(db.prepare("SELECT tips_seen FROM members WHERE id = 'm'").pluck().get() as string), [...TIP_IDS]);
   assert.deepEqual(db.prepare("SELECT demo, demo_expires_at FROM homes WHERE id = 'h'").get(), { demo: 0, demo_expires_at: null });
   // Whoever joins from now on starts with none.
