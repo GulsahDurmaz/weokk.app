@@ -1,29 +1,60 @@
 #!/usr/bin/env bash
-# One-time setup of a fresh Ubuntu LTS server for weok. Run it ON THE SERVER, as root:
+# One-time setup of a fresh Ubuntu 24.04 server for weokk. It runs ON THE SERVER as root;
+# you do not start it yourself: deploy/setup.sh copies it there and runs it.
 #
-#   sudo bash setup-server.sh <domain> <deploy-user>
+#   setup-server.sh <domain> <admin-user>   everything except the SSH lock-down
+#   setup-server.sh --lock-ssh              no root login, no password login
 #
-#   <domain>       e.g. weok.app (its DNS A/AAAA records must already point to this server)
-#   <deploy-user>  the account you log in with over SSH; deploy.sh uses it too
-#
-# It installs Node and Caddy, opens only ports 22/80/443, turns off password logins,
-# turns on automatic security updates, creates the unprivileged "weok" user and puts the
-# service and web server configuration in place. It does not deploy the app: run
-# deploy.sh from your computer afterwards. Safe to run again.
+# The first form creates the admin user (your SSH key from admin.pub next to this file,
+# sudo without a password), installs Node and Caddy, opens only ports 22/80/443, turns on
+# automatic security updates, creates the unprivileged "weokk" user, the directories and
+# the systemd service. It does not deploy the app and does not write the keys.
+# Safe to run again.
 set -euo pipefail
 
-DOMAIN="${1:?Usage: setup-server.sh <domain> <deploy-user>}"
-DEPLOY_USER="${2:?Usage: setup-server.sh <domain> <deploy-user>}"
-NODE_MAJOR=24
+NODE_MAJOR=26 # the version the app is developed and tested with
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
-[ "$(id -u)" -eq 0 ] || { echo "Run this as root (sudo)." >&2; exit 1; }
-id "$DEPLOY_USER" >/dev/null 2>&1 || { echo "No such user: $DEPLOY_USER" >&2; exit 1; }
+[ "$(id -u)" -eq 0 ] || { echo "Run this as root." >&2; exit 1; }
 
-# Password logins are about to be switched off. Refuse to do that unless the deploy user
-# can get in with a key, or the server would lock everyone out.
-KEYS="$(getent passwd "$DEPLOY_USER" | cut -d: -f6)/.ssh/authorized_keys"
-[ -s "$KEYS" ] || { echo "$DEPLOY_USER has no SSH key in $KEYS. Add one first (ssh-copy-id)." >&2; exit 1; }
+if [ "${1:-}" = "--lock-ssh" ]; then
+  # Refuse unless somebody other than root can get in with a key and use sudo.
+  ADMIN="$(cat /etc/weokk/admin-user 2>/dev/null || true)"
+  [ -n "$ADMIN" ] && [ -s "/home/$ADMIN/.ssh/authorized_keys" ] && [ -f /etc/sudoers.d/90-weokk-admin ] \
+    || { echo "The admin user is not set up yet; SSH stays as it is." >&2; exit 1; }
+  # sshd uses the first value it reads, and this file sorts before the provider's own
+  # (50-cloud-init.conf), so these win.
+  cat > /etc/ssh/sshd_config.d/10-weokk.conf <<'EOF'
+PermitRootLogin no
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+PubkeyAuthentication yes
+EOF
+  sshd -t
+  systemctl reload-or-restart ssh
+  echo "   root login and password login are off"
+  exit 0
+fi
+
+DOMAIN="${1:?Usage: setup-server.sh <domain> <admin-user>}"
+ADMIN="${2:?Usage: setup-server.sh <domain> <admin-user>}"
+[[ "$DOMAIN" =~ ^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$ ]] || { echo "Not a domain name: $DOMAIN" >&2; exit 1; }
+[[ "$ADMIN" =~ ^[a-z][a-z0-9_-]{0,31}$ ]] && [ "$ADMIN" != root ] && [ "$ADMIN" != weokk ] \
+  || { echo "Not a usable admin user name: $ADMIN" >&2; exit 1; }
+[ -s "$HERE/admin.pub" ] && ssh-keygen -l -f "$HERE/admin.pub" >/dev/null \
+  || { echo "$HERE/admin.pub is missing or is not a public SSH key." >&2; exit 1; }
+
+echo "== Admin user $ADMIN"
+id "$ADMIN" >/dev/null 2>&1 || useradd --create-home --shell /bin/bash "$ADMIN"
+usermod -aG sudo "$ADMIN"
+install -d -o "$ADMIN" -g "$ADMIN" -m 700 "/home/$ADMIN/.ssh"
+install -o "$ADMIN" -g "$ADMIN" -m 600 "$HERE/admin.pub" "/home/$ADMIN/.ssh/authorized_keys"
+# The account has no password (key only), so sudo must not ask for one.
+echo "$ADMIN ALL=(ALL) NOPASSWD:ALL" > /etc/sudoers.d/90-weokk-admin
+chmod 440 /etc/sudoers.d/90-weokk-admin
+visudo -cf /etc/sudoers.d/90-weokk-admin >/dev/null
+install -d -o root -g root -m 700 /etc/weokk
+echo "$ADMIN" > /etc/weokk/admin-user
 
 echo "== Packages"
 export DEBIAN_FRONTEND=noninteractive
@@ -40,8 +71,9 @@ node --version
 
 echo "== Caddy"
 if ! command -v caddy >/dev/null; then
-  curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/gpg.key' | gpg --dearmor -o /usr/share/keyrings/caddy-stable-archive-keyring.gpg
+  curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/gpg.key' | gpg --dearmor --yes -o /usr/share/keyrings/caddy-stable-archive-keyring.gpg
   curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/debian.deb.txt' > /etc/apt/sources.list.d/caddy-stable.list
+  chmod 644 /usr/share/keyrings/caddy-stable-archive-keyring.gpg /etc/apt/sources.list.d/caddy-stable.list
   apt-get update
   apt-get -y install caddy
 fi
@@ -55,81 +87,51 @@ ufw allow 443/tcp
 ufw allow 443/udp # HTTP/3
 ufw --force enable
 
-echo "== SSH: keys only"
-cat > /etc/ssh/sshd_config.d/10-weok.conf <<'EOF'
-PasswordAuthentication no
-KbdInteractiveAuthentication no
-PermitRootLogin prohibit-password
-EOF
-sshd -t
-systemctl reload ssh
-
 echo "== Automatic security updates"
 cat > /etc/apt/apt.conf.d/20auto-upgrades <<'EOF'
 APT::Periodic::Update-Package-Lists "1";
 APT::Periodic::Unattended-Upgrade "1";
 EOF
-
-echo "== Users and directories"
-# The app runs as "weok": no login, no home, no privileges.
-id weok >/dev/null 2>&1 || useradd --system --no-create-home --shell /usr/sbin/nologin weok
-# The deploy user may read the data directory (to back it up before a release).
-usermod -aG weok "$DEPLOY_USER"
-# Caddy serves the built web app from the releases.
-install -d -o "$DEPLOY_USER" -g weok -m 2755 /srv/weok /srv/weok/releases
-# The database and its backups: the app and the weok group, nobody else.
-install -d -o weok -g weok -m 2770 /var/lib/weok /var/lib/weok/backups
-install -d -o root -g weok -m 750 /etc/weok
-
-echo "== Environment file"
-if [ ! -f /etc/weok/env ]; then
-  cat > /etc/weok/env <<EOF
-# Settings and secrets of the weok server. Keep a copy of the two keys in your password
-# manager, NOT with the server's backups: see docs/deploy.md.
-WEOK_ORIGIN=https://$DOMAIN
-WEOK_DB=/var/lib/weok/weok.db
-WEOK_BACKUP_DIR=/var/lib/weok/backups
-WEOK_VAPID_SUBJECT=https://$DOMAIN
-# 32 random bytes as 64 hex characters:  openssl rand -hex 32
-WEOK_SECRET_KEY=
-# From your computer:  npm run vapid-key
-WEOK_VAPID_PRIVATE_KEY=
+# A kernel or library fix only takes effect after a restart: do it by itself, at night
+# (server time is UTC). The app is back within a minute and catches up on missed jobs.
+cat > /etc/apt/apt.conf.d/52weokk-reboot <<'EOF'
+Unattended-Upgrade::Automatic-Reboot "true";
+Unattended-Upgrade::Automatic-Reboot-Time "03:30";
 EOF
-  echo "   created /etc/weok/env. Fill in the two keys before the first deploy."
-fi
-chown root:weok /etc/weok/env
-chmod 640 /etc/weok/env
+systemctl enable --now unattended-upgrades
+
+echo "== The weokk user and its directories"
+# The app runs as "weokk": no login, no home, no privileges.
+id weokk >/dev/null 2>&1 || useradd --system --no-create-home --shell /usr/sbin/nologin weokk
+# Releases: written by the admin user (deploy.sh), read by the app and by Caddy.
+install -d -o "$ADMIN" -g "$ADMIN" -m 755 /srv/weokk /srv/weokk/releases
+# The database and its backups: the app only.
+install -d -o weokk -g weokk -m 750 /var/lib/weokk /var/lib/weokk/backups
+
+echo "== Helper commands"
+# weokk-write-env: writes /etc/weokk/env (used by deploy/set-keys.sh).
+# weokk: the app's admin commands with the server's settings, e.g.  sudo weokk invite
+install -o root -g root -m 755 "$HERE/write-env.sh" /usr/local/sbin/weokk-write-env
+install -o root -g root -m 755 "$HERE/weokk-cli.sh" /usr/local/sbin/weokk
 
 echo "== Service"
-install -m 644 "$HERE/weok.service" /etc/systemd/system/weok.service
+install -o root -g root -m 644 "$HERE/weokk.service" /etc/systemd/system/weokk.service
 systemctl daemon-reload
-systemctl enable weok
+systemctl enable weokk # started by the first deploy
 
-# The deploy user may restart the app, and nothing else, without a password.
-cat > /etc/sudoers.d/weok <<EOF
-$DEPLOY_USER ALL=(root) NOPASSWD: /usr/bin/systemctl restart weok, /usr/bin/systemctl status weok, /usr/bin/systemctl is-active weok
-EOF
-chmod 440 /etc/sudoers.d/weok
-visudo -cf /etc/sudoers.d/weok
-
-echo "== Caddy"
-install -m 644 "$HERE/Caddyfile" /etc/caddy/Caddyfile
-echo "WEOK_DOMAIN=$DOMAIN" > /etc/caddy/weok.env
+echo "== Caddy for $DOMAIN"
+install -o root -g root -m 644 "$HERE/Caddyfile" /etc/caddy/Caddyfile
+echo "WEOK_DOMAIN=$DOMAIN" > /etc/caddy/weokk.env
 install -d /etc/systemd/system/caddy.service.d
-cat > /etc/systemd/system/caddy.service.d/weok.conf <<'EOF'
+cat > /etc/systemd/system/caddy.service.d/weokk.conf <<'EOF'
 [Service]
-EnvironmentFile=/etc/caddy/weok.env
+EnvironmentFile=/etc/caddy/weokk.env
 EOF
 install -d -o caddy -g caddy /var/log/caddy
 systemctl daemon-reload
-WEOK_DOMAIN="$DOMAIN" caddy validate --config /etc/caddy/Caddyfile
+# As the caddy user: validating as root would leave a root-owned log file behind.
+runuser -u caddy -- env WEOK_DOMAIN="$DOMAIN" caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile >/dev/null
 systemctl enable caddy
 systemctl restart caddy
 
-cat <<EOF
-
-Done. Next:
-  1. Put the two keys into /etc/weok/env (sudo nano /etc/weok/env).
-  2. Log out and in again, so that $DEPLOY_USER is in the weok group.
-  3. From your computer:  deploy/deploy.sh $DEPLOY_USER@$DOMAIN
-EOF
+echo "== Server setup finished"

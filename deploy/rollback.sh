@@ -1,22 +1,24 @@
 #!/usr/bin/env bash
-# Returns the server to an earlier release. Run it from your computer:
+# Returns the server to an earlier release. Run it on your own computer:
 #
-#   deploy/rollback.sh <user>@<host>              back to the release before the live one
-#   deploy/rollback.sh <user>@<host> <release>    back to a named release
-#   deploy/rollback.sh <user>@<host> --list       show the releases on the server
+#   deploy/rollback.sh              back to the release before the live one
+#   deploy/rollback.sh <release>    back to a named release
+#   deploy/rollback.sh --list       show the releases on the server
 #
 # It only switches the code. The database is not touched: if the release you are leaving
 # added a migration, the older code may not understand the newer schema. In that case
 # also restore the backup taken before that deploy (docs/deploy.md, "Restoring a backup").
 set -euo pipefail
 
-TARGET="${1:?Usage: deploy/rollback.sh <user>@<host> [<release> | --list]}"
-WANTED="${2:-}"
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+. deploy/lib.sh
+WANTED="${1:-}"
+[[ "$WANTED" =~ ^(--list|[0-9a-f-]*)$ ]] || { echo "Not a release name: $WANTED" >&2; exit 1; }
 
-ssh "$TARGET" WANTED="$WANTED" 'bash -s' <<'REMOTE'
+admin_ssh WANTED="$WANTED" 'bash -s' <<'REMOTE'
 set -euo pipefail
-cd /srv/weok/releases
-CURRENT="$(basename "$(readlink /srv/weok/current)")"
+cd /srv/weokk/releases
+CURRENT="$(basename "$(readlink /srv/weokk/current)")"
 
 if [ "$WANTED" = "--list" ]; then
   for release in $(ls -1d */ | sed 's#/##' | sort -r); do
@@ -32,17 +34,19 @@ if [ -z "$WANTED" ]; then
 fi
 [ -d "$WANTED" ] || { echo "No such release: $WANTED" >&2; exit 1; }
 
-ln -sfn "/srv/weok/releases/$WANTED" /srv/weok/current
-sudo /usr/bin/systemctl restart weok
+ln -sfn "/srv/weokk/releases/$WANTED" /srv/weokk/current
+sudo systemctl restart weokk
 for _ in $(seq 1 20); do
   if curl -fsS --max-time 2 http://127.0.0.1:3100/health >/dev/null 2>&1; then
     echo "Now live: $WANTED (was $CURRENT)"
-    [ -f "/var/lib/weok/backups/pre-$CURRENT.db" ] && echo "Database backup from before $CURRENT: /var/lib/weok/backups/pre-$CURRENT.db"
+    if sudo test -f "/var/lib/weokk/backups/pre-$CURRENT.db"; then
+      echo "Database backup from before $CURRENT: /var/lib/weokk/backups/pre-$CURRENT.db"
+    fi
     exit 0
   fi
   sleep 1
 done
 echo "!! $WANTED does not answer either." >&2
-sudo /usr/bin/systemctl status weok --no-pager || true
+sudo systemctl status weokk --no-pager || true
 exit 1
 REMOTE

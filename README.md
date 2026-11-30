@@ -124,7 +124,7 @@ docs/     system design, screen designs, deployment notes
 ```
 
 - [System design](docs/design/weok-design/system-design.md): architecture, data model, API, the rules behind the circles
-- [Deploying](docs/deploy.md): prepared for a single small server; not live yet
+- [Deploying](docs/deploy.md): one small server at weokk.app, set up and released from the owner's computer
 
 ## Design
 

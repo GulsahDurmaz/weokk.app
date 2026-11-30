@@ -18,7 +18,7 @@ Sections: Meals (weekly meal plan, food collection, optional recipes), Shopping 
 - `web/`: React + Vite + TypeScript, installable PWA (manifest + service worker), mobile-first for iPhone
 - `shared/`: shared types and the pure function `homeState()` that computes the four home-screen circles
 - Auth: passkeys only (WebAuthn), invite links, single-use new_home invites created by a system admin
-- Later: Caddy in front (HTTPS), one VPS in Europe, domain weok.app
+- Production: Caddy in front (HTTPS), one Hetzner Cloud server in Europe, domain weokk.app
 
 ## Design tokens
 
@@ -41,7 +41,7 @@ Sections: Meals (weekly meal plan, food collection, optional recipes), Shopping 
 6. Exercise (done)
 7. Events and calendar (done): 7a inside the app, 7b calendar bridges (iCloud ICS polling, our own ICS feed, setup step 3)
 8. Web push + Sunday reset + reminders (done)
-9. Deploy: prepared, provider-agnostic (`deploy/`, `docs/deploy.md`); never run against a real server. Domain and provider are not chosen yet
+9. Deploy: prepared for the real server (Hetzner Cloud, Ubuntu 24.04, domain weokk.app; `deploy/`, `docs/deploy.md`); the owner runs it from their Mac. Not yet run against the server
 
 Work on one milestone at a time, only when asked. Commit to git at the end of every milestone.
 
@@ -59,7 +59,10 @@ Work on one milestone at a time, only when asked. Commit to git at the end of ev
 
 ## Deploy
 
-- `deploy/` holds the Caddyfile (domain from `WEOK_DOMAIN`), the systemd unit, the one-time server setup and the deploy and rollback scripts; `docs/deploy.md` says what the owner does by hand. None of it has run on a real server.
+- `deploy/` holds the Caddyfile (domain from `WEOK_DOMAIN`), the systemd unit and the scripts; `docs/deploy.md` gives the owner the exact commands in order. None of it has run on the real server yet. **Never connect to the server yourself**: the owner runs everything from their Mac.
+- Scripts run on the owner's computer: `setup.sh` (one-time; as root, then locks root out), `set-keys.sh` (asks for the two keys at a hidden prompt and pipes them to the server), `deploy.sh`, `rollback.sh`; they share `lib.sh` (host `weokk.app`, admin user `deploy`, key `~/.ssh/weokk_ed25519`). Scripts run on the server: `setup-server.sh`, `write-env.sh`, `weokk-cli.sh` (installed as `sudo weokk invite` etc.).
+- On the server everything a person sees is spelled `weokk`: user `weokk`, `/srv/weokk`, `/var/lib/weokk`, `/etc/weokk/env` (root only, 600), `weokk.service`. The `WEOK_*` variables and the database file name `weok.db` keep the old spelling.
+- Keys never go through a command argument, a log line or a file in the repository. Keep the local scripts working in macOS's bash 3.2.
 - A release is a commit: `deploy.sh` refuses a dirty tree, backs up the database before the new code can migrate it, and switches back if `/health` does not answer. Five releases are kept.
 - In production Caddy serves `web/dist` and proxies `/api`; the Node server never serves the web app. Node runs the `.ts` sources directly there as well.
 - Files under `deploy/` must keep LF line endings (`.gitattributes`).

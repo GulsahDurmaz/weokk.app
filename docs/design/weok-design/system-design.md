@@ -217,7 +217,7 @@ The code lives in one repository; it ships to the server with one command and ro
 - **Release:** a `deploy` script runs the tests, builds the front end, copies it to the server and restarts the service (systemd). The last 5 releases are kept on the server; `rollback` returns to the previous one.
 - **Tests:** unit tests for the `homeState` rules (one test per home screen state); home boundary tests; one end-to-end test for the passkey and invite flow.
 - **Ports:** the Node server listens on port 3100 (`PORT` overrides it). In development Vite serves the front end on 5173 and proxies `/api` to it; in production Caddy does the same.
-- **Environments:** local development on a laptop (passkeys work on `localhost`) and a single live server (a VPS in Europe, domain weok.app). No separate staging server is needed.
+- **Environments:** local development on a laptop (passkeys work on `localhost`) and a single live server (a Hetzner Cloud server in Europe, domain weokk.app). No separate staging server is needed.
 - **Monitoring:** server logs; if a scheduled job or a calendar read fails 3 times in a row, the system admins get a notification.
 
 ## Path to a native iPhone app, and decisions
@@ -230,8 +230,8 @@ A native iPhone app uses the same API and the same passkeys; the database and se
 
 **Decisions**
 
-- **Server:** a VPS provider in Europe.
-- **Domain:** weok.app
+- **Server:** one Hetzner Cloud server in Europe, Ubuntu 24.04. Administered over SSH (keys only, no root login) by one admin user; the app runs as the unprivileged user `weokk`; its settings and keys are in `/etc/weokk/env`, readable by root only. Setup and releases are run from the owner's computer (`docs/deploy.md`).
+- **Domain:** weokk.app (DNS at Cloudflare, records "DNS only": Caddy on the server holds the certificate).
 - **Sunday planning reminder:** 18:00 by default, adjustable in home settings.
 - **A full week of meals:** 3 meals.
 - **System admin visibility:** no data from other homes is visible; only the total number of homes.

@@ -1,8 +1,8 @@
-# weok behind Caddy: HTTPS (certificates from Let's Encrypt, automatic), the built web app
+# weokk behind Caddy: HTTPS (certificates from Let's Encrypt, automatic), the built web app
 # as static files, and /api (including the WebSocket) passed on to the Node server.
 #
 # The domain is not written here. Caddy reads it from the environment variable WEOK_DOMAIN,
-# which setup-server.sh puts into /etc/caddy/weok.env.
+# which setup-server.sh puts into /etc/caddy/weokk.env.
 
 {$WEOK_DOMAIN} {
 	encode zstd gzip
@@ -15,7 +15,7 @@
 
 	# Everything else is the web app.
 	handle {
-		root * /srv/weok/current/web/dist
+		root * /srv/weokk/current/web/dist
 		# Any path that is not a file is a screen of the app: serve the app shell.
 		try_files {path} /index.html
 		file_server
@@ -39,7 +39,7 @@
 	}
 
 	log {
-		output file /var/log/caddy/weok.log {
+		output file /var/log/caddy/weokk.log {
 			roll_size 10mb
 			roll_keep 5
 		}
