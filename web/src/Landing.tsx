@@ -197,7 +197,7 @@ export function Privacy() {
       <h2>Cookies</h2>
       <p>One session cookie keeps you in your demo home. No tracking, no analytics, no ads.</p>
       <h2>Where</h2>
-      <p>Data is stored on our own server in Germany. Nothing is shared with third parties.</p>
+      <p>Data is stored on our own server in the EU (Helsinki, Finland). Nothing is shared with third parties.</p>
       <h2>Contact</h2>
       <p>[Your email address]</p>
     </LegalPage>

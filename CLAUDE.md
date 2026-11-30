@@ -18,7 +18,7 @@ Signed-out visitors get a public landing page with a demo ("Try weokk": a demo h
 - `web/`: React + Vite + TypeScript, installable PWA (manifest + service worker), mobile-first for iPhone
 - `shared/`: shared types and the pure function `homeState()` that computes the four home-screen circles
 - Auth: passkeys only (WebAuthn), invite links, single-use new_home invites created by a system admin
-- Production: Caddy in front (HTTPS), one Hetzner Cloud server in Europe, domain weokk.app
+- Production: Caddy in front (HTTPS), one Hetzner Cloud server in Helsinki, Finland (EU), domain weokk.app
 
 ## Design tokens
 
