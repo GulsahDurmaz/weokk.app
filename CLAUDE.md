@@ -24,7 +24,7 @@ Signed-out visitors get a public landing page with a demo ("Try weokk": a demo h
 
 - Background cream `#EEEBE4`, ink `#1A1A1A`, single accent red `#D7261E` (only for "needs attention").
 - Typeface: system UI (SF on iPhone). No web fonts are loaded.
-- Wordmark: an SVG file with outlined paths (Outfit 800), provided by the owner later. Until then `web/src/Wordmark.tsx` renders a placeholder text wordmark.
+- Wordmark: an SVG file with outlined paths (Outfit 800). `web/src/Wordmark.tsx` shows `web/public/logo.svg`, copied from `docs/design/weok-design/brand/weok-logo-flat.svg` by `npm run icons`.
 - Minimal, almost no text, perfect circles only.
 - The filled black pill (`.cta`) is the primary button of the landing page, the demo start and the demo sheets only.
 - The design reference (system design, screen mock-ups, logo SVGs) is in `docs/design/weok-design/`. Read its README and the relevant screens before building or changing a screen.
@@ -42,7 +42,7 @@ Signed-out visitors get a public landing page with a demo ("Try weokk": a demo h
 6. Exercise (done)
 7. Events and calendar (done): 7a inside the app, 7b calendar bridges (iCloud ICS polling, our own ICS feed, setup step 3)
 8. Web push + Sunday reset + reminders (done)
-9. Deploy: prepared for the real server (Hetzner Cloud, Ubuntu 24.04, domain weokk.app; `deploy/`, `docs/deploy.md`); the owner runs it from their Mac. Not yet run against the server
+9. Deploy (done): live at weokk.app (Hetzner Cloud, Ubuntu 24.04; `deploy/`, `docs/deploy.md`); the owner runs setup and every release from their Mac
 
 Work on one milestone at a time, only when asked. Commit to git at the end of every milestone.
 
@@ -60,7 +60,7 @@ Work on one milestone at a time, only when asked. Commit to git at the end of ev
 
 ## Deploy
 
-- `deploy/` holds the Caddyfile (domain from `WEOK_DOMAIN`), the systemd unit and the scripts; `docs/deploy.md` gives the owner the exact commands in order. None of it has run on the real server yet. **Never connect to the server yourself**: the owner runs everything from their Mac.
+- `deploy/` holds the Caddyfile (domain from `WEOK_DOMAIN`), the systemd unit and the scripts; `docs/deploy.md` gives the owner the exact commands in order. The app is live; the scripts were written without access to the server, so treat a script the owner has not used yet (`rollback.sh`, `setup.sh --again`) as untried. **Never connect to the server yourself**: the owner runs everything from their Mac.
 - Scripts run on the owner's computer: `setup.sh` (one-time; as root, then locks root out), `set-keys.sh` (asks for the two keys at a hidden prompt and pipes them to the server), `deploy.sh`, `rollback.sh`; they share `lib.sh` (host `weokk.app`, admin user `deploy`, key `~/.ssh/weokk_ed25519`). Scripts run on the server: `setup-server.sh`, `write-env.sh`, `weokk-cli.sh` (installed as `sudo weokk invite` etc.).
 - On the server everything a person sees is spelled `weokk`: user `weokk`, `/srv/weokk`, `/var/lib/weokk`, `/etc/weokk/env` (root only, 600), `weokk.service`. The `WEOK_*` variables and the database file name `weok.db` keep the old spelling.
 - Keys never go through a command argument, a log line or a file in the repository. Keep the local scripts working in macOS's bash 3.2.
@@ -171,7 +171,7 @@ Work on one milestone at a time, only when asked. Commit to git at the end of ev
 - **Date rows** (`DateRow` in `SettingsRows.tsx`: birthdays, "We met on"): the row shows the date as text ("8 Jul 1993", or "Add") and the native date field covers the whole row invisibly, so a tap anywhere opens the phone's picker. Never put a bare `<input type="date">` into a row: on the iPhone an empty one has no width and cannot be tapped. Name birthday rows with `birthdayLabel()` (`web/src/time.ts`): "Your birthday" for oneself, "E’s birthday" for anyone else. Every member can set their own birthday in Settings (demo visitors too) and their partner's in Date night settings.
 - **Red balls:** a "needs attention" ball is always drawn by `SinkingBall` (`web/src/SinkingBall.tsx`): crisp above the line, a blurred reflection below. Never draw a red ball any other way; `Horizon` uses it for sinking circles and the date night page for a month without one.
 - **Dev panel:** `web/src/DevPanel.tsx` fakes the sections' data and is loaded only when `import.meta.env.DEV`; it must never appear in a production build.
-- **Header:** the gear (top left) opens settings; a swipe in from the left edge opens the calendar (`web/src/gestures.ts`, tested in `web/test/home.test.ts`); no swipe opens settings. The calendar page mirrors it: a swipe in from its right edge returns home (`calendarSwipeTarget`; the page follows the finger), while swipes starting elsewhere keep their meaning (the M view changes the month). The partner's initial (top right) is always visible and opens the updates card: filled while something is unread, outlined otherwise.
+- **Header:** the gear (top left) opens settings; a swipe in from the left edge opens the calendar (`web/src/gestures.ts`, tested in `web/test/home.test.ts`); no swipe opens settings. The calendar page mirrors it: a swipe in from its right edge returns home (`calendarSwipeTarget`; the page follows the finger), while swipes starting elsewhere keep their meaning (the M view changes the month). The partner's initial (top right) is always visible in a home of two or more (a home of one has none) and opens the updates card: filled while something is unread, outlined otherwise. The circled "i" next to the gear replays the tour.
 - **Navigation:** `navigate(path)` goes one step in; a back button calls `goBack(parent)` (`web/src/nav.ts`), which steps back through the history so that no stale entry stays behind for the phone's own back swipe. Never implement a back button with `navigate`.
 - **IDs** are UUIDs in every table: TEXT primary keys from `crypto.randomUUID()`. Never rely on id order; use `rowid` or `created_at` for "oldest first".
 - **Brand assets:** `npm run icons` copies `web/public/logo.svg` from `docs/design/weok-design/brand/weok-logo-flat.svg`, draws the app icons (`icon-dot-*.png`: a single ink dot on a cream square; no app badge, no `navigator.setAppBadge`). When the icon changes, give the files new names and update `index.html`, the manifest and `sw.js`: iOS reuses a cached icon by its address, and the `favicon-*.png` fallbacks from `web/public/favicon.svg` (a single ink circle, transparent background — the browser tab icon). The logo is for the header only.

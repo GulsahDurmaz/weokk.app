@@ -3,8 +3,9 @@
 One server (Hetzner Cloud, Ubuntu 24.04), the domain **weokk.app**, and everything is run
 from your Mac, where the SSH key lives (`~/.ssh/weokk_ed25519`).
 
-The scripts are written and syntax-checked but **have not run against the real server
-yet**. Expect to fix small things on the first run; every script can be run again.
+The app is live at weokk.app, set up and released with these scripts. Every script can be
+run again. Scripts that have not been needed yet (`deploy/rollback.sh`,
+`deploy/setup.sh --again`) have only been syntax-checked.
 
 ## The first time, in order
 

@@ -6,6 +6,15 @@
 
 **A shared week, on one line.**
 
+<!-- DEMO VIDEO ─────────────────────────────────────────────────────────────
+     Gülşah: edit this file on github.com, put the cursor on the empty line
+     below this comment and drag the MP4 into the editor. GitHub uploads it
+     and inserts a https://github.com/user-attachments/assets/… link, which
+     it shows as a video player. Keep that link on a line of its own.
+     ──────────────────────────────────────────────────────────────────────── -->
+
+<!-- /DEMO VIDEO -->
+
 weokk is a small web app for two people who keep starting routines and forgetting them by
 Thursday. There are no dashboards and no checklists on its home screen: just four circles
 on a horizon line, for meals, shopping, exercise and date night. Each one sinks, swells
@@ -15,6 +24,16 @@ look for it.
 <p align="center">
   <img src="docs/readme/screens.png" alt="Five screens of the app: home, meals, shopping, exercise by studio over the year, and the week calendar." width="100%">
 </p>
+
+<p align="center">
+  <img src="docs/readme/shots/landing.png" alt="The landing page: the wordmark, one red circle sinking into the horizon line, and the button Try weokk." width="19%">
+  <img src="docs/readme/shots/demo-home.png" alt="The home screen of a demo home: three black circles and the red exercise circle sinking." width="19%">
+  <img src="docs/readme/shots/tour.png" alt="The second card of the tour: Red means it needs you, with a spotlight on the red circle." width="19%">
+  <img src="docs/readme/shots/demo-exercise.png" alt="Exercise in the demo: the pool of unassigned workouts on top, two balls with counts on the line." width="19%">
+  <img src="docs/readme/shots/demo-date-night.png" alt="Date night in the demo: this month's date night as a black ball, the year as twelve small circles." width="19%">
+</p>
+
+<p align="center"><sub>The app itself, rendered by <code>npm run screens</code>: landing page, demo home, the tour, exercise and date night.</sub></p>
 
 ## How it reads
 
@@ -42,8 +61,8 @@ There, and only there, red means "done".
   you with your partner, with last week, or studio by studio; the studios are found in the
   bookings themselves.
 - **Date night**: one evening for the two of you every month, read from the calendar by
-  its title. The heart is red until one is planned, grows a little as it comes closer and
-  rests, full, once it has been; twelve small circles show the year.
+  its title. The heart is red until one is planned and grows a little as it comes closer;
+  once it has been, it rests as a grey ring with a red heart. Twelve small circles show the year.
 - **Calendar**: a week and month view of the app's own things only (workouts, cooking and
   shopping times, date nights, birthdays, the day you met), and *Weeks of my life*: a
   hundred years of weeks, the ones together in black.
@@ -58,6 +77,8 @@ There, and only there, red means "done".
   from the calendar.
 - **Info cards**: a three-step tour on the home screen and one card per section, shown once
   per person and again from the small "i" on each page.
+- **Your data is yours**: anyone can download their home's data as one JSON file; the owner
+  can delete the home with everything in it, and anyone else can leave it.
 
 ## Principles
 
@@ -113,11 +134,14 @@ npm run dev          # server on :3100, web app on http://localhost:5173
 npm run invite       # prints a single-use link that creates the first home
 ```
 
-Open the printed link on `http://localhost:5173`, enter an initial and a birthday, and
-create a passkey. Invite the second person from settings.
+The quickest look needs no invite: open `http://localhost:5173` and tap **Try weokk** for a
+demo home with sample data.
+
+For a real home, open the printed link, enter an initial and a birthday, and create a
+passkey (passkeys work on `localhost`). Invite the second person from settings.
 
 ```sh
-npm test             # rules, home isolation, calendar bridges, push, jobs
+npm test             # rules, home isolation, calendar bridges, push, jobs, the demo
 npm run typecheck
 npm run screens      # renders every screen next to its design at 390 × 844
 ```
