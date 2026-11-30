@@ -6,15 +6,6 @@
 
 **A shared week, on one line.**
 
-<!-- DEMO VIDEO ─────────────────────────────────────────────────────────────
-     Gülsah: edit this file on github.com, put the cursor on the empty line
-     below this comment and drag the MP4 into the editor. GitHub uploads it
-     and inserts a https://github.com/user-attachments/assets/… link, which
-     it shows as a video player. Keep that link on a line of its own.
-     ──────────────────────────────────────────────────────────────────────── -->
-
-<!-- /DEMO VIDEO -->
-
 weokk is a small web app for two people who keep starting routines and forgetting them by
 Thursday. There are no dashboards and no checklists on its home screen: just four circles
 on a horizon line, for meals, shopping, exercise and date night. Each one sinks, swells
