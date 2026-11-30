@@ -167,22 +167,26 @@ function LegalPage({ title, children }: { title: string; children: ReactNode }) 
   );
 }
 
-// The square brackets are placeholders for the owner to fill in before the site goes public.
+/** Who answers for the site, and how to reach them: shown on both legal pages. */
+const OWNER = { name: 'Gülsah Durmaz', city: 'Berlin', country: 'Germany', email: 'zahidegulsahdurmaz@gmail.com' };
+
+const Email = () => <a href={`mailto:${OWNER.email}`}>{OWNER.email}</a>;
+
 export function Impressum() {
   return (
     <LegalPage title="Impressum">
       <h2>Responsible</h2>
       <p>
-        [Your full name]
+        {OWNER.name}
         <br />
-        [Street and number]
+        {OWNER.city}
         <br />
-        [Postcode, City]
-        <br />
-        Germany
+        {OWNER.country}
       </p>
       <h2>Contact</h2>
-      <p>[Your email address]</p>
+      <p>
+        <Email />
+      </p>
       <h2>About</h2>
       <p>weokk is a personal, non-commercial project.</p>
     </LegalPage>
@@ -199,7 +203,9 @@ export function Privacy() {
       <h2>Where</h2>
       <p>Data is stored on our own server in the EU (Helsinki, Finland). Nothing is shared with third parties.</p>
       <h2>Contact</h2>
-      <p>[Your email address]</p>
+      <p>
+        <Email />
+      </p>
     </LegalPage>
   );
 }

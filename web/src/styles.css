@@ -2241,6 +2241,11 @@ input.start-circle:focus-visible {
   color: var(--grey);
 }
 
+.legal a {
+  color: inherit;
+  text-underline-offset: 3px;
+}
+
 /* --- The demo (designs "Demo…") --- */
 
 /* "DEMO", top centre of every demo screen. */
