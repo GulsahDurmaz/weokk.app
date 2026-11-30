@@ -7,6 +7,7 @@ import { NotInDemoRow } from './demo.tsx';
 import { Icon } from './icons.tsx';
 import { InviteLink, useInviteLink } from './InviteLink.tsx';
 import { goBack } from './nav.ts';
+import { birthdayLabel } from './time.ts';
 import { pushState, turnOff, turnOn } from './push.ts';
 import type { PushState } from './push.ts';
 import { Sheet } from './Sheet.tsx';
@@ -46,6 +47,8 @@ export function DemoSettings(props: { me: Me; onChanged: () => void; onLeft: () 
         <MealsTargetRow me={me} onChanged={onChanged} />
         <ShoppingTimeRow me={me} onChanged={onChanged} />
         <StaplesRow onChanged={onChanged} />
+        {/* Weeks of my life needs it, and a visitor has not been asked for one. */}
+        <BirthdayRow label={birthdayLabel(me.member, me.member.id)} member={me.member} onChanged={onChanged} />
         <NotInDemoRow label="Notifications" />
         <NotInDemoRow label="Calendar" />
         <NotInDemoRow label="Invite someone" />
@@ -167,7 +170,7 @@ export function Settings(props: { me: Me; onChanged: () => void; onSignedOut: ()
           </div>
         )}
         <CalendarRow />
-        <BirthdayRow label="Your birthday" member={{ id: me.member.id, birthday: me.member.birthday }} onChanged={onChanged} />
+        <BirthdayRow label={birthdayLabel(me.member, me.member.id)} member={me.member} onChanged={onChanged} />
         <MetOnRow me={me} onChanged={onChanged} />
       </div>
 

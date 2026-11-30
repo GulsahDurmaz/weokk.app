@@ -51,6 +51,17 @@ export function formatWhen(day: string, today: string): string {
   return `${dayOfMonth(day)} ${MONTHS[Number(day.slice(5, 7)) - 1]}`;
 }
 
+/** A day with its year, for a date someone picked: "8 Jul 1993". */
+export const fullDate = (day: string) => `${dayOfMonth(day)} ${MONTHS[Number(day.slice(5, 7)) - 1]} ${day.slice(0, 4)}`;
+
+/**
+ * What a birthday row is called: "Your birthday" for the person looking at it, and for
+ * anyone else in the home their initial, "E’s birthday".
+ */
+export function birthdayLabel(member: { id: string; initial: string }, myId: string): string {
+  return member.id === myId ? 'Your birthday' : `${member.initial}’s birthday`;
+}
+
 /** A day without its year: "26 Nov". */
 export const shortDate = (day: string) => `${dayOfMonth(day)} ${MONTHS[Number(day.slice(5, 7)) - 1]}`;
 

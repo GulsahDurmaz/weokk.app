@@ -2,6 +2,7 @@ import type { Me } from '@weok/shared';
 import { Icon } from './icons.tsx';
 import { goBack } from './nav.ts';
 import { BirthdayRow, CalendarRow, MetOnRow } from './SettingsRows.tsx';
+import { birthdayLabel } from './time.ts';
 
 /**
  * The date night page's own settings: only what has to do with the two of us. The
@@ -21,7 +22,7 @@ export function DateNightSettings({ me, onChanged }: { me: Me; onChanged: () => 
       </span>
       <div className="rows">
         {partners.map((partner) => (
-          <BirthdayRow key={partner.id} label={`${partner.initial}’s birthday`} member={partner} onChanged={onChanged} />
+          <BirthdayRow key={partner.id} label={birthdayLabel(partner, me.member.id)} member={partner} onChanged={onChanged} />
         ))}
         <MetOnRow me={me} onChanged={onChanged} />
         <CalendarRow />

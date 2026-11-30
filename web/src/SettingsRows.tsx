@@ -9,7 +9,7 @@ import { CalendarLinksForm } from './CalendarLinks.tsx';
 import { Icon } from './icons.tsx';
 import { NotInDemoRow, useDemo } from './demo.tsx';
 import { Sheet } from './Sheet.tsx';
-import { parseWeeklyTime, WEEKDAYS } from './time.ts';
+import { fullDate, parseWeeklyTime, WEEKDAYS } from './time.ts';
 
 const today = () => new Date().toISOString().slice(0, 10);
 
@@ -49,20 +49,45 @@ export function CalendarRow(props: { onClosed?: () => void }) {
 
 /** The day the two met: the home's, used by Weeks of my life. Either person can set it. */
 export function MetOnRow({ me, onChanged }: { me: Me; onChanged: () => void }) {
-  const [metOn, setMetOn] = useState(me.home.metOn ?? '');
+  // Show the change at once, then save; on failure reload what the server has.
+  return <DateRow label="We met on" value={me.home.metOn} onChange={(metOn) => void api.updateHome({ metOn: metOn || null }).then(onChanged, onChanged)} />;
+}
+
+/**
+ * A row that holds a date (a birthday, the day we met). The row shows the date as text,
+ * or "Add" while there is none, and the browser's own date field lies invisibly over the
+ * whole row, so a tap anywhere on it opens the phone's date picker.
+ *
+ * It is built this way because a bare date field in the row did not work on the iPhone:
+ * an empty one is drawn with no width at all, so there was nothing to tap, and a tap on
+ * the row's label never opens the picker there.
+ */
+function DateRow(props: { label: string; value: string | null; onChange: (value: string) => void }) {
+  const [value, setValue] = useState(props.value ?? '');
+  // What the server has wins once it answers (also when a save failed).
+  useEffect(() => setValue(props.value ?? ''), [props.value]);
   return (
-    <label className="row">
+    <label className="row date-row">
       <span className="spacer" />
-      <span className="grow">We met on</span>
+      <span className="grow">{props.label}</span>
+      <span className={value ? 'value' : 'value add'}>{value ? fullDate(value) : 'Add'}</span>
       <input
         type="date"
-        className="value"
+        className="date-cover"
+        aria-label={props.label}
         max={today()}
-        value={metOn}
+        value={value}
+        // Desktop browsers open their picker only from its small icon: open it for any click.
+        onClick={(event) => {
+          try {
+            event.currentTarget.showPicker?.();
+          } catch {
+            // Not allowed or not there: the field itself still works.
+          }
+        }}
         onChange={(event) => {
-          setMetOn(event.target.value);
-          // Show the change at once, then save; on failure reload what the server has.
-          void api.updateHome({ metOn: event.target.value || null }).then(onChanged, onChanged);
+          setValue(event.target.value);
+          props.onChange(event.target.value);
         }}
       />
     </label>
@@ -75,23 +100,13 @@ export function MetOnRow({ me, onChanged }: { me: Me; onChanged: () => void }) {
  * the one value Weeks of my life uses.
  */
 export function BirthdayRow(props: { label: string; member: { id: string; birthday: string | null }; onChanged: () => void }) {
-  const [birthday, setBirthday] = useState(props.member.birthday ?? '');
   return (
-    <label className="row">
-      <span className="spacer" />
-      <span className="grow">{props.label}</span>
-      <input
-        type="date"
-        className="value"
-        aria-label={props.label}
-        max={today()}
-        value={birthday}
-        onChange={(event) => {
-          setBirthday(event.target.value);
-          if (event.target.value) void api.updateMember(props.member.id, { birthday: event.target.value }).then(props.onChanged, props.onChanged);
-        }}
-      />
-    </label>
+    <DateRow
+      label={props.label}
+      value={props.member.birthday}
+      // A birthday is never cleared: an emptied field changes nothing.
+      onChange={(birthday) => birthday && void api.updateMember(props.member.id, { birthday }).then(props.onChanged, props.onChanged)}
+    />
   );
 }
 
