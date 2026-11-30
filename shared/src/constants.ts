@@ -85,5 +85,11 @@ export const DEMO_MAX_HOMES = 200;
 /** One address may start this many demo homes per hour. */
 export const DEMO_PER_IP_PER_HOUR = 5;
 
+// Rate limits, per address (the server keeps the counts in memory)
+/** Sign-in, registering, recovery and checking an invite: this many requests per 10 minutes. */
+export const AUTH_PER_IP_PER_10_MIN = 30;
+/** Creating invites and recovery codes: this many per hour. */
+export const INVITES_PER_IP_PER_HOUR = 20;
+
 /** From this size on a circle counts as pressing the line. */
 export const PRESSING_FROM_SIZE = 0.75;

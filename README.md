@@ -21,6 +21,17 @@ on a horizon line, for meals, shopping, exercise and date night. Each one sinks,
 or jumps with the state of the week, so you can see what is slipping before you have to
 look for it.
 
+Designed by Gülsah Durmaz and built with the help of Claude (Claude Code).
+
+**Try it:** the demo at [weokk.app](https://weokk.app) ("Try weokk": sample data, no account,
+deleted after 3 days).
+
+This is a personal project: one small server that hosts a few invited homes, not a service
+with open sign-up.
+
+**Status:** live and in daily use. Meals, shopping, exercise, date night, the calendar,
+notifications and the demo are built; a native iPhone app is an idea, not a plan.
+
 <p align="center">
   <img src="docs/readme/screens.png" alt="Five screens of the app: home, meals, shopping, exercise by studio over the year, and the week calendar." width="100%">
 </p>
@@ -88,29 +99,14 @@ There, and only there, red means "done".
 - **Passkeys only.** No passwords and no email addresses. A home is joined through a
   single-use invite link. (The demo has neither: only a session cookie, and no way into a
   real home.)
-- **One person is enough.** A home works for one person; what needs two (the partner's
-  updates, nudges, comparing with each other) appears when a partner joins.
 - **Every home is sealed.** One server can host several homes; every query is scoped to the
   signed-in person's home through a single helper, and tests check that nothing crosses over.
 - **Shapes, not words.** Cream, ink and one red; perfect circles only; the system typeface.
-- **Only what is ours.** The linked calendar holds a whole life; the app takes workouts and
-  date nights from it and leaves meetings and appointments where they are. They are not
-  shown and not stored.
-- **Read, don't ask.** Workouts and date nights come from the calendars you already keep.
-  Nothing is logged or added by hand; the app only asks you to correct what it got wrong.
-- **No red inside shopping.** On the shopping shelf a small grey dot on its own (or a grey
-  bowl, when a meal needs it) says that thing has run out. The only red shopping ever shows
-  is its circle on the home screen, sinking when the list needs attention. Shopping shows
-  no initials either; who bought what is not the point.
-- **Drag to plan, tap to read.** In meals a tap always opens a card and never changes the
-  week; a food is planned by carrying it up to a circle (or with one button on its card).
-  The collection underneath is permanent: planning and a new week leave it as it is.
-- **Scrolling is the phone's.** Where there is more than fits, the page (or a row) scrolls
-  the way everything on the phone scrolls; the app invents no paging or chains of its own.
+- **Read, don't ask.** Workouts and date nights come from the calendar you already keep;
+  nothing is logged by hand. The app takes only those from it and leaves meetings and
+  appointments where they are: not shown, not stored.
 - **The home screen is one glance.** All four circles are always on the screen. If they grow
   too wide they shrink together, by the same factor, rather than scroll or slip off the edge.
-- **A count is a size.** On the exercise page a ball's area is its number of workouts, the
-  same in every view. On the home screen a circle's size is its section's state, not a count.
 
 ## Built with
 

@@ -8,7 +8,7 @@ import {
 } from '@simplewebauthn/server';
 import type { AuthenticationResponseJSON, RegistrationResponseJSON } from '@simplewebauthn/server';
 import { z } from 'zod';
-import { APP_NAME, homeState, MAX_PORTIONS, MEAL_SLOTS, TIP_IDS } from '@weok/shared';
+import { APP_NAME, AUTH_PER_IP_PER_10_MIN, homeState, INVITES_PER_IP_PER_HOUR, MAX_PORTIONS, MEAL_SLOTS, TIP_IDS } from '@weok/shared';
 import type { Circle, HomeExport, Me, TipId } from '@weok/shared';
 import {
   findMemberByRecoveryCode,
@@ -20,6 +20,7 @@ import {
 import type { NewPasskey, Profile } from './accounts.ts';
 import type { Db } from './db.ts';
 import { registerDemoRoutes } from './demo.ts';
+import { createRateLimiter } from './rateLimit.ts';
 import { HttpError } from './errors.ts';
 import { registerDateNightRoutes } from './dateNight.ts';
 import { registerEventRoutes } from './events.ts';
@@ -163,6 +164,26 @@ export function registerRoutes(
     if (req.headers.origin && req.headers.origin !== origin) {
       throw new HttpError(403, 'Cross-origin request refused');
     }
+  });
+
+  // Rate limits per address, on the routes that take a secret or hand one out: signing in,
+  // registering, recovery and invites. (Starting a demo has its own limit in demo.ts.)
+  const authLimit = createRateLimiter(AUTH_PER_IP_PER_10_MIN, 10 * 60 * 1000);
+  const inviteLimit = createRateLimiter(INVITES_PER_IP_PER_HOUR, 60 * 60 * 1000);
+  const AUTH_PATHS = new Set([
+    '/api/login/options',
+    '/api/login/verify',
+    '/api/register/options',
+    '/api/register/verify',
+    '/api/recover/options',
+    '/api/invites/check',
+  ]);
+  const INVITE_PATHS = /^\/api\/(invites|admin\/invites|members\/[^/]+\/recovery-code)$/;
+  app.addHook('onRequest', async (req) => {
+    if (req.method !== 'POST') return;
+    const path = req.url.split('?')[0] ?? '';
+    const limit = AUTH_PATHS.has(path) ? authLimit : INVITE_PATHS.test(path) ? inviteLimit : undefined;
+    if (limit && !limit.allow(req.ip)) throw new HttpError(429, 'Too many tries from here. Please wait a few minutes.');
   });
 
   // The public demo, and the hook that keeps demo homes away from invites, calendar

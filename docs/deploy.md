@@ -1,11 +1,14 @@
 # Deploying weokk
 
 One server (Hetzner Cloud, Ubuntu 24.04), the domain **weokk.app**, and everything is run
-from your Mac, where the SSH key lives (`~/.ssh/weokk_ed25519`).
+from your Mac, where the SSH key lives.
+
+In the commands below `<admin>` stands for the admin user on the server. The scripts take
+its name and the key file from `deploy/lib.sh` (or from `WEOKK_ADMIN` and `WEOKK_SSH_KEY`);
+with plain `ssh`, add `-i <key file>` if the key is not your default one.
 
 The app is live at weokk.app, set up and released with these scripts. Every script can be
-run again. Scripts that have not been needed yet (`deploy/rollback.sh`,
-`deploy/setup.sh --again`) have only been syntax-checked.
+run again.
 
 ## The first time, in order
 
@@ -18,7 +21,7 @@ git pull
 npm ci
 node --version                       # 22.18 or newer; the server gets Node 26
 dig +short weokk.app                 # must print the server's IPv4 address
-ssh -i ~/.ssh/weokk_ed25519 root@weokk.app true    # must return without asking for a password
+ssh root@weokk.app true    # must return without asking for a password
 ```
 
 - The last command asks once whether to trust the server: answer `yes`.
@@ -46,13 +49,12 @@ deploy/setup.sh
 
 Takes a few minutes. It logs in as root and:
 
-- creates the admin user **`deploy`** with your public key (`~/.ssh/weokk_ed25519.pub`)
-  and sudo;
+- creates the admin user with your public key and sudo;
 - installs Node 26 and Caddy (for `weokk.app`), the firewall (only 22, 80, 443 open) and
-  automatic security updates (the server restarts itself at 03:30 UTC when an update
-  needs it);
+  automatic security updates (the server restarts itself at night when an update needs
+  it);
 - creates the unprivileged user `weokk`, the folders, the backup folder and the service;
-- checks that `deploy` can log in and use sudo, and **only then** turns off root login
+- checks that the admin user can log in and use sudo, and **only then** turns off root login
   and password login.
 
 From now on root cannot log in. To run the setup again later (for example after changing
@@ -82,7 +84,7 @@ fail for a minute while Caddy fetches the certificate; try
 ### 5. Create the first home
 
 ```sh
-ssh -i ~/.ssh/weokk_ed25519 deploy@weokk.app sudo weokk invite
+ssh <admin>@weokk.app sudo weokk invite
 ```
 
 It prints a link that works once, for 7 days. Open it **on your iPhone in Safari**. The
@@ -123,7 +125,7 @@ it, too:
 ### Restoring a backup
 
 ```sh
-ssh -i ~/.ssh/weokk_ed25519 deploy@weokk.app
+ssh <admin>@weokk.app
 sudo ls -l /var/lib/weokk/backups/
 sudo systemctl stop weokk
 sudo -u weokk cp /var/lib/weokk/weok.db /var/lib/weokk/weok.db.broken   # keep what is there
@@ -162,8 +164,8 @@ Internal names keep the older spelling: the settings are `WEOK_…` and the data
 is `weok.db`.
 
 Other settings, as environment variables in front of a command: `WEOKK_HOST` (where SSH
-connects; default `weokk.app`), `WEOKK_ADMIN` (default `deploy`), `WEOKK_SSH_KEY`
-(default `~/.ssh/weokk_ed25519`).
+connects; default `weokk.app`), `WEOKK_ADMIN` (the admin user) and `WEOKK_SSH_KEY` (the key
+file); their defaults are in `deploy/lib.sh`.
 
 ## The keys
 
@@ -181,13 +183,13 @@ connects; default `weokk.app`), `WEOKK_ADMIN` (default `deploy`), `WEOKK_SSH_KEY
   mistakes, not against losing the server):
 
   ```sh
-  ssh -i ~/.ssh/weokk_ed25519 deploy@weokk.app "sudo cat /var/lib/weokk/backups/weok-$(date +%F).db" > weok-$(date +%F).db
+  ssh <admin>@weokk.app "sudo cat /var/lib/weokk/backups/weok-$(date +%F).db" > weok-$(date +%F).db
   ```
 
 ## Looking at what the server does
 
 ```sh
-ssh -i ~/.ssh/weokk_ed25519 deploy@weokk.app
+ssh <admin>@weokk.app
 sudo systemctl status weokk
 sudo journalctl -u weokk -f              # the app's log
 sudo journalctl -u caddy -n 50           # certificates and web server problems
@@ -204,7 +206,7 @@ system admin is deleted (Settings → "Delete home"), that right is gone with it
 other homes live on. Get it back with an invite whose owner becomes a system admin:
 
 ```sh
-ssh -i ~/.ssh/weokk_ed25519 deploy@weokk.app sudo weokk invite --admin
+ssh <admin>@weokk.app sudo weokk invite --admin
 ```
 
 It prints a link that works once, for 7 days, like `sudo weokk invite`. Whoever opens it
@@ -213,12 +215,3 @@ with that. (When no home is left at all, plain `sudo weokk invite` is enough: th
 of the first home is always a system admin.)
 
 A job or a calendar read that fails three times in a row sends the system admins a push.
-
-## Not done yet
-
-- **Rate limiting** on the sign-in and invite endpoints (the system design asks for it).
-  Stock Caddy has no rate limiter, and the server has none either.
-- **Off-site backups** are a manual copy for now. Hetzner's own server backups can be
-  switched on in its console.
-- **Restoring from backup** has never been tried.
-- **Monitoring** beyond the admin push: nothing checks from outside that the site is up.
