@@ -44,23 +44,34 @@ export function listUpdates(scope: HomeScope, memberId: string, now = new Date()
      WHERE a.home_id = :home_id AND a.member_id <> :member AND a.created_at >= :since`,
     { member: memberId, since },
   );
-  const nudges = scope.all<{ id: string; initial: string; kind: NudgeKind; at: string }>(
-    `SELECT n.id, m.initial, n.kind, n.created_at AS at
+  const nudges = scope.all<{ id: string; initial: string; kind: NudgeKind; at: string; readAt: string | null }>(
+    `SELECT n.id, m.initial, n.kind, n.created_at AS at, n.read_at AS readAt
      FROM nudges n JOIN members m ON m.id = n.from_member
      WHERE n.home_id = :home_id AND n.to_member = :member AND n.created_at >= :since`,
     { member: memberId, since },
   );
   const items = [
-    ...activity.map((entry) => ({ ...entry, nudge: false })),
-    ...nudges.map(({ kind, ...entry }) => ({ ...entry, section: NUDGE_SECTION[kind], text: NUDGES[kind], nudge: true })),
+    // Activity is unread while it is newer than the last look at the card. A nudge knows
+    // itself whether it was read (`read_at`), which also holds when it arrives in the very
+    // millisecond the card was closed.
+    ...activity.map((entry) => ({ ...entry, nudge: false, unread: !seen || entry.at > seen })),
+    ...nudges.map(({ kind, readAt, ...entry }) => ({ ...entry, section: NUDGE_SECTION[kind], text: NUDGES[kind], nudge: true, unread: readAt === null })),
   ].sort((a, b) => b.at.localeCompare(a.at));
-  const unread = items.filter((item) => !seen || item.at > seen);
-  return { unread: unread.length, from: unread[0]?.initial ?? null, items: items.slice(0, MAX_ITEMS) };
+  const unread = items.filter((item) => item.unread);
+  return {
+    unread: unread.length,
+    from: unread[0]?.initial ?? null,
+    items: items.slice(0, MAX_ITEMS).map(({ unread: _unread, ...item }) => item),
+  };
 }
 
 export function markUpdatesSeen(scope: HomeScope, memberId: string, now = new Date()): void {
   const at = now.toISOString();
-  scope.run('UPDATE members SET updates_seen_at = :at WHERE home_id = :home_id AND id = :member', { member: memberId, at });
+  // Everything that exists at this moment is seen. The database stamps rows with its own
+  // clock, which rounds to the millisecond where ours cuts off, so the newest entry can
+  // carry a time a millisecond after `now`: then that time is what was seen.
+  const newest = scope.get<{ at: string | null }>('SELECT max(created_at) AS at FROM activity WHERE home_id = :home_id')?.at;
+  scope.run('UPDATE members SET updates_seen_at = :at WHERE home_id = :home_id AND id = :member', { member: memberId, at: newest && newest > at ? newest : at });
   scope.run('UPDATE nudges SET read_at = :at WHERE home_id = :home_id AND to_member = :member AND read_at IS NULL', {
     member: memberId,
     at,
