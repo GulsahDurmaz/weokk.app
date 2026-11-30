@@ -20,6 +20,7 @@ import type {
   MealPlan,
   ShoppingList,
   StatsPeriod,
+  TipId,
 } from '@weok/shared';
 
 export class ApiError extends Error {
@@ -84,6 +85,20 @@ export const api = {
   },
 
   signOut: () => request('POST', '/api/logout'),
+
+  /** "Try weokk": a demo home with sample data and a session for it. No account. */
+  startDemo: (initial: string, partnerInitial: string | null) => request('POST', '/api/demo', { initial, partnerInitial }),
+  /** The demo's sample data as it was at the start. */
+  resetDemo: () => request('POST', '/api/demo/reset'),
+  /** Deletes the demo home and signs the visitor out. */
+  leaveDemo: () => request('POST', '/api/demo/leave'),
+  /** Demo only: a workout by hand. It falls into the pool. */
+  addDemoWorkout: (studio: string, date: string, time: string | null) => request<{ id: string }>('POST', '/api/demo/workouts', { studio, date, time }),
+  /** Demo only: a date night by hand. */
+  addDemoDateNight: (date: string, time: string | null, title?: string) => request<{ id: string }>('POST', '/api/demo/date-nights', { date, time, title }),
+
+  /** This member has seen an info card (or the home screen's tour). */
+  tipSeen: (tip: TipId) => request('POST', '/api/tips/seen', { tip }),
 
   /** The four home-screen circles, computed on the server. */
   home: () => request<{ circles: Circle[] }>('GET', '/api/home'),

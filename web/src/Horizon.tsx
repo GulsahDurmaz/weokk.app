@@ -151,6 +151,7 @@ function BallView({ spec, ball, lineY }: { spec: BallSpec; ball: Ball; lineY: nu
       role={interactive ? 'button' : 'img'}
       tabIndex={interactive ? 0 : undefined}
       aria-label={spec.label}
+      data-ball={spec.key}
       style={interactive ? { cursor: 'pointer' } : undefined}
       onKeyDown={interactive ? (event) => event.key === 'Enter' && spec.onTap?.() : undefined}
       {...(interactive ? press : {})}

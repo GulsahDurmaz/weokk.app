@@ -2018,3 +2018,514 @@ a.pill {
 button.row:disabled {
   opacity: 1;
 }
+
+/* --- Landing page, demo start, legal pages (designs "DemoLanding", "DemoStart",
+       "DemoImpressum", "DemoPrivacy") --- */
+
+:root {
+  --grey: #6b6964; /* secondary text on cream: passes 4.5:1 */
+}
+
+.landing {
+  position: relative;
+  min-height: 100dvh;
+  max-width: 440px;
+  margin: 0 auto;
+  padding: calc(var(--top) + 94px) 40px calc(env(safe-area-inset-bottom) + 28px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.landing-wordmark {
+  font-size: 56px;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  line-height: 1;
+}
+
+.landing-o {
+  display: inline-block;
+  width: 0.42em;
+  height: 0.42em;
+  margin: 0 0.04em;
+  border-radius: 50%;
+  background: var(--red);
+  vertical-align: 0.08em;
+}
+
+.landing-line {
+  margin: 30px 0 0;
+  font-size: 20px;
+  line-height: 27px;
+}
+
+.landing-about {
+  margin: 27px 0 0;
+  font-size: 14px;
+  line-height: 21px;
+  color: var(--grey);
+}
+
+/* The drawing is 390 wide, like the design: it may reach past the page's side padding. */
+.landing-horizon {
+  flex: none;
+  align-self: flex-start;
+  margin: 27px 0 0 -40px;
+}
+
+/* The one filled button of a screen: "Try weokk", "Start the demo", "Add to the pool". */
+.cta {
+  flex: none;
+  width: 100%;
+  height: 56px;
+  border-radius: 28px;
+  background: var(--ink);
+  color: var(--cream);
+  font-size: 17px;
+}
+
+.landing .cta {
+  margin-top: 40px;
+}
+
+.landing-note {
+  margin: 14px 0 0;
+  font-size: 12px;
+  line-height: 17px;
+  color: var(--grey);
+}
+
+.landing-signin {
+  min-height: 44px;
+  margin-top: 12px;
+  padding: 0 12px;
+  font-size: 14px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.landing-legal {
+  margin-top: auto;
+  padding-top: 24px;
+  display: flex;
+  justify-content: center;
+  gap: 20px;
+  font-size: 12px;
+}
+
+.landing-legal a {
+  min-height: 24px;
+  color: var(--grey);
+}
+
+.screen.start {
+  gap: 0;
+  padding-top: calc(var(--top) + 64px);
+  padding-bottom: calc(env(safe-area-inset-bottom) + 48px);
+}
+
+.start-title {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 600;
+  text-align: center;
+}
+
+.start-initial {
+  margin-top: 27px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+/* A person's initial in a circle, typed right into it. */
+input.start-circle {
+  width: 88px;
+  height: 88px;
+  padding: 0;
+  border: 1.5px solid rgba(26, 26, 26, 0.35);
+  border-radius: 50%;
+  font-size: 34px;
+  font-weight: 600;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+input.start-circle.filled {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--cream);
+  caret-color: var(--cream);
+}
+
+input.start-circle:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+}
+
+.start-caption {
+  font-size: 13px;
+  color: var(--grey);
+}
+
+.start-who {
+  margin-top: 44px;
+  display: flex;
+  gap: 10px;
+}
+
+.start-choice {
+  flex: 1;
+  height: 48px;
+  border-radius: 24px;
+  border: 1.5px solid rgba(26, 26, 26, 0.35);
+  font-size: 15px;
+}
+
+.start-choice.on {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--cream);
+}
+
+.start-who + .start-initial {
+  margin-top: 42px;
+}
+
+.start-hint {
+  margin: 24px 16px 0;
+  font-size: 13px;
+  line-height: 19px;
+  text-align: center;
+  color: var(--grey);
+}
+
+.start-hint.error {
+  color: var(--ink);
+}
+
+/* At the bottom of the screen, but never closer than this to what is above it. */
+.start-go {
+  margin-top: auto;
+}
+
+.start-hint,
+.start-who {
+  margin-bottom: 24px;
+}
+
+.screen.legal {
+  gap: 0;
+  padding-top: calc(var(--top) + 60px);
+}
+
+.legal h1 {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 600;
+}
+
+.legal h2 {
+  margin: 22px 0 6px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.legal p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--grey);
+}
+
+/* --- The demo (designs "Demo…") --- */
+
+/* "DEMO", top centre of every demo screen. */
+.demo-label {
+  position: absolute;
+  z-index: 5;
+  left: 50%;
+  top: calc(var(--top) + 12px);
+  transform: translateX(-50%);
+  height: 24px;
+  padding: 0 10px;
+  border-radius: 12px;
+  border: 1px solid rgba(26, 26, 26, 0.35);
+  font-size: 11px;
+  line-height: 22px;
+  letter-spacing: 0.06em;
+  color: var(--grey);
+  pointer-events: none;
+}
+
+/* A short note on a demo page: what is different from the real app. */
+.demo-note {
+  margin: 24px 0 0;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: rgba(26, 26, 26, 0.05);
+  font-size: 12px;
+  line-height: 17px;
+  color: var(--grey);
+}
+
+/* Exercise: right under the pool's two lines of text. */
+.demo-note.under-pool,
+.demo-note.under-month {
+  position: absolute;
+  left: 24px;
+  right: 24px;
+  margin: 0;
+}
+
+.demo-note.under-pool {
+  top: calc(var(--top) + 236px);
+}
+
+/* Date night: between the month's name and the ball. */
+.demo-note.under-month {
+  top: calc(var(--top) + 144px);
+}
+
+/* The demo's "+": add a workout or a date night by hand. */
+.demo-add {
+  position: fixed;
+  z-index: 4;
+  right: 24px;
+  bottom: calc(env(safe-area-inset-bottom) + 96px);
+  width: 52px;
+  height: 52px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--ink);
+  color: var(--cream);
+}
+
+/* On the exercise page it sits above the two rows of tabs. */
+.demo-add.over-tabs {
+  bottom: calc(env(safe-area-inset-bottom) + 176px);
+}
+
+.demo-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.demo-form .sheet-title {
+  margin: 20px 0 4px;
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.field-label {
+  font-size: 12px;
+  color: var(--grey);
+}
+
+.field-time {
+  font-size: 15px;
+}
+
+.demo-form input.value {
+  opacity: 1;
+}
+
+.day-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.day-chips .chip {
+  height: 40px;
+  min-width: 44px;
+  padding: 0 12px;
+  border-radius: 20px;
+  border: 1.5px solid rgba(26, 26, 26, 0.35);
+}
+
+.day-chips .chip.on {
+  border-color: var(--ink);
+}
+
+.demo-form .cta {
+  height: 52px;
+  margin-top: 10px;
+  border-radius: 26px;
+  font-size: 16px;
+}
+
+/* Settings rows a demo home does not have. */
+.row.not-in-demo,
+button.row.not-in-demo:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.row.not-in-demo .value {
+  font-size: 11px;
+  opacity: 1;
+}
+
+.footer.demo-footer {
+  align-items: stretch;
+  gap: 12px;
+}
+
+.demo-footer .outline {
+  height: 52px;
+  border-radius: 26px;
+  border: 1.5px solid var(--ink);
+  font-size: 16px;
+}
+
+.demo-footer .leave {
+  height: 52px;
+  font-size: 15px;
+  color: var(--grey);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* --- Info cards (designs "Tour1–3" and "Tip…") --- */
+
+/* The info button: next to the gear on the home screen, next to the back button in a section. */
+.info {
+  position: absolute;
+  left: 60px;
+  top: var(--top);
+  width: 44px;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0.5;
+  touch-action: manipulation;
+}
+
+/* Covers the page, so nothing under it can be tapped while a card is open. */
+.tip {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+}
+
+/* The spotlight: a hole whose huge shadow dims everything else. */
+.tip-spot {
+  position: absolute;
+  box-shadow: 0 0 0 2000px rgba(26, 26, 26, 0.55);
+  pointer-events: none;
+  transition:
+    left 0.25s ease,
+    top 0.25s ease,
+    width 0.25s ease,
+    height 0.25s ease,
+    border-radius 0.25s ease;
+}
+
+.tip-card {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  bottom: calc(env(safe-area-inset-bottom) + 28px);
+  max-width: 408px;
+  margin: 0 auto;
+  padding: 22px 22px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  border-radius: 24px;
+  background: #f7f5f0;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.18);
+}
+
+.tip-title {
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 24px;
+}
+
+.tip-lines {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.tip-lines li {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.tip-bullet {
+  flex: none;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--ink);
+  transform: translateY(-2px);
+}
+
+.tip-foot {
+  margin-top: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.tip-dots,
+.tip-buttons {
+  display: flex;
+  gap: 6px;
+}
+
+.tip-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--ink);
+  opacity: 0.2;
+}
+
+.tip-dot.on {
+  opacity: 1;
+}
+
+.tip-skip {
+  height: 44px;
+  padding: 0 14px;
+  font-size: 14px;
+  color: var(--grey);
+}
+
+.tip-next {
+  height: 44px;
+  padding: 0 20px;
+  border-radius: 22px;
+  background: var(--ink);
+  color: var(--cream);
+  font-size: 14px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tip-spot {
+    transition: none;
+  }
+}

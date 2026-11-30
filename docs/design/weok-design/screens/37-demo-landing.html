@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Demo – landing (weokk.app for visitors)</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#1A1A1A}a:hover{color:#000}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #EEEBE4; color: #1A1A1A; font-family: -apple-system, system-ui, sans-serif; position: relative; overflow: hidden">
+  <div role="img" aria-label="weokk" style="position: absolute; left: 0; right: 0; top: 150px; text-align: center; font-size: 56px; font-weight: 800; letter-spacing: -0.04em; line-height: 1">we<span style="display: inline-block; width: 0.42em; height: 0.42em; border-radius: 50%; background: #D7261E; vertical-align: 0.08em; margin: 0 0.04em"></span>kk</div>
+  <p style="position: absolute; left: 40px; right: 40px; top: 236px; margin: 0; text-align: center; font-size: 20px; line-height: 27px">A shared week, on one line.</p>
+  <p style="position: absolute; left: 40px; right: 40px; top: 290px; margin: 0; text-align: center; font-size: 14px; line-height: 21px; color: #6B6964">Meals, shopping, sport and date night as four circles. Each one grows, sinks or jumps with how your week is going.</p>
+  <svg aria-hidden="true" width="390" height="200" viewBox="0 380 390 200" style="position: absolute; left: 0; top: 380px">
+    <defs><filter id="lb" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="9"></feGaussianBlur></filter><clipPath id="la"><rect x="0" y="380" width="390" height="90"></rect></clipPath><clipPath id="lbe"><rect x="0" y="470" width="390" height="110"></rect></clipPath></defs>
+    <path d="M24 470H62C78 470 84 474 103 474C122 474 128 470 144 470H152C162 470 170 475 171 475C188 475 196 470 212 470H366" fill="none" stroke="#1A1A1A" stroke-opacity="0.2"></path>
+    <circle cx="103" cy="444" r="30" fill="#1A1A1A"></circle><circle cx="171" cy="435" r="40" fill="#1A1A1A"></circle>
+    <circle cx="240" cy="475" r="22" fill="#D7261E" opacity="0.45" filter="url(#lb)" clip-path="url(#lbe)"></circle><circle cx="240" cy="475" r="22" fill="#D7261E" clip-path="url(#la)"></circle>
+    <circle cx="300" cy="440" r="30" fill="#1A1A1A"></circle>
+  </svg>
+  <button style="position: absolute; left: 40px; right: 40px; top: 620px; height: 56px; border-radius: 28px; border: none; background: #1A1A1A; color: #EEEBE4; font: inherit; font-size: 17px; cursor: pointer">Try weokk</button>
+  <p style="position: absolute; left: 40px; right: 40px; top: 690px; margin: 0; text-align: center; font-size: 12px; color: #6B6964">No sign-up. A demo home with sample data, deleted after 3 days.</p>
+  <button style="position: absolute; left: 50%; top: 728px; transform: translateX(-50%); border: none; background: none; min-height: 44px; font: inherit; font-size: 14px; color: #1A1A1A; text-decoration: underline; text-underline-offset: 3px; cursor: pointer">Sign in</button>
+  <nav style="position: absolute; left: 0; right: 0; bottom: 28px; display: flex; justify-content: center; gap: 20px; font-size: 12px"><a href="#" style="color: #6B6964">Impressum</a><a href="#" style="color: #6B6964">Privacy</a></nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

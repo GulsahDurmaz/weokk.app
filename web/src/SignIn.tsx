@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { api, errorMessage } from './api.ts';
-import { navigate } from './nav.ts';
+import { Icon } from './icons.tsx';
+import { goBack, navigate } from './nav.ts';
 import { Wordmark } from './Wordmark.tsx';
 
 export function SignIn({ onDone }: { onDone: () => void }) {
@@ -22,6 +23,10 @@ export function SignIn({ onDone }: { onDone: () => void }) {
 
   return (
     <main className="screen centered">
+      {/* Back to the landing page, where a visitor comes from. */}
+      <button className="back" aria-label="Back" onClick={() => goBack('/')}>
+        <Icon name="back" size={22} />
+      </button>
       <Wordmark />
       <button className="pill" onClick={signIn} disabled={busy}>
         Sign in

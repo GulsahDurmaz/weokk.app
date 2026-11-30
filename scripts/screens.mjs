@@ -41,8 +41,9 @@ const event = (title, date, time = null, note = '', together = false) => ({ id: 
 const workout = (initial, date, sport, time, done) => ({ id: `${initial}${date}${sport}`, memberId: initial.toLowerCase(), initial, date, time, sport, title: sport, done });
 
 const me = {
-  member: { id: 'g', initial: 'G', role: 'owner', isSystemAdmin: false, birthday: '1993-07-08', weeklyTarget: 4 },
-  home: { name: 'Our home', metOn: '2020-12-03', shoppingTime: '6 10:00', cookingTime: '7 15:00', reminderTime: '18:00', mealsTarget: 3, defaultPortions: 4, staples: 8 },
+  // Everyone in the fixtures has seen the info cards, unless a screen is about one.
+  member: { id: 'g', initial: 'G', role: 'owner', isSystemAdmin: false, birthday: '1993-07-08', weeklyTarget: 4, tipsSeen: ['home', 'meals', 'shopping', 'exercise', 'events'] },
+  home: { name: 'Our home', metOn: '2020-12-03', shoppingTime: '6 10:00', cookingTime: '7 15:00', reminderTime: '18:00', mealsTarget: 3, defaultPortions: 4, staples: 8, demo: false },
   members: [
     { id: 'g', initial: 'G', weeklyTarget: 4 },
     { id: 'e', initial: 'E', birthday: '1991-03-14', weeklyTarget: 4 },
@@ -117,6 +118,42 @@ const calendar = (from, to) => ({
   cookingTime: '7 15:00',
   meals: ['Chili', 'Lentil soup', 'Chicken curry'],
 });
+
+// ----- The demo (designs 37–57) and the info cards (51–64) -----
+const ALL_TIPS = ['home', 'meals', 'shopping', 'exercise', 'events'];
+const unseen = (tip) => ALL_TIPS.filter((entry) => entry !== tip);
+/** A visitor: nobody is signed in. */
+const signedOut = { 'GET /api/me': { __status: 401 } };
+/** The home screen of the demo and of the tour: sport is red and sinking. */
+const redSport = scenario('01').map((circle) => (circle.section === 'exercise' ? { ...circle, size: 0, state: 'sinking', lift: 0 } : circle));
+const demoMe = (partner, seen = ALL_TIPS) => ({
+  member: { id: 'm', initial: 'M', role: 'owner', isSystemAdmin: false, birthday: null, weeklyTarget: 4, tipsSeen: seen },
+  home: { ...me.home, name: 'Demo', metOn: null, demo: true },
+  members: [{ id: 'm', initial: 'M', birthday: null, weeklyTarget: 4 }, ...(partner ? [{ id: 'j', initial: 'J', birthday: null, weeklyTarget: 3 }] : [])],
+});
+const demoPool = [['Beat81', '2026-11-23', '07:35'], ['YTTP', '2026-11-27', '08:15'], ['Beat81', '2026-11-21', '10:00']].map(([sport, date, time], index) => ({
+  id: `pool${index}`, sport, studioId: sport, title: sport, date, time, done: date <= THURSDAY, fromCalendar: true, ownerId: null, owner: null,
+}));
+const demoExercise = (partner) => ({
+  ...exercise(2, 3),
+  me: { id: 'm', initial: 'M', target: 4, recurring: [], now: done('M', 2), before: done('M', 1, '2026-11-16') },
+  others: partner ? [{ id: 'j', initial: 'J', target: 3, now: done('J', 3) }] : [],
+  studios: [{ id: 'Beat81', name: 'Beat81', count: 9 }, { id: 'YTTP', name: 'YTTP', count: 6 }],
+  pool: demoPool,
+});
+const demoHome = (partner = true, seen = ALL_TIPS) => ({
+  'GET /api/me': demoMe(partner, seen),
+  'GET /api/home': { circles: redSport },
+  'GET /api/exercise': demoExercise(partner),
+});
+/** A real home whose member has not seen one of the cards yet. */
+const firstOpen = (tip) => ({
+  'GET /api/me': { ...me, member: { ...me.member, tipsSeen: unseen(tip) } },
+  'GET /api/home': { circles: redSport },
+  'GET /api/updates': updates,
+  'GET /api/exercise': { ...exercise(2, 3), pool },
+});
+const noDateNight = { ...dateNights, night: null, months: months.map((state) => (state === 'planned' ? 'open' : state)) };
 
 /** What every screen starts from; a screen overrides the routes it is about. */
 const base = {
@@ -240,6 +277,42 @@ const SCREENS = {
   '30': { path: '/shopping', steps: [click('.add'), { wait: 300 }, type('Lemons')] },
   '32': { path: '/settings' },
   '32c': { path: '/settings', steps: [{ js: `document.querySelector('.people button.dot').click()` }, { wait: 300 }] },
+  // The landing page, the demo and the legal pages.
+  '37': { path: '/', fixtures: signedOut },
+  '38': { path: '/demo', fixtures: signedOut, steps: [click('input.start-circle'), type('M'), click('.start-who ~ .start-initial input'), type('J')] },
+  '38b': { path: '/demo', fixtures: signedOut, steps: [click('input.start-circle'), type('M'), click('.start-choice')] },
+  '37s': { path: '/signin', fixtures: signedOut },
+  '39': { path: '/', fixtures: demoHome() },
+  '40': { path: '/', fixtures: demoHome(false) },
+  '41': { path: '/exercise', fixtures: demoHome(), steps: [{ wait: 1200 }] },
+  '42': { path: '/exercise', fixtures: demoHome(), steps: [{ wait: 1200 }, click('.demo-add'), { wait: 300 }] },
+  '43': { path: '/exercise', fixtures: demoHome(false), steps: [{ wait: 1200 }] },
+  '44': { path: '/events', fixtures: demoHome() },
+  '45': { path: '/events', fixtures: { ...demoHome(), 'GET /api/date-nights': noDateNight }, steps: [click('.demo-add'), { wait: 300 }] },
+  '46': { path: '/settings', fixtures: demoHome() },
+  '47': { path: '/impressum', fixtures: signedOut },
+  '48': { path: '/privacy', fixtures: signedOut },
+  '49': { path: '/meals', fixtures: demoHome() },
+  '50': { path: '/shopping', fixtures: demoHome() },
+  // The info cards on their first open: in the demo, then in a real home.
+  '51': { path: '/', fixtures: demoHome(true, unseen('home')) },
+  '52': { path: '/', fixtures: demoHome(true, unseen('home')), steps: [click('.tip-next')] },
+  '53': { path: '/', fixtures: demoHome(true, unseen('home')), steps: [click('.tip-next'), click('.tip-next')] },
+  '53b': { path: '/', fixtures: demoHome(false, unseen('home')), steps: [click('.tip-next'), click('.tip-next')] },
+  '54': { path: '/meals', fixtures: demoHome(true, unseen('meals')) },
+  '55': { path: '/shopping', fixtures: demoHome(true, unseen('shopping')) },
+  '56': { path: '/exercise', fixtures: demoHome(true, unseen('exercise')), steps: [{ wait: 1200 }] },
+  '56b': { path: '/exercise', fixtures: demoHome(false, unseen('exercise')), steps: [{ wait: 1200 }] },
+  '57': { path: '/events', fixtures: demoHome(true, unseen('events')) },
+  '58': { path: '/', fixtures: firstOpen('home') },
+  '59': { path: '/', fixtures: firstOpen('home'), steps: [click('.tip-next')] },
+  '60': { path: '/', fixtures: firstOpen('home'), steps: [click('.tip-next'), click('.tip-next')] },
+  '61': { path: '/meals', fixtures: firstOpen('meals') },
+  '62': { path: '/shopping', fixtures: firstOpen('shopping') },
+  '63': { path: '/exercise', fixtures: firstOpen('exercise'), steps: [{ wait: 1200 }] },
+  '64': { path: '/events', fixtures: firstOpen('events') },
+  // The info button opens a card again, for someone who has seen it.
+  '64b': { path: '/events', steps: [click('.info')] },
 };
 
 // ---------- A server for the built app, the fixtures and the designs ----------
@@ -262,6 +335,8 @@ const server = http.createServer((req, res) => {
 
   if (url.pathname.startsWith('/api/')) {
     const fixture = fixtures[`${req.method} ${url.pathname}`];
+    // A fixture can also be an error: { __status: 401 } is "not signed in".
+    if (fixture?.__status) return send(fixture.__status, 'application/json', '{"error":"fixture"}');
     if (fixture !== undefined) return send(200, 'application/json', JSON.stringify(typeof fixture === 'function' ? fixture(url) : fixture));
     // Writes succeed and change nothing; unknown reads are a mistake in the fixtures.
     if (req.method !== 'GET') return send(200, 'application/json', '{"ok":true}');

@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { CSSProperties, FormEvent, PointerEvent, ReactNode } from 'react';
 import { exerciseBall } from '@weok/shared';
-import type { ExerciseSummary, StatsPeriod, Workout } from '@weok/shared';
+import type { ExerciseSummary, Me, StatsPeriod, Workout } from '@weok/shared';
 import { api } from './api.ts';
+import { DemoNote } from './demo.tsx';
+import { AddWorkoutSheet, DemoAddButton } from './DemoAdd.tsx';
 import { Horizon, useReducedMotion, useViewport } from './Horizon.tsx';
 import type { BallSpec } from './Horizon.tsx';
 import { Icon } from './icons.tsx';
@@ -12,6 +14,7 @@ import type { Pose } from './scene.ts';
 import { Sheet } from './Sheet.tsx';
 import { StudioEditor } from './Sports.tsx';
 import { formatWhen, shortDate, WEEKDAYS, weekdayOf } from './time.ts';
+import { InfoButton, useTip } from './Tips.tsx';
 import { useLongPress } from './useLongPress.ts';
 
 /** The horizon sits at 480 of 844 px on this page, or lower when the balls need more room. */
@@ -121,7 +124,8 @@ function Pool(props: {
   return (
     <div className="pool">
       <div className="pool-row">
-        <span className={leaning === props.left ? 'pool-side on' : 'pool-side'}>{props.left.initial}</span>
+        {/* In a home of one there are no sides: sideways, either way, is mine. */}
+        <span className={leaning === props.left ? 'pool-side on' : 'pool-side'}>{props.right ? props.left.initial : ''}</span>
         <div className="pool-pile">
           {props.items.slice(0, POOL_PILE).map((item, index) => (
             <div key={item.id} className="pool-slot" style={{ '--i': index } as CSSProperties}>
@@ -129,7 +133,7 @@ function Pool(props: {
                 <button
                   className={held ? 'pool-ball held' : 'pool-ball'}
                   style={{ transform: `translate(${drag.x}px, ${drag.y}px)` }}
-                  aria-label={`${count} unassigned ${count === 1 ? 'workout' : 'workouts'}. ${item.title}, ${when(item, props.today)}. Swipe left for ${props.left.initial}${props.right ? `, right for ${props.right.initial}` : ''}, up if it is not a workout, or tap to see them all`}
+                  aria-label={`${count} unassigned ${count === 1 ? 'workout' : 'workouts'}. ${item.title}, ${when(item, props.today)}. ${props.right ? `Swipe left for ${props.left.initial}, right for ${props.right.initial}` : 'Swipe sideways for mine'}, up if it is not a workout, or tap to see them all`}
                   {...handlers}
                 >
                   {count}
@@ -206,7 +210,7 @@ function useEased(target: number): number {
  * below the pool as the tallest ball needs. When that makes the page taller than the
  * screen, the page scrolls. The line moves to a new place with a short, calm transition.
  */
-function Stage({ balls, children }: { balls: BallSpec[]; children: ReactNode }) {
+function Stage({ balls, below = 0, children }: { balls: BallSpec[]; below?: number; children: ReactNode }) {
   const { width, height } = useViewport();
   const probe = useRef<HTMLSpanElement>(null);
   const [poolBottom, setPoolBottom] = useState(292);
@@ -217,7 +221,8 @@ function Stage({ balls, children }: { balls: BallSpec[]; children: ReactNode }) 
 
   const usual = Math.round(height * LINE_AT);
   const tallest = Math.max(0, ...balls.map((ball) => 2 * ball.pose.r + ball.pose.lift));
-  const line = Math.round(useEased(Math.max(usual, Math.ceil(poolBottom + ROOM_ABOVE + tallest))));
+  // `below`: room for something that sits right under the pool (the demo's note).
+  const line = Math.round(useEased(Math.max(usual, Math.ceil(poolBottom + below + ROOM_ABOVE + tallest))));
   // Everything below the line keeps its distance from it.
   const pageHeight = line + (height - usual);
   return (
@@ -259,9 +264,15 @@ type Open =
   | { sheet: 'place'; workout: Workout; back: string }
   /** A studio itself: rename or merge. */
   | { sheet: 'studio'; id: string }
+  /** Demo only: a workout by hand. */
+  | { sheet: 'add' }
   | null;
 
-export function Exercise() {
+/** Height kept free under the pool for the demo's note. */
+const DEMO_NOTE_ROOM = 72;
+
+export function Exercise({ me: member, onChanged }: { me: Me; onChanged: () => void }) {
+  const demo = member.home.demo;
   const [data, setData] = useState<ExerciseSummary | undefined>(undefined);
   // Two independent choices: what to compare with, and over which period.
   const [compare, setCompare] = useState<Compare | null>(null);
@@ -271,11 +282,14 @@ export function Exercise() {
   const load = useCallback(() => api.exercise(period).then(setData, () => {}), [period]);
   useEffect(() => void load(), [load]);
   // Opening the page reads the linked calendars; what changed arrives as an event.
-  useEffect(() => void api.refreshCalendars().catch(() => {}), []);
+  // (A demo home has no calendar: there workouts are added by hand, with +.)
+  useEffect(() => void (demo || api.refreshCalendars().catch(() => {})), [demo]);
   useForeground(() => void load());
   useLive((event) => {
     if (event.type.startsWith('workout.') || event.type.startsWith('studio.') || event.type === 'member.updated' || event.type === 'calendar.synced') void load();
   });
+
+  const tip = useTip('exercise', { me: member, onChanged, ready: data !== undefined });
 
   if (!data) return <main className="screen page" />;
   const { me, others, pool } = data;
@@ -350,10 +364,11 @@ export function Exercise() {
 
   return (
     <main className="home exercise">
-      <Stage balls={balls}>
+      <Stage balls={balls} below={demo ? DEMO_NOTE_ROOM : 0}>
       <button className="back" aria-label="Back" onClick={() => goBack('/')}>
         <Icon name="back" size={22} />
       </button>
+      <InfoButton onClick={tip.show} />
       <button className="page-icon" aria-label="Exercise settings" onClick={() => navigate('/exercise/settings')}>
         <Icon name="exercise" size={22} />
       </button>
@@ -369,6 +384,14 @@ export function Exercise() {
         onOpen={() => setOpen({ sheet: 'list', list: 'pool' })}
       />
 
+      {demo && (
+        <DemoNote className="under-pool">
+          {others.length > 0
+            ? 'In weokk, sport bookings come straight from your shared calendar. In this demo, add them by hand with +.'
+            : 'Swipe a ball sideways: it’s yours. Swipe up: not a workout. In weokk, bookings come from your calendar; here, add them with +.'}
+        </DemoNote>
+      )}
+
       <div className="tabs periods" role="tablist" aria-label="Period">
         {PERIODS.map((value) => tab(value, period === value, () => setPeriod(value), THIS[value]))}
       </div>
@@ -378,6 +401,19 @@ export function Exercise() {
         {tab('Sports', current.kind === 'sports', () => setCompare({ kind: 'sports' }))}
       </div>
       </Stage>
+      {demo && <DemoAddButton label="Add a workout" className="over-tabs" onClick={() => setOpen({ sheet: 'add' })} />}
+      {open?.sheet === 'add' && (
+        <AddWorkoutSheet
+          today={data.today}
+          studios={data.studios.map((studio) => studio.name)}
+          onClose={() => setOpen(null)}
+          onAdded={() => {
+            setOpen(null);
+            void load();
+          }}
+        />
+      )}
+      {tip.card}
 
       {open?.sheet === 'list' && listed && (
         <Sheet label={listed.title} onClose={() => setOpen(null)}>
@@ -391,7 +427,7 @@ export function Exercise() {
                 onHold={workout.fromCalendar ? () => setOpen({ sheet: 'assign', workout, back: open.list }) : undefined}
               />
             ))}
-            {listed.workouts.length === 0 && <p className="hint">Nothing here. Workouts come from the sport calendar.</p>}
+            {listed.workouts.length === 0 && <p className="hint">{demo ? 'Nothing here. Add a workout with +.' : 'Nothing here. Workouts come from the sport calendar.'}</p>}
             {listed.workouts.some((workout) => workout.fromCalendar) && <p className="hint">Hold a workout to say whose it is, or that it is not a workout.</p>}
           </div>
         </Sheet>

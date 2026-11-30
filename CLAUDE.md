@@ -4,7 +4,7 @@ The app is called **weokk** (`APP_NAME` in `shared/src/index.ts`): use that name
 
 A personal routine web app (PWA) for a couple, designed to also host a few other couples ("homes").
 
-Sections: Meals (weekly meal plan, food collection, optional recipes), Shopping (staples + one-off items), Exercise (workouts read from calendars, weekly targets, comparisons), Date night (one a month, read from calendars; internally still the section id `events` and the path `/events`) (+ a calendar page and a "weeks of my life" view). The home screen shows four circles on a horizon line that grow, press the line, sink (red) or jump depending on each section's state.
+Signed-out visitors get a public landing page with a demo ("Try weokk": a demo home with sample data, no account, deleted after 3 days). Sections: Meals (weekly meal plan, food collection, optional recipes), Shopping (staples + one-off items), Exercise (workouts read from calendars, weekly targets, comparisons), Date night (one a month, read from calendars; internally still the section id `events` and the path `/events`) (+ a calendar page and a "weeks of my life" view). The home screen shows four circles on a horizon line that grow, press the line, sink (red) or jump depending on each section's state.
 
 ## Principles
 
@@ -26,9 +26,10 @@ Sections: Meals (weekly meal plan, food collection, optional recipes), Shopping 
 - Typeface: system UI (SF on iPhone). No web fonts are loaded.
 - Wordmark: an SVG file with outlined paths (Outfit 800), provided by the owner later. Until then `web/src/Wordmark.tsx` renders a placeholder text wordmark.
 - Minimal, almost no text, perfect circles only.
+- The filled black pill (`.cta`) is the primary button of the landing page, the demo start and the demo sheets only.
 - The design reference (system design, screen mock-ups, logo SVGs) is in `docs/design/weok-design/`. Read its README and the relevant screens before building or changing a screen.
-- **The design canvas is the visual source of truth:** https://claude.ai/artifact/HBUB2akR7cgpaRXco9gGrE (ignore its "Case study board" artboard). The files in `docs/design/weok-design/screens/` are copies of its artboards (byte-identical as of 2026-11-27); when the canvas changes, refresh the copies. Artboard titles on the canvas carry behaviour too, e.g. shopping: "one chain of balls, swipe left shifts all by one".
-- `npm run screens` (dev only, no dependency: it drives the installed Chrome) renders every screen of the built app next to its design at 390 × 844 into `.screens/`. Use it before and after changing a screen.
+- **The design canvas is the visual source of truth:** https://claude.ai/artifact/HBUB2akR7cgpaRXco9gGrE (ignore its "Case study board" artboard). The files in `docs/design/weok-design/screens/` are copies of its artboards (byte-identical as of 2026-11-27; 37–64 added 2026-11-30); when the canvas changes, refresh the copies. Artboard titles on the canvas carry behaviour too, e.g. shopping: "one chain of balls, swipe left shifts all by one".
+- `npm run screens` (dev only, no dependency: it drives the installed Chrome) renders every screen of the built app next to its design at 390 × 844 into `.screens/`. Use it before and after changing a screen. Its fixtures mark every info card as seen, except on the screens that are about one.
 - **`docs/design/weok-design/system-design.md` is the source of truth** for architecture, data model, API and rules. Whenever a decision changes, update that file in the same commit.
 
 ## Milestones
@@ -91,6 +92,16 @@ Work on one milestone at a time, only when asked. Commit to git at the end of ev
 - **Recovery code:** 12 words from the 256-word list in `server/src/words.ts`, shown once. Using it replaces the member's passkeys, signs out their sessions and issues a new code.
 - **Nobody is removed and re-invited.** Someone who cannot sign in and lost their code gets a new recovery code from the home's owner (`issueRecoveryCode`, `POST /api/members/:id/recovery-code`; in Settings, a tap on the person's initial). Owner only, own home only.
 - Members have no name, only an `initial` (one letter) and a `birthday`.
+
+## Visitors, the demo, homes of one, info cards
+
+- **Landing page:** signed-out people see `Landing` at `/` (`web/src/Landing.tsx`, which also holds `DemoStart`, `Impressum` and `Privacy`); sign-in is at `/signin`. `/impressum` and `/privacy` still carry [placeholders] for the owner's name, address and email.
+- **Demo homes** (`server/src/demo.ts`, designs 37–50): `POST /api/demo` creates a home with `homes.demo = 1`, the visitor as its only real member, optionally a `simulated` partner, and sample data (`seedDemo`, placed relative to today; it must leave exactly one circle red: exercise). No passkey, no invite: only the session cookie. Deleted after `DEMO_DAYS` (3) by the job ticker; capped at `DEMO_MAX_HOMES`; `DEMO_PER_IP_PER_HOUR` per address.
+- **A demo home is a home.** It goes through the same routes, `homeScope` and rules; do not add `if (demo)` branches to section code (the one exception: assigning and ignoring a workout pass `learn: false`, so that hand-made workouts keep waiting in the pool). The other differences live in `demo.ts`: the hook that refuses what is "Not in the demo" (invites, calendar links, push, recovery codes, admin), and the demo-only routes `/api/demo/workouts` and `/api/demo/date-nights`, which store rows exactly like imported calendar events. Real homes still have no way to add a workout or a date night by hand.
+- **Demo homes never count as real homes:** any query over all homes for a total or a "first home" check must filter `demo = 0`.
+- **Web:** `Session.demo` / `me.home.demo`; `useDemo()` and `DemoLabel`, `DemoNote`, `NotInDemoRow` in `web/src/demo.tsx`; the two add sheets in `web/src/DemoAdd.tsx`; `DemoSettings` in `Settings.tsx`.
+- **Homes of one** need no flag: screens follow `me.members.length` / `others.length` (no partner badge or nudges, compare Last | Sports, the pool's sideways swipe is "mine"). Keep every new two-person feature working with one member.
+- **Info cards** (designs 51–64): wording only in `tipCards()` (`shared/src/tips.ts`: real vs demo, with or without a partner); drawing in `web/src/Tips.tsx` (`useTip(id, …)` returns `show` for the page's `InfoButton` and the `card` to render). Seen is per member on the server (`members.tips_seen`, `POST /api/tips/seen`), never in the browser. A new page that deserves a card gets an id in `TIP_IDS`.
 
 ## Shopping
 

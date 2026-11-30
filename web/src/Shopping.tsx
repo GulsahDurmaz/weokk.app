@@ -1,13 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
-import type { Item, ItemState, ShoppingList } from '@weok/shared';
+import type { Item, ItemState, Me, ShoppingList } from '@weok/shared';
 import { api } from './api.ts';
+import { DemoNote } from './demo.tsx';
 import { Icon } from './icons.tsx';
 import { useForeground, useLive } from './live.ts';
 import { goBack, navigate } from './nav.ts';
 import { WeeklyTimeDivider } from './SettingsRows.tsx';
 import { Sheet } from './Sheet.tsx';
 import { formatWeeklyTime } from './time.ts';
+import { InfoButton, useTip } from './Tips.tsx';
 import { useLongPress } from './useLongPress.ts';
 
 /** A bought item stays black this long (tap again to undo), then shrinks away. */
@@ -100,7 +102,7 @@ function AddSheet({ onAdd, onClose }: { onAdd: (name: string, everyWeek: boolean
   );
 }
 
-export function Shopping() {
+export function Shopping({ me, onChanged }: { me: Me; onChanged: () => void }) {
   const [list, setList] = useState<ShoppingList | undefined>(undefined);
   const [adding, setAdding] = useState(false);
   /** The item whose sheet is open (held): a staple or a one-off. */
@@ -184,6 +186,7 @@ export function Shopping() {
     await load();
   }
 
+  const tip = useTip('shopping', { me, onChanged, ready: list !== undefined });
   if (!list) return <main className="screen page" />;
 
   // What is still needed, with the items on their way out kept in their place until they have shrunk away.
@@ -194,6 +197,7 @@ export function Shopping() {
       <button className="back" aria-label="Back" onClick={() => goBack('/')}>
         <Icon name="back" size={22} />
       </button>
+      <InfoButton onClick={tip.show} />
       <button className="basket" aria-label="Shopping settings" onClick={() => navigate('/shopping/settings')}>
         <Icon name="shopping" size={22} />
       </button>
@@ -237,6 +241,8 @@ export function Shopping() {
         ))}
       </div>
 
+      {me.home.demo && <DemoNote>Staples: grey ring = not sure, grey dot = out, black = at home. Tap an item when it’s in the basket; the basket shows this week’s buys.</DemoNote>}
+
       <button className="add" aria-label="Add an item" onClick={() => setAdding(true)}>
         <Icon name="plus" size={18} />
       </button>
@@ -263,6 +269,7 @@ export function Shopping() {
           </div>
         </Sheet>
       )}
+      {tip.card}
     </main>
   );
 }

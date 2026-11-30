@@ -174,7 +174,7 @@ export function autoAssign(scope: HomeScope): boolean {
  * the same person. This is also how "not a workout" is taken back.
  * Returns false if there is no such workout.
  */
-export function assignWorkout(scope: HomeScope, id: string, memberId: string | null): boolean {
+export function assignWorkout(scope: HomeScope, id: string, memberId: string | null, options: { learn?: boolean } = {}): boolean {
   const workout = scope.get<{ title: string | null }>(
     "SELECT title FROM workouts WHERE home_id = :home_id AND id = :id AND source = 'calendar'",
     { id },
@@ -184,7 +184,8 @@ export function assignWorkout(scope: HomeScope, id: string, memberId: string | n
     throw new HttpError(404, 'No such person');
   }
   scope.run('UPDATE workouts SET member_id = :member, ignored = 0 WHERE home_id = :home_id AND id = :id', { id, member: memberId });
-  if (workout.title === null) return true;
+  // A demo home does not learn from it: there every workout added by hand waits in the pool.
+  if (workout.title === null || options.learn === false) return true;
   const title = titleKey(workout.title);
   // Saying whose it is, or putting it back into the pool, also says that it is a workout
   // after all: the others that were put aside with this title come back into the pool.
@@ -212,14 +213,14 @@ export function assignWorkout(scope: HomeScope, id: string, memberId: string | n
  * exactly this title (the whole title, ignoring case; never a part of it, never the
  * sport) are put aside as well. Returns false if there is no such workout.
  */
-export function ignoreWorkout(scope: HomeScope, id: string): boolean {
+export function ignoreWorkout(scope: HomeScope, id: string, options: { learn?: boolean } = {}): boolean {
   const workout = scope.get<{ title: string | null }>(
     "SELECT title FROM workouts WHERE home_id = :home_id AND id = :id AND source = 'calendar'",
     { id },
   );
   if (!workout) return false;
   scope.run('UPDATE workouts SET member_id = NULL, ignored = 1 WHERE home_id = :home_id AND id = :id', { id });
-  if (workout.title === null) return true;
+  if (workout.title === null || options.learn === false) return true;
   const title = titleKey(workout.title);
   scope.run('DELETE FROM workout_titles WHERE home_id = :home_id AND title = :title', { title });
   scope.run('INSERT INTO ignored_titles (home_id, title) VALUES (:home_id, :title) ON CONFLICT DO NOTHING', { title });
@@ -314,7 +315,7 @@ export function registerExerciseRoutes(
     const { session, scope } = context(req);
     const { id } = idSchema.parse(req.params);
     const { memberId } = z.object({ memberId: z.string().min(1).max(64).nullable() }).parse(req.body);
-    if (!db.transaction(() => assignWorkout(scope, id, memberId))()) throw new HttpError(404, 'No such workout');
+    if (!db.transaction(() => assignWorkout(scope, id, memberId, { learn: !session.demo }))()) throw new HttpError(404, 'No such workout');
     publish(session.homeId, 'workout.assigned', id, { memberId });
     return { ok: true };
   });
@@ -323,7 +324,7 @@ export function registerExerciseRoutes(
   app.post('/api/workouts/:id/ignore', (req) => {
     const { session, scope } = context(req);
     const { id } = idSchema.parse(req.params);
-    if (!db.transaction(() => ignoreWorkout(scope, id))()) throw new HttpError(404, 'No such workout');
+    if (!db.transaction(() => ignoreWorkout(scope, id, { learn: !session.demo }))()) throw new HttpError(404, 'No such workout');
     publish(session.homeId, 'workout.assigned', id, { memberId: null, ignored: true });
     return { ok: true };
   });

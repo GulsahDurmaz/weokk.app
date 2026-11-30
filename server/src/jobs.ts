@@ -8,6 +8,7 @@ import type { FastifyInstance } from 'fastify';
 import cron from 'node-cron';
 import { APP_NAME, SHOPPING_WARN_MINUTES, SUNDAY } from '@weok/shared';
 import type { Db } from './db.ts';
+import { deleteExpiredDemoHomes } from './demo.ts';
 import { timeZone, trackedWeek, weekProgress } from './exercise.ts';
 import { resetShoppingWeek } from './items.ts';
 import type { Publish } from './live.ts';
@@ -148,6 +149,8 @@ export function createJobs(deps: JobDeps) {
   return {
     /** Looks at every home and runs what is due. Called every minute and once at startup. */
     async tick(now = new Date()): Promise<void> {
+      // Demo homes whose three days are over go, with everything in them.
+      deleteExpiredDemoHomes(db, now);
       const homes = db.prepare('SELECT id, timezone, shopping_time AS shopping, reminder_time AS reminder FROM homes').all() as {
         id: string;
         timezone: string;

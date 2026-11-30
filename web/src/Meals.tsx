@@ -1,14 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { FormEvent, PointerEvent } from 'react';
 import { MEAL_SLOTS } from '@weok/shared';
-import type { Food, MealPlan, PlannedMeal } from '@weok/shared';
+import type { Food, Me, MealPlan, PlannedMeal } from '@weok/shared';
 import { api } from './api.ts';
+import { DemoNote } from './demo.tsx';
 import { Icon } from './icons.tsx';
 import { useForeground, useLive } from './live.ts';
 import { goBack, navigate } from './nav.ts';
 import { WeeklyTimeDivider } from './SettingsRows.tsx';
 import { Sheet } from './Sheet.tsx';
 import { parseWeeklyTime, WEEKDAYS } from './time.ts';
+import { InfoButton, useTip } from './Tips.tsx';
 
 /** A food is picked up for dragging after it has been held this long without moving… */
 const HOLD_MS = 180;
@@ -346,7 +348,7 @@ function AddFoodSheet({ onAdd, onClose }: { onAdd: (name: string) => Promise<voi
 /** Where a dragged food is: over slot n, elsewhere in the top area, or nowhere that counts. */
 type Over = number | 'top' | null;
 
-export function Meals() {
+export function Meals({ me, onChanged }: { me: Me; onChanged: () => void }) {
   const [plan, setPlan] = useState<MealPlan | undefined>(undefined);
   const [adding, setAdding] = useState(false);
   const [open, setOpen] = useState<{ foodId: string; mealId?: string } | null>(null);
@@ -368,6 +370,7 @@ export function Meals() {
     await load();
   };
 
+  const tip = useTip('meals', { me, onChanged, ready: plan !== undefined });
   if (!plan) return <main className="screen page" />;
 
   /** Portions are eaten (or put back) during the week; the dots are hidden while the coming week is chosen. */
@@ -416,6 +419,7 @@ export function Meals() {
       <button className="back" aria-label="Back" onClick={() => goBack('/')}>
         <Icon name="back" size={22} />
       </button>
+      <InfoButton onClick={tip.show} />
       <button className="basket" aria-label="Meals settings" onClick={() => navigate('/meals/settings')}>
         <Icon name="meals" size={22} />
       </button>
@@ -474,6 +478,8 @@ export function Meals() {
         </div>
       )}
 
+      {me.home.demo && <DemoNote>Hold a food and drag it up into the week to plan it. Tap it to see its recipe. Everything you change stays in your demo home.</DemoNote>}
+
       <button className="add" aria-label="Add a new food" onClick={() => setAdding(true)}>
         <Icon name="plus" size={18} />
       </button>
@@ -490,6 +496,7 @@ export function Meals() {
           onClose={() => setOpen(null)}
         />
       )}
+      {tip.card}
     </main>
   );
 }

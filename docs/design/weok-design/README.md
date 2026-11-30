@@ -11,7 +11,7 @@ Both logos are outlined paths: no font needs to be loaded.
 
 ## How to read the screen files
 
-The files are copies of the artboards on the design canvas, refreshed on 2026-11-27. Besides the numbered screens there are `35-meals-drag-to-plan.html` (dragging a food up onto a circle) and `36-date-night-done-on-home.html` (the two options for a date night that has been; B was chosen: grey ring, red heart).
+The files are copies of the artboards on the design canvas, refreshed on 2026-11-27; screens 37–64 (the landing page, the demo, the legal pages and the info cards, from the canvas rows "Demo – for visitors (LinkedIn)", "Demo – first-open info cards" and "First-open info cards – real app") were added on 2026-11-30. Besides the numbered screens there are `35-meals-drag-to-plan.html` (dragging a food up onto a circle) and `36-date-night-done-on-home.html` (the two options for a date night that has been; B was chosen: grey ring, red heart).
 
 Each `screens/*.html` file is the source of an artboard from a design canvas. It will not run on its own (it expects the canvas runtime: `support.js`, `<x-dc>`, `renderVals()`), but every value is in the markup: inline styles, SVG geometry, sizes, colours and copy. Read them as the exact spec. Frames are 390 × 844 (iPhone).
 
@@ -71,3 +71,23 @@ Shapes are perfect circles only. No faces, no decorative lines or sparkles. Almo
 
 **People**
 - Each person is shown by their initial (bold, 10 px) under items and balls. Up to 4 people per home.
+- A home can be one person. Then there is no partner initial on the home screen and no nudges; Exercise compares only Last | Sports and the pool has no sides (sideways = mine, up = not a workout); the Exercise circle is about that person's target alone. Date night stays: there are always four circles. When a partner joins, the two-person features appear by themselves.
+
+**Landing page and demo** (screens 37–50)
+- Signed-out visitors see the landing page at `/`: wordmark, "A shared week, on one line.", one sentence, the horizon with one red circle sinking, "Try weokk", the note about the demo, a small "Sign in" link, and Impressum and Privacy at the bottom. Signed-in people go straight to their home.
+- "Try weokk" asks for an initial and "Just me" or "With a partner" (plus the partner's initial). Nothing else: no account, no email, no passkey. The partner is simulated.
+- A demo home starts full of sample data, with exactly one circle red and sinking (exercise), and everything in it works.
+- Every demo screen carries a small "DEMO" label at the top centre (a 24 px outlined pill, 11 px grey capitals).
+- Only in the demo, things are added by hand: a filled black 52 px "+" at the bottom right of Exercise (studio, day, time → the workout falls into the pool) and of Date night (day, time, optional title). Each page says so in a short grey note (12 px on a 5 % ink panel, 12 px radius): in weokk these come from the shared calendar.
+- What a demo home does not have is shown greyed (45 %) with "Not in the demo": notifications, the calendar link, invites. Demo settings end with "Reset demo" (outlined) and "Leave the demo" (underlined, grey).
+- Demo homes are deleted after 3 days.
+- The filled black pill ("Try weokk", "Start the demo", "Add to the pool", "Plan it") is the one primary button of a screen; it appears only on these screens and sheets.
+
+**Info cards** (screens 51–64)
+- The home screen has a three-step tour, each section one card: the screen dims to 55 % ink, a rounded spotlight stays on the thing explained, and a card sits at the bottom (24 px radius, title 18 px semibold, up to three lines with small dots, step dots on the left, Skip / Next / Got it on the right).
+- They appear by themselves only once per person (remembered on the server, so not again on a new phone), and whenever the info button is tapped: a small circled "i" next to the gear on the home screen and next to the back button in each section. The info button is not on the artboards; it has the gear's weight (20 px, 50 % ink).
+- Real homes get the real-app texts, demo homes the demo texts (Exercise and Date night differ). In a home of one the tour has no partner line and the pool card says "Sideways: yours".
+- The tour's second card points at whichever circle is red at that moment and names it; with no red circle it shows all four.
+
+**Legal pages** (screens 47 and 48)
+- `/impressum` and `/privacy`, in English, plain text on cream, reachable from the landing page. Text in [square brackets] is a placeholder for the owner's name, address and email.

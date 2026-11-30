@@ -23,7 +23,9 @@ export interface AppOptions {
 }
 
 export function buildApp(db: Db, options: AppOptions) {
-  const app = Fastify({ logger: options.logger ?? true });
+  // In production Caddy sits in front on the same machine: trust its X-Forwarded-For, and
+  // only its, so that `req.ip` is the visitor's address (starting a demo is limited by it).
+  const app = Fastify({ logger: options.logger ?? true, trustProxy: 'loopback' });
 
   app.get('/health', () => {
     db.prepare('SELECT 1').get();

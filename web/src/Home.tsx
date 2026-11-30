@@ -9,6 +9,7 @@ import { Icon } from './icons.tsx';
 import { useForeground, useLive } from './live.ts';
 import { navigate } from './nav.ts';
 import { targetPose } from './scene.ts';
+import { InfoButton, useTip } from './Tips.tsx';
 import { RED } from './SinkingBall.tsx';
 import { UpdatesCard } from './Updates.tsx';
 
@@ -37,7 +38,7 @@ const PAGE: Record<SectionId, string> = {
 // constant, so production builds contain neither the panel nor its import.
 const DevPanel = import.meta.env.DEV ? lazy(() => import('./DevPanel.tsx')) : null;
 
-export function Home({ me }: { me: Me }) {
+export function Home({ me, onChanged }: { me: Me; onChanged: () => void }) {
   const [live, setLive] = useState<Circle[] | undefined>(undefined);
   const [faked, setFaked] = useState<Circle[] | null>(null);
   const [updates, setUpdates] = useState<Updates | undefined>(undefined);
@@ -84,6 +85,9 @@ export function Home({ me }: { me: Me }) {
     },
   };
   const circles = faked ?? live;
+  // The tour: by itself on a member's first open, and from the info button next to the gear.
+  const sinking = circles?.find((circle) => circle.state === 'sinking')?.section ?? null;
+  const tour = useTip('home', { me, onChanged, ready: circles !== undefined, sinking });
   // With more than two people the badge shows whoever the newest unread update is from.
   const partner = me.members.find((member) => member.id !== me.member.id);
   const badge = updates?.from ?? partner?.initial ?? '';
@@ -115,6 +119,7 @@ export function Home({ me }: { me: Me }) {
       <button className="home-gear" aria-label="Settings" onClick={() => navigate(HOME_GEAR_OPENS)}>
         <Icon name="gear" size={20} />
       </button>
+      <InfoButton label="How weokk works" onClick={tour.show} />
       {/* The calendar is a swipe in from the left edge; without swiping, it is this button. */}
       <button className="visually-hidden" onClick={() => navigate('/calendar')}>
         Open calendar
@@ -135,6 +140,7 @@ export function Home({ me }: { me: Me }) {
         </button>
       )}
       {reading && updates && <UpdatesCard updates={updates} initial={badge} onClose={closeUpdates} />}
+      {tour.card}
       {DevPanel && (
         <Suspense fallback={null}>
           <DevPanel onChange={setFaked} />

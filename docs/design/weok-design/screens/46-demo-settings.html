@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Demo – settings</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#1A1A1A}a:hover{color:#000}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #EEEBE4; color: #1A1A1A; font-family: -apple-system, system-ui, sans-serif; position: relative; overflow: hidden">
+  <button aria-label="Back home" style="position: absolute; left: 16px; top: 56px; width: 44px; height: 44px; border: none; background: none; padding: 0; cursor: pointer; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1A1A1A" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"></path></svg></button>
+  <span aria-label="Demo" style="position: absolute; left: 50%; top: 68px; transform: translateX(-50%); height: 24px; padding: 0 10px; border-radius: 12px; border: 1px solid rgba(26,26,26,0.35); font-size: 11px; line-height: 22px; letter-spacing: 0.06em; color: #6B6964; box-sizing: border-box">DEMO</span>
+  <div style="position: absolute; left: 24px; right: 24px; top: 116px; display: flex; flex-direction: column">
+    <button style="height: 46px; display: flex; align-items: center; gap: 14px; border: none; border-bottom: 1px solid rgba(26,26,26,0.08); background: none; padding: 0; font: inherit; font-size: 14px; color: #1A1A1A; opacity: 1; text-align: left; cursor: pointer"><span style="flex: 1">Weekly targets</span><span style="font-size: 12px; color: #6B6964">M 4 · J 3</span></button>
+    <button style="height: 46px; display: flex; align-items: center; gap: 14px; border: none; border-bottom: 1px solid rgba(26,26,26,0.08); background: none; padding: 0; font: inherit; font-size: 14px; color: #1A1A1A; opacity: 1; text-align: left; cursor: pointer"><span style="flex: 1">Studios</span><span style="font-size: 12px; color: #6B6964">Beat81 · YTTP</span></button>
+    <button style="height: 46px; display: flex; align-items: center; gap: 14px; border: none; border-bottom: 1px solid rgba(26,26,26,0.08); background: none; padding: 0; font: inherit; font-size: 14px; color: #1A1A1A; opacity: 1; text-align: left; cursor: pointer"><span style="flex: 1">Not workouts</span><span style="font-size: 12px; color: #6B6964">0</span></button>
+    <button style="height: 46px; display: flex; align-items: center; gap: 14px; border: none; border-bottom: 1px solid rgba(26,26,26,0.08); background: none; padding: 0; font: inherit; font-size: 14px; color: #1A1A1A; opacity: 1; text-align: left; cursor: pointer"><span style="flex: 1">Cooking time</span><span style="font-size: 12px; color: #6B6964">Sun 15:00</span></button>
+    <button style="height: 46px; display: flex; align-items: center; gap: 14px; border: none; border-bottom: 1px solid rgba(26,26,26,0.08); background: none; padding: 0; font: inherit; font-size: 14px; color: #1A1A1A; opacity: 1; text-align: left; cursor: pointer"><span style="flex: 1">Meals per week</span><span style="font-size: 12px; color: #6B6964">3</span></button>
+    <button style="height: 46px; display: flex; align-items: center; gap: 14px; border: none; border-bottom: 1px solid rgba(26,26,26,0.08); background: none; padding: 0; font: inherit; font-size: 14px; color: #1A1A1A; opacity: 1; text-align: left; cursor: pointer"><span style="flex: 1">Shopping time</span><span style="font-size: 12px; color: #6B6964">Sat 10:00</span></button>
+    <button style="height: 46px; display: flex; align-items: center; gap: 14px; border: none; border-bottom: 1px solid rgba(26,26,26,0.08); background: none; padding: 0; font: inherit; font-size: 14px; color: #1A1A1A; opacity: 1; text-align: left; cursor: pointer"><span style="flex: 1">Bought every week</span><span style="font-size: 12px; color: #6B6964">8</span></button>
+    <button aria-disabled="true" style="height: 46px; display: flex; align-items: center; gap: 14px; border: none; border-bottom: 1px solid rgba(26,26,26,0.08); background: none; padding: 0; font: inherit; font-size: 14px; color: #1A1A1A; opacity: 0.45; text-align: left; cursor: default"><span style="flex: 1">Notifications</span><span style="font-size: 11px; color: #6B6964">Not in the demo</span></button>
+    <button aria-disabled="true" style="height: 46px; display: flex; align-items: center; gap: 14px; border: none; border-bottom: 1px solid rgba(26,26,26,0.08); background: none; padding: 0; font: inherit; font-size: 14px; color: #1A1A1A; opacity: 0.45; text-align: left; cursor: default"><span style="flex: 1">Calendar</span><span style="font-size: 11px; color: #6B6964">Not in the demo</span></button>
+    <button aria-disabled="true" style="height: 46px; display: flex; align-items: center; gap: 14px; border: none; border-bottom: 1px solid rgba(26,26,26,0.08); background: none; padding: 0; font: inherit; font-size: 14px; color: #1A1A1A; opacity: 0.45; text-align: left; cursor: default"><span style="flex: 1">Invite someone</span><span style="font-size: 11px; color: #6B6964">Not in the demo</span></button>
+  </div>
+  <button style="position: absolute; left: 24px; right: 24px; bottom: 112px; height: 52px; border-radius: 26px; border: 1.5px solid #1A1A1A; background: none; font: inherit; font-size: 16px; color: #1A1A1A; cursor: pointer">Reset demo</button>
+  <button style="position: absolute; left: 24px; right: 24px; bottom: 48px; height: 52px; border-radius: 26px; border: none; background: none; font: inherit; font-size: 15px; color: #6B6964; cursor: pointer; text-decoration: underline; text-underline-offset: 3px">Leave the demo</button>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

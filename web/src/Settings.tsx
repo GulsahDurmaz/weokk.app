@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import type { Me } from '@weok/shared';
 import { api } from './api.ts';
 import { ExerciseRows } from './ExerciseSettings.tsx';
-import { BirthdayRow, CalendarRow, CookingTimeRow, MetOnRow, ShoppingTimeRow, StaplesRow } from './SettingsRows.tsx';
+import { BirthdayRow, CalendarRow, CookingTimeRow, MealsTargetRow, MetOnRow, ShoppingTimeRow, StaplesRow } from './SettingsRows.tsx';
+import { NotInDemoRow } from './demo.tsx';
 import { Icon } from './icons.tsx';
 import { InviteLink, useInviteLink } from './InviteLink.tsx';
 import { goBack } from './nav.ts';
@@ -11,6 +12,55 @@ import type { PushState } from './push.ts';
 import { Sheet } from './Sheet.tsx';
 
 const today = () => new Date().toISOString().slice(0, 10);
+
+/**
+ * Settings in a demo home (design "DemoSettings"): the same rows as far as they make
+ * sense for a visitor, the things a demo home does not have greyed out ("Not in the
+ * demo"), and two ways out: start over with the sample data, or leave and delete it.
+ */
+export function DemoSettings(props: { me: Me; onChanged: () => void; onLeft: () => void }) {
+  const { me, onChanged } = props;
+  const [busy, setBusy] = useState(false);
+
+  async function reset() {
+    setBusy(true);
+    await api.resetDemo().catch(() => {});
+    onChanged();
+    setBusy(false);
+    goBack('/');
+  }
+  async function leave() {
+    setBusy(true);
+    await api.leaveDemo().catch(() => {});
+    props.onLeft();
+  }
+
+  return (
+    <main className="screen">
+      <button className="back" aria-label="Back home" onClick={() => goBack('/')}>
+        <Icon name="back" size={22} />
+      </button>
+      <div className="rows">
+        <ExerciseRows me={me} onChanged={onChanged} />
+        <CookingTimeRow me={me} onChanged={onChanged} />
+        <MealsTargetRow me={me} onChanged={onChanged} />
+        <ShoppingTimeRow me={me} onChanged={onChanged} />
+        <StaplesRow onChanged={onChanged} />
+        <NotInDemoRow label="Notifications" />
+        <NotInDemoRow label="Calendar" />
+        <NotInDemoRow label="Invite someone" />
+      </div>
+      <div className="footer demo-footer">
+        <button className="outline" disabled={busy} onClick={() => void reset()}>
+          Reset demo
+        </button>
+        <button className="leave" disabled={busy} onClick={() => void leave()}>
+          Leave the demo
+        </button>
+      </div>
+    </main>
+  );
+}
 
 /**
  * Settings (design 32). The sport-related rows are `ExerciseRows`, which the exercise

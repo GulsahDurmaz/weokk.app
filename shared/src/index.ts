@@ -4,7 +4,9 @@ export * from './constants.ts';
 export const APP_NAME = 'weokk';
 export * from './homeState.ts';
 export * from './exerciseBall.ts';
+export * from './tips.ts';
 import type { Circle, SectionId } from './homeState.ts';
+import type { TipId } from './tips.ts';
 
 /** Position inside a home. Says nothing about system-level rights. */
 export type Role = 'owner' | 'member';
@@ -20,6 +22,8 @@ export interface Me {
     isSystemAdmin: boolean;
     birthday: string | null;
     weeklyTarget: number | null;
+    /** The first-open info cards this member has seen, on any phone. */
+    tipsSeen: TipId[];
   };
   home: {
     name: string;
@@ -35,6 +39,8 @@ export interface Me {
     defaultPortions: number;
     /** How many things the home buys every week. */
     staples: number;
+    /** A demo home: sample data, no account, deleted after DEMO_DAYS. */
+    demo: boolean;
   };
   members: { id: string; initial: string; birthday: string | null; weeklyTarget: number | null }[];
 }
@@ -326,6 +332,7 @@ export type LiveEvent =
         | 'meal.removed'
         | 'studio.updated'
         | 'workout.assigned'
+        | 'workout.created'
         | 'recurring.created'
         | 'recurring.deleted'
         | 'event.created'

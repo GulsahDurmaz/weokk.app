@@ -52,6 +52,12 @@ There, and only there, red means "done".
 - **One calendar**: the couple's shared iCloud calendar is read for sport bookings and date
   nights (a public link, pasted once, with a preview of what was found), and the app
   publishes its own calendar feed.
+- **A demo for visitors**: the landing page offers "Try weokk": a demo home with sample
+  data, for one person or with a simulated partner, without an account. It is deleted after
+  3 days. In the demo, workouts and date nights are added by hand; in a real home they come
+  from the calendar.
+- **Info cards**: a three-step tour on the home screen and one card per section, shown once
+  per person and again from the small "i" on each page.
 
 ## Principles
 
@@ -59,7 +65,10 @@ There, and only there, red means "done".
   hosted backend, no email service, no third-party sign-in. The only outside parts are the
   server provider, the domain and the phones' own push services.
 - **Passkeys only.** No passwords and no email addresses. A home is joined through a
-  single-use invite link.
+  single-use invite link. (The demo has neither: only a session cookie, and no way into a
+  real home.)
+- **One person is enough.** A home works for one person; what needs two (the partner's
+  updates, nudges, comparing with each other) appears when a partner joins.
 - **Every home is sealed.** One server can host several homes; every query is scoped to the
   signed-in person's home through a single helper, and tests check that nothing crosses over.
 - **Shapes, not words.** Cream, ink and one red; perfect circles only; the system typeface.

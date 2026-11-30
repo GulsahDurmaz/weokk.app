@@ -57,7 +57,7 @@ export function registerFromInvite(
     db.prepare('UPDATE invites SET used_at = ? WHERE id = ?').run(now.toISOString(), invite.id);
 
     const isFirstHome =
-      invite.kind === 'new_home' && db.prepare('SELECT 1 FROM homes LIMIT 1').get() === undefined;
+      invite.kind === 'new_home' && db.prepare('SELECT 1 FROM homes WHERE demo = 0 LIMIT 1').get() === undefined; // a demo home is not a home
     let homeId = invite.home_id;
     if (invite.kind === 'new_home') {
       homeId = randomUUID();

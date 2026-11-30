@@ -39,8 +39,8 @@ SQLite holds 19 tables; each one belongs either to a home (`home_id`) or to a pe
 
 | Table | Belongs to | Main fields |
 | --- | --- | --- |
-| `homes` | — | id, name, timezone, shopping_time, cooking_time, met_on, reminder_time, ics_secret_hash, ics_secret_encrypted, created_at |
-| `members` | home | id, home_id, initial, birthday, weekly_target, role (`owner`/`member`), is_system_admin, updates_seen_at, created_at |
+| `homes` | — | id, name, timezone, shopping_time, cooking_time, met_on, reminder_time, ics_secret_hash, ics_secret_encrypted, created_at, demo (1 for a demo home), demo_expires_at? (when a demo home is deleted) |
+| `members` | home | id, home_id, initial, birthday, weekly_target, role (`owner`/`member`), is_system_admin, updates_seen_at, tips_seen (JSON array: the info cards this person has seen), simulated (1 for the partner in a demo home), created_at |
 | `passkeys` | person | id, member_id, credential_id, public_key, counter, transports |
 | `invites` | home / system | id, token_hash, kind (`new_home`/`join_home`), home_id?, created_by?, expires_at, used_at |
 | `sessions` | person | id, token_hash, member_id, expires_at |
@@ -90,6 +90,41 @@ Sign-in uses passkeys only: no passwords, no email. An account is a `members` ro
 - Passkeys move between devices through iCloud Keychain; they also work on Android.
 - A system admin can permanently delete a home and all its data; every home can also export and delete its own data.
 
+## Visitors: the landing page and the demo
+
+Someone who is not signed in sees a **landing page** at `/` (design "DemoLanding"): the wordmark, "A shared week, on one line.", one sentence about the four circles, the horizon with one red circle sinking, the button "Try weokk", a small "Sign in" link for people with a real home (`/signin`), and links to `/impressum` and `/privacy`. Signed-in people never see it: `/` is their home screen.
+
+**The demo** lets a visitor use the whole app without an account.
+
+1. **Start** (`/demo`, design "DemoStart"): the visitor types their initial and chooses "Just me" or "With a partner" (then also the partner's initial). Nothing else is asked: no email, no passkey, no birthday.
+2. `POST /api/demo` creates a **demo home**: an ordinary row in `homes` with `demo = 1` and `demo_expires_at` three days ahead, the visitor as its `owner`, and, with a partner, a second member with `simulated = 1` whom nobody can sign in as. The visitor gets the usual session cookie, lasting as long as the home.
+3. **Sample data** (`seedDemo` in `server/src/demo.ts`), placed relative to today so the home looks the same on any day: six foods and this week's three meals; eight staples in all three states, five one-off items and one already bought; studios Beat81 and YTTP with workouts in the last weeks and **three waiting in the pool**; date nights in most earlier months of the year and one planned for this month; a few updates from the simulated partner. **Exactly one circle is red and sinking: exercise.** The week the circle is about holds one workout fewer than would make the targets (4 and 3) reachable in the days left, so adding a single workout brings the circle back up.
+4. **Everything is interactive** and goes through the same routes and rules as a real home. Two things exist only in the demo, because a demo home has no calendar: `POST /api/demo/workouts` (studio, day, time: the workout falls into the pool, and the visitor swipes it to its owner) and `POST /api/demo/date-nights` (day, time, optional title; the title always contains "Date night"). Both store the row exactly like an imported calendar event (`source = 'calendar'`), so the pool, the circles and the date night page need no special case. Each page says in a short note that in weokk these come from the shared calendar. A demo home does not learn from a swipe (`assignWorkout` / `ignoreWorkout` with `learn: false`): every workout added by hand waits in the pool.
+5. **Switched off in a demo home**, refused by the server with 403 "Not in the demo" and shown greyed in settings: notifications (`/push*`), the calendar link and our calendar feed (`/calendar-links*`), invites (`POST /invites`), recovery codes and everything under `/admin`. One hook in `demo.ts` enforces this for every route.
+6. **Settings in the demo** (design "DemoSettings") also has "Reset demo" (`POST /api/demo/reset`: the sample data again, same home, same three days) and "Leave the demo" (`POST /api/demo/leave`: the home is deleted at once and the cookie cleared).
+7. A small **DEMO** label is at the top of every demo screen.
+
+- **Limits:** a demo home is deleted three days after it was started (`DEMO_DAYS`), by the job ticker every minute and again whenever a new demo is started; deleting the home deletes everything in it. At most `DEMO_MAX_HOMES` (200) exist at once; further visitors are told the demo is full. One address can start `DEMO_PER_IP_PER_HOUR` (5) demos per hour (the server trusts `X-Forwarded-For` only from the loopback address, where Caddy runs). Starting a demo again replaces the visitor's earlier demo home. A demo home accepts at most 2000 changes.
+- **A demo home never counts as a real home:** it is not in the system admin's total, it does not stop the first real home's owner from becoming system admin, and someone signed in to a real home cannot start a demo over their session. Real homes keep passkeys and invites exactly as before.
+- **Isolation** is the home boundary that already separates homes: a demo home is a home, and every query is scoped by `home_id`. `server/test/demo.test.ts` checks it in both directions.
+
+## Homes of one person
+
+A home can have one member: the owner before a partner joins, a person who lives alone, or a demo started with "Just me". Nothing has to be switched on or off; the screens follow the number of members.
+
+- **Home:** no partner initial at the top right, so no updates card and no nudges. All four circles stay, date night included.
+- **Exercise:** the circle on the home screen is about that one person's weekly target. On the page, "compare with" offers only Last and Sports (comparing with the period before is the default); the pool has no sides: a swipe sideways, either way, is "mine", a swipe up is "not a workout".
+- **When a partner joins** (a `join_home` invite), the partner's initial, the nudges, the partner comparison and the left / right pool appear by themselves.
+
+## First-open info cards
+
+Short explanations that appear by themselves exactly once per person (designs "Tour1–3", "TipMeals", "TipShopping", "TipExercise", "TipDateNight" and their Demo versions). The screen is dimmed, a spotlight stays on the thing being explained, and a card at the bottom holds a title and up to three lines, with step dots and Skip / Next / Got it.
+
+- **Home:** a three-step tour: the four circles; red means it needs you (the spotlight is on the circle that is red right now, and the card names it); the edges (left-edge swipe = calendar, gear = settings, the partner's initial = updates and nudges). **Each section** (Meals, Shopping, Exercise, Date night): one card.
+- **They appear only** (1) by themselves the first time: the tour on a member's first open of the home screen, a section's card the first time that member opens the section; and (2) whenever the member taps the **info button** (a small circled "i"): next to the gear on the home screen (the tour), next to the back button in each section (that section's card).
+- **Seen is stored per member on the server** (`members.tips_seen`, set by `POST /api/tips/seen`; `GET /api/me` returns it as `member.tipsSeen`), so a new phone does not repeat them. Skip counts as seen. People who were members before the cards existed are marked as having seen all of them (migration 023).
+- **Wording** is in one pure function, `tipCards()` in `shared/src/tips.ts`: real homes get the real-app texts and demo homes the demo texts (they differ for Exercise and Date night, where the demo adds by hand with +); a home of one loses the partner line in the tour and reads "Sideways: yours" in the pool card.
+
 ## API and real-time sync
 
 The API is a JSON REST interface under the `/api` prefix (the paths below are written without it, except where noted); changes reach the other devices in the same home instantly over WebSocket. Every request first checks the session, then checks that the person is a member of that home.
@@ -107,6 +142,8 @@ The API is a JSON REST interface under the `/api` prefix (the paths below are wr
 | Calendar | `GET /calendar?from&to` (weokk's own things in the range: date nights, everyone's and the pool's workouts, repeating sports, birthdays and the anniversary, shopping and cooking time, the week's target dots; without a range: the tracked week), `GET /calendar-links` (whether the home's calendar is linked and readable, and the feed address), `POST /calendar-links/preview` (`url`: reads a calendar right away without saving anything and answers what it holds: workouts in the last 30 days, date nights, events), `PUT /calendar-links` (`calendar`: an address, or null to remove; either person; the calendar is read at once), `POST /calendar-links/refresh`, `POST /calendar-links/feed`, `GET /ics/:secret.ics` |
 | Updates and nudges | `GET /updates` (what the others did and sent in the last 7 days, and how much of it is unread), `POST /updates/seen`, `POST /nudges` (to everyone else in the home; also sent as a push) |
 | Notifications | `GET /push` (our public key, number of devices), `POST /push/subscribe`, `DELETE /push/subscribe`, `POST /push/test` |
+| Demo | `POST /demo` (no session needed: starts a demo home and signs the visitor in to it), `POST /demo/reset`, `POST /demo/leave`, `POST /demo/workouts`, `POST /demo/date-nights` (demo homes only; a real home gets 403) |
+| Info cards | `POST /tips/seen` (`tip`: `home`, `meals`, `shopping`, `exercise` or `events`); `GET /me` returns `member.tipsSeen` and `home.demo` |
 
 - **WebSocket:** `GET /api/ws` (`@fastify/websocket`); the connection verifies the session cookie and the `Origin` header and joins the person to their home's channel, the only channel it can ever be in. After every write the server broadcasts a `{type, id, data}` event to that home (`item.created`, `item.updated`, `item.deleted`, `food.created`, `food.updated`, `food.deleted`, `meal.planned`, `meal.updated`, `meal.eaten`, `meal.removed`, `sport.created`, `sport.deleted`, `workout.created`, `workout.deleted`, `recurring.created`, `recurring.deleted`, `event.created`, `event.updated`, `event.deleted`, `calendar.synced`, `nudge.created`, `week.reset`, `home.updated`, `member.updated`, later `nudge.created` …). Workout events say who, not which sport, followed by `home.state` with the resulting home screen circles. The client reconnects with a back-off and re-reads its data whenever the app returns to the foreground.
 - **Optimistic updates:** the front end shows a change immediately and confirms it when the server answers; on error it rolls back.
@@ -206,6 +243,7 @@ Because we also hold other homes' data, the rule is simple: keep the least data,
 - **Sessions:** `HttpOnly`, `Secure`, `SameSite=Lax` cookie; CSRF protection on state-changing requests; rate limits on the sign-in and invite endpoints.
 - **Server:** only ports 22 (SSH keys only), 80 and 443 are open; automatic security updates are on; the app runs as an unprivileged user.
 - **Backups:** a consistent copy every night with SQLite's `.backup` command; the last 14 nights are kept on the server. The provider's weekly disk backup is also on. Restoring from a backup is tested once a month.
+- **The demo:** asks for no personal data and stores only an initial and the sample data the visitor changes; one session cookie, no tracking. Demo homes are deleted after 3 days and are capped in number, per address and in how much they can change. `/impressum` and `/privacy` say so in plain words; they carry [placeholders] for the owner's name, address and email until those are filled in.
 - **Data rights:** every home can download its data as JSON and delete the home entirely from settings; a deleted home drops out of backups within 14 days.
 
 ## Deployment, updates and testing

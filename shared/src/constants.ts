@@ -77,5 +77,13 @@ export const DATE_NIGHT_FAR_DAYS = 30;
 export const DATE_NIGHT_SIZE_FAR = 0.3;
 export const DATE_NIGHT_SIZE_NEAR = 0.7;
 
+// Demo homes (the public "Try weokk")
+/** A demo home is deleted this many days after it was started. */
+export const DEMO_DAYS = 3;
+/** No more demo homes than this exist at once; further visitors are asked to come back later. */
+export const DEMO_MAX_HOMES = 200;
+/** One address may start this many demo homes per hour. */
+export const DEMO_PER_IP_PER_HOUR = 5;
+
 /** From this size on a circle counts as pressing the line. */
 export const PRESSING_FROM_SIZE = 0.75;

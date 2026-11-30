@@ -7,6 +7,7 @@ import type { CalendarLinks, Item, Me } from '@weok/shared';
 import { api } from './api.ts';
 import { CalendarLinksForm } from './CalendarLinks.tsx';
 import { Icon } from './icons.tsx';
+import { NotInDemoRow, useDemo } from './demo.tsx';
 import { Sheet } from './Sheet.tsx';
 import { parseWeeklyTime, WEEKDAYS } from './time.ts';
 
@@ -14,10 +15,13 @@ const today = () => new Date().toISOString().slice(0, 10);
 
 /** The home's calendar link: whether it is linked, and the sheet to set or change it. */
 export function CalendarRow(props: { onClosed?: () => void }) {
+  // A demo home has no calendar link: there the row only says so.
+  const demo = useDemo();
   const [links, setLinks] = useState<CalendarLinks | undefined>(undefined);
   const [open, setOpen] = useState(false);
-  const load = () => void api.calendarLinks().then(setLinks, () => {});
+  const load = () => void (demo || api.calendarLinks().then(setLinks, () => {}));
   useEffect(load, []);
+  if (demo) return <NotInDemoRow label="Calendar" />;
   const state = links === undefined ? '' : links.calendar.linked ? (links.calendar.failing ? 'Could not be read' : 'Linked') : 'Not linked';
 
   return (

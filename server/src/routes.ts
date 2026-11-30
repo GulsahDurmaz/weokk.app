@@ -8,8 +8,8 @@ import {
 } from '@simplewebauthn/server';
 import type { AuthenticationResponseJSON, RegistrationResponseJSON } from '@simplewebauthn/server';
 import { z } from 'zod';
-import { APP_NAME, homeState, MAX_PORTIONS, MEAL_SLOTS } from '@weok/shared';
-import type { Circle, Me } from '@weok/shared';
+import { APP_NAME, homeState, MAX_PORTIONS, MEAL_SLOTS, TIP_IDS } from '@weok/shared';
+import type { Circle, Me, TipId } from '@weok/shared';
 import {
   findMemberByRecoveryCode,
   issueRecoveryCode,
@@ -19,6 +19,7 @@ import {
 } from './accounts.ts';
 import type { NewPasskey, Profile } from './accounts.ts';
 import type { Db } from './db.ts';
+import { registerDemoRoutes } from './demo.ts';
 import { HttpError } from './errors.ts';
 import { registerDateNightRoutes } from './dateNight.ts';
 import { registerEventRoutes } from './events.ts';
@@ -65,6 +66,16 @@ const dateSchema = z
 const homeNameSchema = z.string().trim().max(40);
 const profileSchema = z.object({ initial: z.string().regex(/^\p{L}$/u), birthday: dateSchema });
 const tokenSchema = z.object({ token: z.string().min(1).max(200) });
+/** The stored list of seen info cards, whatever is in the column. */
+function seenTips(stored: string): TipId[] {
+  try {
+    const parsed: unknown = JSON.parse(stored);
+    return Array.isArray(parsed) ? TIP_IDS.filter((tip) => parsed.includes(tip)) : [];
+  } catch {
+    return [];
+  }
+}
+
 const ceremonySchema = z.object({
   flowId: z.string().min(1).max(200),
   response: z.record(z.string(), z.unknown()),
@@ -152,6 +163,10 @@ export function registerRoutes(
       throw new HttpError(403, 'Cross-origin request refused');
     }
   });
+
+  // The public demo, and the hook that keeps demo homes away from invites, calendar
+  // links and notifications. Registered before every other route so that it covers them.
+  registerDemoRoutes(app, db, { auth, sessionToken, publish, secure });
 
   app.post('/api/invites/check', (req) => {
     const { token } = tokenSchema.parse(req.body);
@@ -274,13 +289,13 @@ export function registerRoutes(
   app.get('/api/me', (req): Me => {
     const session = auth(req);
     const scope = homeScope(db, session.homeId);
-    const member = scope.get<Omit<Me['member'], 'isSystemAdmin'>>(
-      `SELECT id, initial, role, birthday, weekly_target AS weeklyTarget
+    const member = scope.get<Omit<Me['member'], 'isSystemAdmin' | 'tipsSeen'> & { tipsSeen: string }>(
+      `SELECT id, initial, role, birthday, weekly_target AS weeklyTarget, tips_seen AS tipsSeen
        FROM members WHERE home_id = :home_id AND id = :id`,
       { id: session.memberId },
     );
     if (!member) throw new HttpError(401, 'Not signed in');
-    const home = scope.get<Me['home']>(
+    const home = scope.get<Omit<Me['home'], 'demo'>>(
       `SELECT name, met_on AS metOn, shopping_time AS shoppingTime, cooking_time AS cookingTime, reminder_time AS reminderTime,
               meals_target AS mealsTarget, default_portions AS defaultPortions,
               (SELECT count(*) FROM items WHERE home_id = :home_id AND kind = 'staple') AS staples
@@ -290,7 +305,26 @@ export function registerRoutes(
       'SELECT id, initial, birthday, weekly_target AS weeklyTarget FROM members WHERE home_id = :home_id ORDER BY rowid',
     );
     if (!home) throw new HttpError(401, 'Not signed in');
-    return { member: { ...member, isSystemAdmin: session.isSystemAdmin }, home, members };
+    return {
+      member: { ...member, isSystemAdmin: session.isSystemAdmin, tipsSeen: seenTips(member.tipsSeen) },
+      home: { ...home, demo: session.demo },
+      members,
+    };
+  });
+
+  // A first-open info card (or the home screen's tour) has been seen. Stored with the
+  // member, so it does not come back on another phone. The info button opens it regardless.
+  app.post('/api/tips/seen', (req) => {
+    const session = auth(req);
+    const { tip } = z.object({ tip: z.enum(TIP_IDS) }).parse(req.body);
+    const scope = homeScope(db, session.homeId);
+    const stored = scope.get<{ seen: string }>('SELECT tips_seen AS seen FROM members WHERE home_id = :home_id AND id = :id', { id: session.memberId });
+    if (!stored) throw new HttpError(401, 'Not signed in');
+    const seen = seenTips(stored.seen);
+    if (!seen.includes(tip)) {
+      scope.run('UPDATE members SET tips_seen = :seen WHERE home_id = :home_id AND id = :id', { id: session.memberId, seen: JSON.stringify([...seen, tip]) });
+    }
+    return { ok: true };
   });
 
   // A member edits their own profile (the weekly target only ever here).
@@ -432,7 +466,8 @@ export function registerRoutes(
 
   app.get('/api/admin/stats', (req) => {
     systemAdmin(req);
-    return { homes: db.prepare('SELECT count(*) FROM homes').pluck().get() as number };
+    // Real homes only: a demo home is a visitor's sandbox, not a home.
+    return { homes: db.prepare('SELECT count(*) FROM homes WHERE demo = 0').pluck().get() as number };
   });
 
   app.setErrorHandler((error, req, reply) => {

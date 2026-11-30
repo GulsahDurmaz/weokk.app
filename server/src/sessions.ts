@@ -9,16 +9,18 @@ export interface Session {
   memberId: string;
   homeId: string;
   isSystemAdmin: boolean;
+  /** The home is a demo home: no invites, no calendar link, no notifications. */
+  demo: boolean;
 }
 
-export function createSession(db: Db, memberId: string, now = new Date()): string {
+export function createSession(db: Db, memberId: string, now = new Date(), ttlSeconds = SESSION_TTL_S): string {
   db.prepare('DELETE FROM sessions WHERE expires_at <= ?').run(now.toISOString());
   const token = randomToken();
   db.prepare('INSERT INTO sessions (id, token_hash, member_id, expires_at) VALUES (?, ?, ?, ?)').run(
     randomUUID(),
     sha256(token),
     memberId,
-    new Date(now.getTime() + SESSION_TTL_S * 1000).toISOString(),
+    new Date(now.getTime() + ttlSeconds * 1000).toISOString(),
   );
   return token;
 }
@@ -26,14 +28,14 @@ export function createSession(db: Db, memberId: string, now = new Date()): strin
 export function findSession(db: Db, token: string, now = new Date()): Session | undefined {
   const row = db
     .prepare(
-      `SELECT m.id AS memberId, m.home_id AS homeId, m.is_system_admin AS isSystemAdmin
-       FROM sessions s JOIN members m ON m.id = s.member_id
+      `SELECT m.id AS memberId, m.home_id AS homeId, m.is_system_admin AS isSystemAdmin, h.demo
+       FROM sessions s JOIN members m ON m.id = s.member_id JOIN homes h ON h.id = m.home_id
        WHERE s.token_hash = ? AND s.expires_at > ?`,
     )
     .get(sha256(token), now.toISOString()) as
-    | { memberId: string; homeId: string; isSystemAdmin: number }
+    | { memberId: string; homeId: string; isSystemAdmin: number; demo: number }
     | undefined;
-  return row && { ...row, isSystemAdmin: row.isSystemAdmin === 1 };
+  return row && { ...row, isSystemAdmin: row.isSystemAdmin === 1, demo: row.demo === 1 };
 }
 
 export function deleteSession(db: Db, token: string): void {
@@ -49,8 +51,8 @@ export function readCookie(header: string | undefined, name: string): string | u
 }
 
 /** `secure` is false only when the app is served from http://localhost. */
-export function sessionCookie(token: string, secure: boolean): string {
-  return cookie(token, SESSION_TTL_S, secure);
+export function sessionCookie(token: string, secure: boolean, maxAgeSeconds = SESSION_TTL_S): string {
+  return cookie(token, maxAgeSeconds, secure);
 }
 
 export function clearedSessionCookie(secure: boolean): string {

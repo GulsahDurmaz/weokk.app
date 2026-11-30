@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
-import type { DateNights, MonthState } from '@weok/shared';
+import type { DateNights, Me, MonthState } from '@weok/shared';
 import { api } from './api.ts';
+import { DemoNote } from './demo.tsx';
+import { AddDateNightSheet, DemoAddButton } from './DemoAdd.tsx';
 import { useViewport } from './Horizon.tsx';
 import { Icon } from './icons.tsx';
 import { useForeground, useLive } from './live.ts';
@@ -8,6 +10,7 @@ import { goBack, navigate } from './nav.ts';
 import { Sheet } from './Sheet.tsx';
 import { SINK_DROP_RATIO, SinkingBall } from './SinkingBall.tsx';
 import { dayOfMonth, WEEKDAYS, weekdayOf } from './time.ts';
+import { InfoButton, useTip } from './Tips.tsx';
 
 const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const WEEKDAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
@@ -28,19 +31,24 @@ const MONTH_LABEL: Record<MonthState, string> = {
  * of us, read from the calendars, and the year in twelve circles. Nothing is added or
  * edited here; it is planned in the calendar, with "date night" in the title.
  */
-export function DateNight() {
+export function DateNight({ me, onChanged }: { me: Me; onChanged: () => void }) {
+  const demo = me.home.demo;
   const [data, setData] = useState<DateNights | undefined>(undefined);
   const [open, setOpen] = useState(false);
+  /** Demo only: the sheet that adds a date night by hand. */
+  const [adding, setAdding] = useState(false);
   const { width } = useViewport();
 
   const load = useCallback(() => api.dateNights().then(setData, () => {}), []);
   useEffect(() => void load(), [load]);
   // Opening the page reads the linked calendars; what changed arrives as an event.
-  useEffect(() => void api.refreshCalendars().catch(() => {}), []);
+  // (A demo home has no calendar: there a date night is added by hand, with +.)
+  useEffect(() => void (demo || api.refreshCalendars().catch(() => {})), [demo]);
   useForeground(() => void load());
   useLive((event) => {
-    if (event.type === 'calendar.synced') void load();
+    if (event.type === 'calendar.synced' || event.type === 'event.created' || event.type === 'home.updated') void load();
   });
+  const tip = useTip('events', { me, onChanged, ready: data !== undefined });
 
   if (!data) return <main className="screen page" />;
   const { night } = data;
@@ -54,10 +62,12 @@ export function DateNight() {
       <button className="back" aria-label="Back" onClick={() => goBack('/')}>
         <Icon name="back" size={22} />
       </button>
+      <InfoButton onClick={tip.show} />
       <button className="page-icon" aria-label="Date night settings" onClick={() => navigate('/events/settings')}>
         <Icon name="events" size={22} />
       </button>
       <span className="dn-month">{month}</span>
+      {demo && <DemoNote className="under-month">In weokk, date nights come from your shared calendar: any event called “Date night”. In this demo, add one with +.</DemoNote>}
 
       {night ? (
         <>
@@ -105,9 +115,21 @@ export function DateNight() {
               <span className="value">{night.time ?? ''}</span>
             </div>
           </div>
-          <p className="hint">From your calendar. Change it there.</p>
+          <p className="hint">{demo ? 'Added in the demo. In weokk it comes from your calendar.' : 'From your calendar. Change it there.'}</p>
         </Sheet>
       )}
+      {demo && <DemoAddButton label="Add a date night" onClick={() => setAdding(true)} />}
+      {adding && (
+        <AddDateNightSheet
+          today={data.today}
+          onClose={() => setAdding(false)}
+          onAdded={() => {
+            setAdding(false);
+            void load();
+          }}
+        />
+      )}
+      {tip.card}
     </main>
   );
 }
