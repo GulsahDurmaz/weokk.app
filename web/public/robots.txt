@@ -1,0 +1,3 @@
+# weokk is a private app with a small public demo: nothing here is meant for search engines.
+User-agent: *
+Disallow: /

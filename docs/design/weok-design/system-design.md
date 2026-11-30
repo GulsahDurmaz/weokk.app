@@ -244,6 +244,7 @@ Because we also hold other homes' data, the rule is simple: keep the least data,
 - **Server:** only ports 22 (SSH keys only), 80 and 443 are open; automatic security updates are on; the app runs as an unprivileged user.
 - **Backups:** a consistent copy every night with SQLite's `.backup` command; the last 14 nights are kept on the server. The provider's weekly disk backup is also on. Restoring from a backup is tested once a month.
 - **The demo:** asks for no personal data and stores only an initial and the sample data the visitor changes; one session cookie, no tracking. Demo homes are deleted after 3 days and are capped in number, per address and in how much they can change. `/impressum` and `/privacy` say so in plain words; they name the owner (name, city, email) as the person responsible and the contact.
+- **Search engines:** the whole site is kept out of them: every page carries `<meta name="robots" content="noindex, nofollow">` (it is one HTML page) and `/robots.txt` disallows everything.
 - **Data rights:** every home can download its data as JSON and delete the home entirely from settings; a deleted home drops out of backups within 14 days.
 
 ## Deployment, updates and testing

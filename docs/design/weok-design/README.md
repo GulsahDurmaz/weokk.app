@@ -90,4 +90,4 @@ Shapes are perfect circles only. No faces, no decorative lines or sparkles. Almo
 - The tour's second card points at whichever circle is red at that moment and names it; with no red circle it shows all four.
 
 **Legal pages** (screens 47 and 48)
-- `/impressum` and `/privacy`, in English, plain text on cream, reachable from the landing page. Text in [square brackets] on the artboards is a placeholder for the owner's name, address and email; the app shows the real ones, the email as a link.
+- `/impressum` and `/privacy`, in English, plain text on cream, reachable from the landing page. They show the owner's name, city and country (no street address) and email; in the app the email is a link.
