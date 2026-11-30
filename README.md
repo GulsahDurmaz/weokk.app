@@ -7,7 +7,7 @@
 **A shared week, on one line.**
 
 <!-- DEMO VIDEO ─────────────────────────────────────────────────────────────
-     Gülşah: edit this file on github.com, put the cursor on the empty line
+     Gülsah: edit this file on github.com, put the cursor on the empty line
      below this comment and drag the MP4 into the editor. GitHub uploads it
      and inserts a https://github.com/user-attachments/assets/… link, which
      it shows as a video player. Keep that link on a line of its own.
@@ -29,8 +29,8 @@ deleted after 3 days).
 This is a personal project: one small server that hosts a few invited homes, not a service
 with open sign-up.
 
-**Status:** live and in daily use. Meals, shopping, exercise, date night, the calendar,
-notifications and the demo are built; a native iPhone app is an idea, not a plan.
+**Status:** Live at weokk.app as a web app you can add to your iPhone's home screen. The demo
+is open to try. Not on the App Store.
 
 <p align="center">
   <img src="docs/readme/screens.png" alt="Five screens of the app: home, meals, shopping, exercise by studio over the year, and the week calendar." width="100%">
@@ -157,7 +157,7 @@ docs/     system design, screen designs, deployment notes
 
 ## Design
 
-Concept, UX and UI design by Gülşah Durmaz. The full case study:
+Concept, UX and UI design by Gülsah Durmaz. The full case study:
 
 <p align="center">
   <a href="docs/readme/case-study.png"><img src="docs/readme/case-study.png" alt="weokk case study: the problem, the visual language of four circles on a horizon, the home screen in five different weeks, the inner pages (meals, shopping, exercise, date night, calendar, weeks of my life), one shared calendar with a pool of bookings, and the colour and type system." width="720"></a>
@@ -166,4 +166,4 @@ Concept, UX and UI design by Gülşah Durmaz. The full case study:
 ## License
 
 The code is released under the [MIT License](LICENSE). The design work, the case study,
-the logo and the name weokk are not: they remain © Gülşah Durmaz, all rights reserved.
+the logo and the name weokk are not: they remain © Gülsah Durmaz, all rights reserved.
